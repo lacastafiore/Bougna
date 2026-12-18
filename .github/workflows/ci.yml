@@ -14,6 +14,9 @@ jobs:
     name: Lint, types, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Requis par prisma.config.ts, même pour `prisma generate` ; aucune base n'est contactée.
+      DATABASE_URL: postgresql://bougna:bougna@localhost:5432/bougna?schema=public
     steps:
       - uses: actions/checkout@v4
 

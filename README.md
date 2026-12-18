@@ -36,10 +36,40 @@ cd bougna
 pnpm install
 cp .env.example .env        # PowerShell : Copy-Item .env.example .env
 pnpm infra:up               # PostgreSQL + PostGIS, Redis, MinIO
+pnpm db:migrate             # crée les tables
+pnpm db:seed                # villes, catégories, équipements, paramètres, comptes de test
 ```
 
 Vérifier que les services sont prêts : `docker compose -f infra/docker-compose.yml ps` doit montrer
 `postgres`, `redis` et `minio` à l'état `healthy`.
+
+## Base de données
+
+Le schéma Prisma est dans [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma) et les
+migrations dans `apps/api/prisma/migrations/`.
+
+| Commande          | Effet                                                                            |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `pnpm db:migrate` | Applique les migrations ; après une modification du schéma, en crée une nouvelle |
+| `pnpm db:seed`    | Remplit les référentiels et crée les comptes de test (rejouable)                 |
+| `pnpm db:reset`   | Vide la base et rejoue toutes les migrations (puis relancer le seed)             |
+| `pnpm db:studio`  | Ouvre Prisma Studio pour explorer les données                                    |
+
+Comptes de test créés par le seed, tous avec le mot de passe `SEED_MOT_DE_PASSE` du `.env` :
+
+| Email                    | Rôle(s)                       |
+| ------------------------ | ----------------------------- |
+| `client@bougna.test`     | Client                        |
+| `loueur@bougna.test`     | Loueur (KYC validé) et client |
+| `admin@bougna.test`      | Administrateur                |
+| `moderateur@bougna.test` | Modérateur / KYC              |
+| `finance@bougna.test`    | Finance                       |
+
+Certaines contraintes sont écrites en SQL dans la migration, car Prisma ne sait pas les exprimer :
+anti-double réservation (contrainte d'exclusion), index géographique PostGIS et contrôles de
+cohérence des dates et des montants. Le script
+[`apps/api/prisma/verifications/contraintes.sql`](apps/api/prisma/verifications/contraintes.sql)
+permet de les vérifier.
 
 ## Lancer les applications
 
