@@ -9,3 +9,4 @@ docs
 **/next-env.d.ts
 **/expo-env.d.ts
 CLAUDE.md
+**/src/generated

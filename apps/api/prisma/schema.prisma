@@ -1,0 +1,867 @@
+// Schéma de données du MVP Bougna — cahier des charges, section 12.
+// Conventions : UUID, created_at / updated_at / deleted_at (suppression logique),
+// montants en entiers XAF, dates en timestamptz UTC, tables et colonnes en snake_case.
+// Les statuts n'ont pas d'accents (contrainte Prisma) : VALIDE pour « VALIDÉ », etc.
+//
+// SQL ajouté à la main dans les migrations (Prisma ne sait pas l'exprimer) :
+// - contrainte d'exclusion anti-double réservation sur reservation (RG-05) ;
+// - index géographique PostGIS sur vehicule (RG-04) ;
+// - contraintes CHECK sur les dates et montants.
+//
+// Hors MVP (section 21), donc absents : agence, option, avis, conversation/message,
+// litige, facture. Ils arriveront avec leurs lots.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────── Énumérations ───────────────────────────────
+
+enum Role {
+  CLIENT
+  LOUEUR
+  ADMIN
+  MODERATEUR
+  FINANCE
+}
+
+enum StatutKyc {
+  NON_SOUMIS
+  EN_ATTENTE
+  VALIDE
+  REJETE
+  SUSPENDU
+}
+
+enum TypeLoueur {
+  PARTICULIER
+  PROFESSIONNEL
+}
+
+enum ModeReservation {
+  INSTANTANEE
+  SUR_DEMANDE
+}
+
+enum TypeDocument {
+  PIECE_IDENTITE
+  PERMIS_CONDUIRE
+  CARTE_GRISE
+  ASSURANCE
+  VISITE_TECHNIQUE
+  CARTE_EXTINCTEUR
+}
+
+enum StatutDocument {
+  EN_ATTENTE
+  VALIDE
+  REJETE
+  EXPIRE
+}
+
+enum Boite {
+  MANUELLE
+  AUTOMATIQUE
+}
+
+enum Carburant {
+  ESSENCE
+  DIESEL
+  HYBRIDE
+  ELECTRIQUE
+}
+
+enum StatutAnnonce {
+  BROUILLON
+  EN_MODERATION
+  PUBLIEE
+  REFUSEE
+  SUSPENDUE
+  ARCHIVEE
+}
+
+enum TypeTarif {
+  BASE
+  SAISON
+  WEEKEND
+}
+
+enum MotifIndisponibilite {
+  BLOCAGE_LOUEUR
+  ENTRETIEN
+}
+
+enum StatutReservation {
+  EN_ATTENTE_PAIEMENT
+  EN_ATTENTE_LOUEUR
+  CONFIRMEE
+  EN_COURS
+  TERMINEE
+  ANNULEE_CLIENT
+  ANNULEE_LOUEUR
+  REFUSEE
+  EXPIREE
+  EN_LITIGE
+}
+
+enum TypeEtatDesLieux {
+  DEPART
+  RETOUR
+}
+
+enum PrestatairePaiement {
+  MOCK
+}
+
+enum MoyenPaiement {
+  AIRTEL_MONEY
+  MOOV_MONEY
+}
+
+enum StatutPaiement {
+  INITIE
+  EN_ATTENTE_CONFIRMATION
+  REUSSI
+  ECHOUE
+  EXPIRE
+  REMBOURSE
+  REMBOURSE_PARTIEL
+}
+
+enum StatutRemboursement {
+  DEMANDE
+  EN_COURS
+  EFFECTUE
+  ECHOUE
+}
+
+enum TypeMoyenEncaissement {
+  BANQUE
+  AIRTEL
+  MOOV
+}
+
+enum StatutVersement {
+  PLANIFIE
+  BLOQUE
+  EN_COURS
+  EFFECTUE
+  ECHOUE
+}
+
+enum CanalNotification {
+  PUSH
+  EMAIL
+  SMS
+}
+
+enum StatutEnvoi {
+  EN_ATTENTE
+  ENVOYE
+  ECHOUE
+}
+
+enum Plateforme {
+  IOS
+  ANDROID
+  WEB
+}
+
+enum TypeParametre {
+  ENTIER
+  DECIMAL
+  BOOLEEN
+  TEXTE
+  JSON
+}
+
+enum EntiteHistorisee {
+  UTILISATEUR_KYC
+  DOCUMENT_KYC
+  VEHICULE
+  PAIEMENT
+  REMBOURSEMENT
+  VERSEMENT
+}
+
+enum ObjetOtp {
+  INSCRIPTION
+  REINITIALISATION_MOT_DE_PASSE
+}
+
+// ───────────────────────────── Comptes et KYC ─────────────────────────────
+
+model Utilisateur {
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  prenom             String
+  nom                String
+  email              String    @unique
+  /// Format E.164, ex. +24177000001
+  telephone          String    @unique
+  telephoneVerifieLe DateTime? @map("telephone_verifie_le") @db.Timestamptz
+  motDePasseHash     String    @map("mot_de_passe_hash")
+  dateNaissance      DateTime? @map("date_naissance") @db.Date
+  /// Date d'obtention du permis (client, 10.6)
+  datePermis         DateTime? @map("date_permis") @db.Date
+  langue             String    @default("fr")
+  statutKyc          StatutKyc @default(NON_SOUMIS) @map("statut_kyc")
+  photoUrl           String?   @map("photo_url")
+  derniereConnexion  DateTime? @map("derniere_connexion") @db.Timestamptz
+  cguVersion         String?   @map("cgu_version")
+  cguAccepteesLe     DateTime? @map("cgu_acceptees_le") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz
+
+  roles                  UtilisateurRole[]
+  loueurProfil           LoueurProfil?
+  documents              DocumentKyc[]             @relation("DocumentProprietaire")
+  documentsValides       DocumentKyc[]             @relation("DocumentValidateur")
+  vehicules              Vehicule[]
+  reservationsClient     Reservation[]             @relation("ReservationClient")
+  reservationsLoueur     Reservation[]             @relation("ReservationLoueur")
+  reservationHistoriques ReservationHistorique[]
+  moyensEncaissement     MoyenEncaissement[]
+  versements             Versement[]               @relation("VersementLoueur")
+  versementsDeclenches   Versement[]               @relation("VersementDeclencheur")
+  notifications          Notification[]
+  appareils              Appareil[]
+  sessions               SessionRafraichissement[]
+  clesIdempotence        CleIdempotence[]
+  parametresModifies     Parametre[]
+  journalAudit           JournalAudit[]
+  historiqueStatuts      HistoriqueStatut[]
+
+  @@map("utilisateur")
+}
+
+/// Un utilisateur peut cumuler plusieurs rôles (ex. client et loueur).
+model UtilisateurRole {
+  utilisateurId String   @map("utilisateur_id") @db.Uuid
+  role          Role
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@id([utilisateurId, role])
+  @@map("utilisateur_role")
+}
+
+model LoueurProfil {
+  id                       String          @id @default(uuid(7)) @db.Uuid
+  utilisateurId            String          @unique @map("utilisateur_id") @db.Uuid
+  type                     TypeLoueur      @default(PARTICULIER)
+  raisonSociale            String?         @map("raison_sociale")
+  nifRccm                  String?         @map("nif_rccm")
+  /// Surcharge du taux global (parametre commission.taux), en pourcentage
+  tauxCommissionSpecifique Decimal?        @map("taux_commission_specifique") @db.Decimal(5, 2)
+  modeReservationDefaut    ModeReservation @default(INSTANTANEE) @map("mode_reservation_defaut")
+  noteMoyenne              Decimal?        @map("note_moyenne") @db.Decimal(3, 2)
+  /// Annulations à l'initiative du loueur (pénalités, 10.4)
+  nbAnnulations            Int             @default(0) @map("nb_annulations")
+  createdAt                DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt                DateTime?       @map("deleted_at") @db.Timestamptz
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@map("loueur_profil")
+}
+
+/// Pièce d'identité et permis : documents de l'utilisateur.
+/// Carte grise, assurance, visite technique, carte d'extincteur : documents du véhicule.
+model DocumentKyc {
+  id             String         @id @default(uuid(7)) @db.Uuid
+  utilisateurId  String         @map("utilisateur_id") @db.Uuid
+  vehiculeId     String?        @map("vehicule_id") @db.Uuid
+  type           TypeDocument
+  /// Clé de l'objet dans le bucket privé (accès par URL signée)
+  fichierCle     String         @map("fichier_cle")
+  dateExpiration DateTime?      @map("date_expiration") @db.Date
+  statut         StatutDocument @default(EN_ATTENTE)
+  motifRejet     String?        @map("motif_rejet")
+  valideParId    String?        @map("valide_par") @db.Uuid
+  valideLe       DateTime?      @map("valide_le") @db.Timestamptz
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt      DateTime?      @map("deleted_at") @db.Timestamptz
+
+  utilisateur Utilisateur  @relation("DocumentProprietaire", fields: [utilisateurId], references: [id])
+  vehicule    Vehicule?    @relation(fields: [vehiculeId], references: [id])
+  validePar   Utilisateur? @relation("DocumentValidateur", fields: [valideParId], references: [id])
+
+  @@index([utilisateurId])
+  @@index([vehiculeId])
+  @@index([statut])
+  @@index([dateExpiration])
+  @@map("document_kyc")
+}
+
+// ─────────────────────────────── Véhicules ───────────────────────────────
+
+model Categorie {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  code      String    @unique
+  libelle   String
+  ordre     Int       @default(0)
+  actif     Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+
+  vehicules Vehicule[]
+
+  @@map("categorie")
+}
+
+model Vehicule {
+  id                    String          @id @default(uuid(7)) @db.Uuid
+  loueurId              String          @map("loueur_id") @db.Uuid
+  categorieId           String          @map("categorie_id") @db.Uuid
+  marque                String
+  modele                String
+  annee                 Int
+  immatriculation       String          @unique
+  description           String?
+  boite                 Boite
+  carburant             Carburant
+  nbPlaces              Int             @map("nb_places")
+  nbPortes              Int             @map("nb_portes")
+  climatisation         Boolean         @default(true)
+  kilometrageInclusJour Int?            @map("kilometrage_inclus_jour")
+  prixKmSupp            Int?            @map("prix_km_supp")
+  /// Âge minimum du conducteur ; null = valeur du paramètre conducteur.age_min
+  ageMin                Int?            @map("age_min")
+  /// Affichée séparément, hors commission (10.2)
+  caution               Int             @default(0)
+  modeReservation       ModeReservation @default(INSTANTANEE) @map("mode_reservation")
+  statut                StatutAnnonce   @default(BROUILLON)
+  motifRefus            String?         @map("motif_refus")
+  villeId               String          @map("ville_id") @db.Uuid
+  zoneId                String?         @map("zone_id") @db.Uuid
+  adresse               String?
+  latitude              Float
+  longitude             Float
+  noteMoyenne           Decimal?        @map("note_moyenne") @db.Decimal(3, 2)
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt             DateTime?       @map("deleted_at") @db.Timestamptz
+
+  loueur           Utilisateur          @relation(fields: [loueurId], references: [id])
+  categorie        Categorie            @relation(fields: [categorieId], references: [id])
+  ville            Ville                @relation(fields: [villeId], references: [id])
+  zone             Zone?                @relation(fields: [zoneId], references: [id])
+  photos           VehiculePhoto[]
+  equipements      VehiculeEquipement[]
+  tarifs           Tarif[]
+  indisponibilites Indisponibilite[]
+  reservations     Reservation[]
+  documents        DocumentKyc[]
+
+  @@index([loueurId])
+  @@index([statut, villeId])
+  @@index([categorieId])
+  @@map("vehicule")
+}
+
+/// 5 photos minimum, 10 maximum (contrôlé par l'API).
+model VehiculePhoto {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  vehiculeId    String    @map("vehicule_id") @db.Uuid
+  /// Clé de l'objet dans le bucket public
+  url           String
+  ordre         Int       @default(0)
+  estPrincipale Boolean   @default(false) @map("est_principale")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz
+
+  vehicule Vehicule @relation(fields: [vehiculeId], references: [id], onDelete: Cascade)
+
+  @@index([vehiculeId, ordre])
+  @@map("vehicule_photo")
+}
+
+model Equipement {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  libelle   String    @unique
+  icone     String?
+  actif     Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+
+  vehicules VehiculeEquipement[]
+
+  @@map("equipement")
+}
+
+model VehiculeEquipement {
+  vehiculeId   String   @map("vehicule_id") @db.Uuid
+  equipementId String   @map("equipement_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  vehicule   Vehicule   @relation(fields: [vehiculeId], references: [id], onDelete: Cascade)
+  equipement Equipement @relation(fields: [equipementId], references: [id])
+
+  @@id([vehiculeId, equipementId])
+  @@map("vehicule_equipement")
+}
+
+/// BASE : sans dates. SAISON / WEEKEND : saisis à partir de la V1.1 ;
+/// le tarif le plus spécifique l'emporte (10.2).
+model Tarif {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  vehiculeId String    @map("vehicule_id") @db.Uuid
+  type       TypeTarif
+  dateDebut  DateTime? @map("date_debut") @db.Date
+  dateFin    DateTime? @map("date_fin") @db.Date
+  prixJour   Int       @map("prix_jour")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz
+
+  vehicule Vehicule @relation(fields: [vehiculeId], references: [id], onDelete: Cascade)
+
+  @@index([vehiculeId, type])
+  @@map("tarif")
+}
+
+/// Blocages du loueur. Les réservations ne sont pas dupliquées ici.
+model Indisponibilite {
+  id          String               @id @default(uuid(7)) @db.Uuid
+  vehiculeId  String               @map("vehicule_id") @db.Uuid
+  dateDebut   DateTime             @map("date_debut") @db.Timestamptz
+  dateFin     DateTime             @map("date_fin") @db.Timestamptz
+  motif       MotifIndisponibilite @default(BLOCAGE_LOUEUR)
+  commentaire String?
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime?            @map("deleted_at") @db.Timestamptz
+
+  vehicule Vehicule @relation(fields: [vehiculeId], references: [id], onDelete: Cascade)
+
+  @@index([vehiculeId, dateDebut, dateFin])
+  @@map("indisponibilite")
+}
+
+// ───────────────────────────── Réservations ─────────────────────────────
+
+/// Montants, taux et tampon sont figés à la création.
+model Reservation {
+  id                 String            @id @default(uuid(7)) @db.Uuid
+  /// ex. BGN-2026-000123
+  reference          String            @unique
+  vehiculeId         String            @map("vehicule_id") @db.Uuid
+  clientId           String            @map("client_id") @db.Uuid
+  loueurId           String            @map("loueur_id") @db.Uuid
+  dateDebut          DateTime          @map("date_debut") @db.Timestamptz
+  dateFin            DateTime          @map("date_fin") @db.Timestamptz
+  /// date_fin + délai tampon (RG-02), borne de la contrainte d'exclusion
+  finBloquee         DateTime          @map("fin_bloquee") @db.Timestamptz
+  lieuPrise          String            @map("lieu_prise")
+  lieuRetour         String            @map("lieu_retour")
+  nbJours            Int               @map("nb_jours")
+  montantLocation    Int               @map("montant_location")
+  montantOptions     Int               @default(0) @map("montant_options")
+  montantTotal       Int               @map("montant_total")
+  tauxCommission     Decimal           @map("taux_commission") @db.Decimal(5, 2)
+  montantCommission  Int               @map("montant_commission")
+  montantLoueur      Int               @map("montant_loueur")
+  caution            Int               @default(0)
+  modeReservation    ModeReservation   @map("mode_reservation")
+  statut             StatutReservation @default(EN_ATTENTE_PAIEMENT)
+  /// Fin du délai de paiement (15 min, RG-05)
+  expireLe           DateTime?         @map("expire_le") @db.Timestamptz
+  /// Fin du délai de réponse du loueur (12 h, 10.3)
+  reponseLoueurAvant DateTime?         @map("reponse_loueur_avant") @db.Timestamptz
+  motifAnnulation    String?           @map("motif_annulation")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime?         @map("deleted_at") @db.Timestamptz
+
+  vehicule      Vehicule                @relation(fields: [vehiculeId], references: [id])
+  client        Utilisateur             @relation("ReservationClient", fields: [clientId], references: [id])
+  loueur        Utilisateur             @relation("ReservationLoueur", fields: [loueurId], references: [id])
+  historique    ReservationHistorique[]
+  etatsDesLieux EtatDesLieux[]
+  paiements     Paiement[]
+  versement     VersementReservation?
+
+  @@index([clientId, statut])
+  @@index([loueurId, statut])
+  @@index([statut, expireLe])
+  @@index([statut, reponseLoueurAvant])
+  @@map("reservation")
+}
+
+model ReservationHistorique {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  reservationId String             @map("reservation_id") @db.Uuid
+  ancienStatut  StatutReservation? @map("ancien_statut")
+  nouveauStatut StatutReservation  @map("nouveau_statut")
+  /// null = système (job, webhook)
+  auteurId      String?            @map("auteur_id") @db.Uuid
+  commentaire   String?
+  date          DateTime           @default(now()) @db.Timestamptz
+
+  reservation Reservation  @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  auteur      Utilisateur? @relation(fields: [auteurId], references: [id])
+
+  @@index([reservationId, date])
+  @@map("reservation_historique")
+}
+
+/// Au MVP : confirmation de départ (client + loueur) et de retour,
+/// kilométrage et carburant facultatifs. Photos en V1.1.
+model EtatDesLieux {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  reservationId    String           @map("reservation_id") @db.Uuid
+  type             TypeEtatDesLieux
+  kilometrage      Int?
+  /// Pourcentage de 0 à 100
+  niveauCarburant  Int?             @map("niveau_carburant")
+  remarques        String?
+  confirmeClientLe DateTime?        @map("confirme_client_le") @db.Timestamptz
+  confirmeLoueurLe DateTime?        @map("confirme_loueur_le") @db.Timestamptz
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz
+
+  reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+
+  @@unique([reservationId, type])
+  @@map("etat_des_lieux")
+}
+
+// ─────────────────────────────── Paiements ───────────────────────────────
+
+/// Une réservation peut avoir plusieurs tentatives de paiement.
+/// Statut final fixé uniquement par webhook ou vérification auprès du prestataire.
+model Paiement {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  reservationId    String              @map("reservation_id") @db.Uuid
+  prestataire      PrestatairePaiement
+  moyen            MoyenPaiement
+  telephonePayeur  String              @map("telephone_payeur")
+  referenceExterne String?             @unique @map("reference_externe")
+  montant          Int
+  statut           StatutPaiement      @default(INITIE)
+  payloadWebhook   Json?               @map("payload_webhook")
+  idempotencyKey   String              @unique @map("idempotency_key")
+  verifieLe        DateTime?           @map("verifie_le") @db.Timestamptz
+  date             DateTime            @default(now()) @db.Timestamptz
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz
+
+  reservation    Reservation     @relation(fields: [reservationId], references: [id])
+  remboursements Remboursement[]
+
+  @@index([reservationId])
+  @@index([statut, date])
+  @@map("paiement")
+}
+
+model Remboursement {
+  id               String              @id @default(uuid(7)) @db.Uuid
+  paiementId       String              @map("paiement_id") @db.Uuid
+  montant          Int
+  motif            String
+  statut           StatutRemboursement @default(DEMANDE)
+  referenceExterne String?             @unique @map("reference_externe")
+  idempotencyKey   String              @unique @map("idempotency_key")
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz
+
+  paiement Paiement @relation(fields: [paiementId], references: [id])
+
+  @@index([paiementId])
+  @@map("remboursement")
+}
+
+/// Webhooks reçus des prestataires : garantit qu'une même notification
+/// n'est traitée qu'une fois (15.1).
+model WebhookRecu {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  prestataire PrestatairePaiement
+  idEvenement String              @map("id_evenement")
+  payload     Json
+  traiteLe    DateTime?           @map("traite_le") @db.Timestamptz
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([prestataire, idEvenement])
+  @@map("webhook_recu")
+}
+
+model MoyenEncaissement {
+  id            String                @id @default(uuid(7)) @db.Uuid
+  loueurId      String                @map("loueur_id") @db.Uuid
+  type          TypeMoyenEncaissement
+  titulaire     String
+  /// Numéro de téléphone ou IBAN, chiffré par l'application
+  numeroChiffre String                @map("numero_chiffre")
+  /// Quatre derniers caractères, pour l'affichage
+  numeroMasque  String                @map("numero_masque")
+  estDefaut     Boolean               @default(false) @map("est_defaut")
+  verifie       Boolean               @default(false)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime              @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime?             @map("deleted_at") @db.Timestamptz
+
+  loueur     Utilisateur @relation(fields: [loueurId], references: [id])
+  versements Versement[]
+
+  @@index([loueurId])
+  @@map("moyen_encaissement")
+}
+
+/// Au MVP, déclenché manuellement par l'équipe finance (US-ADM-04).
+model Versement {
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  loueurId            String          @map("loueur_id") @db.Uuid
+  moyenEncaissementId String          @map("moyen_encaissement_id") @db.Uuid
+  montant             Int
+  statut              StatutVersement @default(PLANIFIE)
+  referenceExterne    String?         @unique @map("reference_externe")
+  tentatives          Int             @default(0)
+  datePrevue          DateTime        @map("date_prevue") @db.Timestamptz
+  dateEffective       DateTime?       @map("date_effective") @db.Timestamptz
+  declencheParId      String?         @map("declenche_par") @db.Uuid
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt           DateTime?       @map("deleted_at") @db.Timestamptz
+
+  loueur            Utilisateur            @relation("VersementLoueur", fields: [loueurId], references: [id])
+  moyenEncaissement MoyenEncaissement      @relation(fields: [moyenEncaissementId], references: [id])
+  declenchePar      Utilisateur?           @relation("VersementDeclencheur", fields: [declencheParId], references: [id])
+  reservations      VersementReservation[]
+
+  @@index([loueurId, statut])
+  @@map("versement")
+}
+
+/// reservation_id unique : une réservation n'est versée qu'une seule fois.
+model VersementReservation {
+  versementId   String   @map("versement_id") @db.Uuid
+  reservationId String   @unique @map("reservation_id") @db.Uuid
+  montant       Int
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  versement   Versement   @relation(fields: [versementId], references: [id], onDelete: Cascade)
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+
+  @@id([versementId, reservationId])
+  @@map("versement_reservation")
+}
+
+// ───────────────────────────── Notifications ─────────────────────────────
+
+model Notification {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  utilisateurId String            @map("utilisateur_id") @db.Uuid
+  evenement     String
+  canal         CanalNotification
+  titre         String
+  contenu       String
+  lien          String?
+  lu            Boolean           @default(false)
+  envoyeLe      DateTime?         @map("envoye_le") @db.Timestamptz
+  statutEnvoi   StatutEnvoi       @default(EN_ATTENTE) @map("statut_envoi")
+  erreur        String?
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime?         @map("deleted_at") @db.Timestamptz
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@index([utilisateurId, lu])
+  @@map("notification")
+}
+
+/// Modèles de messages multilingues avec variables ({prenom}, {reference}…) (section 16).
+model ModeleNotification {
+  id        String            @id @default(uuid(7)) @db.Uuid
+  evenement String
+  canal     CanalNotification
+  langue    String            @default("fr")
+  titre     String
+  contenu   String
+  actif     Boolean           @default(true)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt DateTime?         @map("deleted_at") @db.Timestamptz
+
+  @@unique([evenement, canal, langue])
+  @@map("modele_notification")
+}
+
+model Appareil {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  utilisateurId    String     @map("utilisateur_id") @db.Uuid
+  plateforme       Plateforme
+  pushToken        String     @unique @map("push_token")
+  derniereActivite DateTime   @default(now()) @map("derniere_activite") @db.Timestamptz
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@index([utilisateurId])
+  @@map("appareil")
+}
+
+// ───────────────────────── Authentification (14.1) ─────────────────────────
+
+model CodeOtp {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  telephone  String
+  objet      ObjetOtp
+  codeHash   String    @map("code_hash")
+  expireLe   DateTime  @map("expire_le") @db.Timestamptz
+  tentatives Int       @default(0)
+  consommeLe DateTime? @map("consomme_le") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([telephone, objet, createdAt])
+  @@map("code_otp")
+}
+
+/// Jetons de rafraîchissement (30 jours, rotatifs, révocables). Seule l'empreinte est stockée.
+model SessionRafraichissement {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  utilisateurId String    @map("utilisateur_id") @db.Uuid
+  jetonHash     String    @unique @map("jeton_hash")
+  expireLe      DateTime  @map("expire_le") @db.Timestamptz
+  revoqueLe     DateTime? @map("revoque_le") @db.Timestamptz
+  remplaceParId String?   @map("remplace_par_id") @db.Uuid
+  userAgent     String?   @map("user_agent")
+  ip            String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@index([utilisateurId])
+  @@map("session_rafraichissement")
+}
+
+/// Réponses mémorisées pour l'en-tête Idempotency-Key (réservation, paiement, remboursement).
+model CleIdempotence {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  utilisateurId    String   @map("utilisateur_id") @db.Uuid
+  cle              String
+  route            String
+  empreinteRequete String   @map("empreinte_requete")
+  codeHttp         Int?     @map("code_http")
+  reponse          Json?
+  expireLe         DateTime @map("expire_le") @db.Timestamptz
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@unique([utilisateurId, cle])
+  @@index([expireLe])
+  @@map("cle_idempotence")
+}
+
+// ───────────────────────── Paramètres et traçabilité ─────────────────────────
+
+/// Valeurs métier modifiables depuis le back-office, sans redéploiement (section 10).
+model Parametre {
+  cle          String        @id
+  valeur       String
+  type         TypeParametre
+  description  String
+  modifieParId String?       @map("modifie_par") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  modifiePar Utilisateur? @relation(fields: [modifieParId], references: [id])
+
+  @@map("parametre")
+}
+
+/// Journal des actions sensibles (paiement, KYC, paramètres). Lignes jamais modifiées.
+model JournalAudit {
+  id       String   @id @default(uuid(7)) @db.Uuid
+  acteurId String?  @map("acteur_id") @db.Uuid
+  action   String
+  entite   String
+  entiteId String?  @map("entite_id")
+  avant    Json?
+  apres    Json?
+  ip       String?
+  date     DateTime @default(now()) @db.Timestamptz
+
+  acteur Utilisateur? @relation(fields: [acteurId], references: [id])
+
+  @@index([entite, entiteId])
+  @@index([date])
+  @@map("journal_audit")
+}
+
+/// Historique des transitions des machines à états autres que la réservation (section 11).
+model HistoriqueStatut {
+  id            String           @id @default(uuid(7)) @db.Uuid
+  entite        EntiteHistorisee
+  entiteId      String           @map("entite_id") @db.Uuid
+  ancienStatut  String?          @map("ancien_statut")
+  nouveauStatut String           @map("nouveau_statut")
+  /// null = système (job, webhook)
+  auteurId      String?          @map("auteur_id") @db.Uuid
+  commentaire   String?
+  date          DateTime         @default(now()) @db.Timestamptz
+
+  auteur Utilisateur? @relation(fields: [auteurId], references: [id])
+
+  @@index([entite, entiteId, date])
+  @@map("historique_statut")
+}
+
+// ─────────────────────────────── Référentiels ───────────────────────────────
+
+model Ville {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  nom       String
+  /// Code ISO 3166-1 alpha-2
+  pays      String    @default("GA")
+  latitude  Float
+  longitude Float
+  actif     Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+
+  zones     Zone[]
+  vehicules Vehicule[]
+
+  @@unique([nom, pays])
+  @@map("ville")
+}
+
+/// Quartier ou point de prise en charge d'une ville.
+model Zone {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  villeId   String    @map("ville_id") @db.Uuid
+  nom       String
+  latitude  Float?
+  longitude Float?
+  actif     Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+
+  ville     Ville      @relation(fields: [villeId], references: [id])
+  vehicules Vehicule[]
+
+  @@unique([villeId, nom])
+  @@map("zone")
+}

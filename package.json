@@ -22,6 +22,10 @@
     "infra:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose --env-file .env -f infra/docker-compose.yml down",
     "infra:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f",
+    "db:migrate": "pnpm --filter @bougna/api db:migrate",
+    "db:seed": "pnpm --filter @bougna/api db:seed",
+    "db:reset": "pnpm --filter @bougna/api db:reset",
+    "db:studio": "pnpm --filter @bougna/api db:studio",
     "prepare": "husky"
   },
   "lint-staged": {
