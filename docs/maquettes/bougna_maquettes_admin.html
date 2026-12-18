@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bougna — Maquettes Back-office</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --blue-50:#EAF3FF;--blue-100:#D3E8FF;--blue-500:#2F86F6;--blue-600:#1E6FE0;--blue-700:#1557B0;
+    --ink-900:#241E1C;--ink-700:#4A423F;--ink-500:#7A716D;--ink-300:#B3ABA7;
+    --paper:#FBFAF8;--card:#FFFFFF;--line:#E8E3DE;
+    --amber-500:#F5A623;--amber-50:#FFF4E0;--green-500:#1E9E6B;--green-50:#E7F7F0;--red-500:#E5484D;--red-50:#FDEBEC;
+    --radius:16px;--shadow:0 1px 2px rgba(36,30,28,.04),0 8px 24px -12px rgba(36,30,28,.16);
+    --font-display:'Manrope',sans-serif;--font-body:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font-body);background:#EFEAE4;color:var(--ink-900);-webkit-font-smoothing:antialiased;padding-bottom:60px;}
+  img,svg{display:block;}
+
+  .toolbar{position:sticky;top:0;z-index:100;background:var(--ink-900);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;}
+  .toolbar .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:800;font-size:15px;}
+  .toolbar .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--blue-500);}
+  .tabgroup{display:flex;gap:4px;background:rgba(255,255,255,.08);padding:4px;border-radius:12px;flex-wrap:wrap;}
+  .tabgroup button{font-family:var(--font-body);font-weight:600;font-size:12px;color:rgba(255,255,255,.65);background:transparent;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;}
+  .tabgroup button.active{background:#fff;color:var(--ink-900);}
+  .tabgroup button:hover:not(.active){color:#fff;}
+
+  .stage-wrap{padding:36px 20px 20px;overflow-x:auto;}
+  .stage{display:flex;justify-content:center;min-width:min-content;}
+  .note{max-width:900px;margin:0 auto 22px;padding:0 4px;color:var(--ink-700);font-size:13px;line-height:1.6;}
+  .note b{color:var(--ink-900);}
+
+  .frame{background:var(--paper);border-radius:20px;box-shadow:0 30px 60px -20px rgba(36,30,28,.35);overflow:hidden;container-type:inline-size;min-height:740px;position:relative;}
+  .frame.mobile{width:390px;}
+  .frame.tablet{width:860px;}
+  .frame.desktop{width:1400px;}
+
+  .cscreen{display:none;height:100%;}
+  .cscreen.active{display:block;}
+
+  .app-header{display:flex;align-items:center;gap:12px;padding:16px 18px;background:var(--card);border-bottom:1px solid var(--line);}
+  .logo-mark{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-weight:800;font-size:16px;color:var(--ink-900);}
+  .logo-wheel{width:22px;height:22px;border-radius:50%;background:var(--blue-500);position:relative;flex-shrink:0;}
+  .logo-wheel::before{content:'';position:absolute;inset:5px;border-radius:50%;border:2px solid #fff;}
+  .logo-wheel::after{content:'';position:absolute;inset:9px;border-radius:50%;background:#fff;}
+  .icon-btn{width:36px;height:36px;border-radius:50%;background:var(--blue-50);display:flex;align-items:center;justify-content:center;flex-shrink:0;border:none;cursor:pointer;color:var(--blue-700);position:relative;}
+  .htitle{font-size:15px;font-weight:800;font-family:var(--font-display);}
+  .hsub{font-size:11.5px;color:var(--ink-500);font-weight:500;}
+
+  .rail{position:absolute;left:0;top:0;bottom:0;width:72px;background:var(--ink-900);display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:18px;z-index:7;}
+  .rail-item{display:flex;flex-direction:column;align-items:center;gap:4px;color:rgba(255,255,255,.5);font-size:8.5px;font-weight:600;cursor:pointer;}
+  .rail-item.active{color:#fff;}
+  .rail-item .nic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;}
+  .rail-item.active .nic{background:var(--blue-600);}
+
+  .sidebar{position:absolute;left:0;top:0;bottom:0;width:236px;background:var(--ink-900);color:#fff;display:none;flex-direction:column;padding:22px 15px;z-index:7;}
+  .sidebar .logo-mark{color:#fff;padding:0 8px 22px;}
+  .sidebar-item{display:flex;align-items:center;gap:11px;padding:10px 13px;border-radius:10px;color:rgba(255,255,255,.6);font-size:12.5px;font-weight:600;cursor:pointer;margin-bottom:2px;}
+  .sidebar-item.active{background:var(--blue-600);color:#fff;}
+  .sidebar-item .cnt{margin-left:auto;background:rgba(255,255,255,.15);font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;}
+  .sidebar-item.active .cnt{background:rgba(255,255,255,.25);}
+  .sidebar-foot{margin-top:auto;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);font-size:11px;color:rgba(255,255,255,.7);line-height:1.5;}
+
+  .main-area{margin-left:72px;padding-bottom:20px;}
+  .content{padding:18px;}
+
+  .chip{padding:7px 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--ink-700);white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+  .chip.active{background:var(--ink-900);border-color:var(--ink-900);color:#fff;}
+  .badge{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;}
+  .badge.green{background:var(--green-50);color:var(--green-500);}
+  .badge.amber{background:var(--amber-50);color:#B9760A;}
+  .badge.grey{background:#F0EDEA;color:var(--ink-500);}
+  .badge.red{background:var(--red-50);color:var(--red-500);}
+
+  .btn-primary{background:var(--blue-600);color:#fff;font-family:var(--font-body);font-weight:700;font-size:13px;border:none;border-radius:11px;padding:11px 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink-900);font-weight:600;font-size:12px;border-radius:10px;padding:9px 14px;cursor:pointer;}
+  .btn-danger{background:var(--red-50);border:1px solid #F5C6C8;color:var(--red-500);font-weight:700;font-size:12px;border-radius:10px;padding:9px 14px;cursor:pointer;}
+  .btn-ok{background:var(--green-500);border:none;color:#fff;font-weight:700;font-size:12px;border-radius:10px;padding:9px 14px;cursor:pointer;}
+
+  h1,h2,h3{font-family:var(--font-display);color:var(--ink-900);}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;}
+  .avatar-sm{width:36px;height:36px;border-radius:50%;background:var(--ink-900);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;font-family:var(--font-display);flex-shrink:0;}
+
+  .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;}
+  .kpi .lbl{font-size:10.5px;color:var(--ink-500);font-weight:600;margin-bottom:8px;}
+  .kpi .val{font-size:18px;font-weight:800;font-family:var(--font-display);}
+  .kpi .delta{font-size:10.5px;font-weight:700;color:var(--green-500);margin-top:4px;}
+  .kpi.accent{background:var(--ink-900);border-color:var(--ink-900);}
+  .kpi.accent .lbl{color:rgba(255,255,255,.6);}
+  .kpi.accent .val{color:#fff;}
+
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px;}
+  .section-head h2{font-size:14px;}
+
+  @container (min-width:700px){
+    .sidebar{display:none !important;}
+    .rail{display:flex;}
+    .main-area{margin-left:72px;}
+    .content{padding:20px 24px;}
+  }
+  @container (min-width:1100px){
+    .rail{display:none;}
+    .sidebar{display:flex;}
+    .main-area{margin-left:236px;}
+    .content{padding:26px 34px;}
+  }
+
+  /* ============ KYC ============ */
+  .kyc-row{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:10px;}
+  .kyc-info{flex:1;min-width:0;}
+  .kyc-name{font-size:13px;font-weight:800;}
+  .kyc-meta{font-size:11px;color:var(--ink-500);margin-top:2px;}
+  .kyc-docs{display:flex;gap:6px;margin-top:8px;}
+  .doc-thumb{width:44px;height:32px;border-radius:6px;background:linear-gradient(135deg,#DCEBFF,#F0F6FF);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;}
+  .kyc-actions{display:flex;gap:6px;flex-shrink:0;}
+  .kyc-detail{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;}
+  .doc-preview{aspect-ratio:16/10;border-radius:10px;background:linear-gradient(135deg,#DCEBFF,#F0F6FF);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;margin-bottom:10px;}
+  .kv{display:flex;justify-content:space-between;font-size:12px;padding:8px 0;border-bottom:1px solid var(--line);}
+  .kv:last-of-type{border-bottom:none;}
+  .kv span:first-child{color:var(--ink-500);font-weight:600;}
+  .kv span:last-child{font-weight:700;}
+
+  @container (min-width:700px){
+    #s-kyc .kyc-layout{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+    #s-kyc .kyc-row{flex-direction:column;align-items:flex-start;}
+    #s-kyc .kyc-actions{width:100%;margin-top:10px;}
+    #s-kyc .kyc-actions button{flex:1;}
+  }
+  @container (min-width:1100px){
+    #s-kyc .kyc-layout{display:block;}
+    #s-kyc .kyc-list-wrap{display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:start;}
+    #s-kyc .kyc-row{flex-direction:row;align-items:center;}
+    #s-kyc .kyc-actions{width:auto;margin-top:0;}
+    #s-kyc .kyc-detail{position:sticky;top:26px;}
+  }
+
+  /* ============ MODERATION ============ */
+  .mod-tabs{display:flex;gap:6px;margin-bottom:14px;}
+  .mod-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:10px;}
+  .mod-top{display:flex;justify-content:space-between;gap:10px;}
+  .mod-thumb{width:56px;height:42px;border-radius:8px;flex-shrink:0;}
+  .mod-name{font-size:13px;font-weight:800;}
+  .mod-owner{font-size:11px;color:var(--ink-500);}
+  .review-box{background:var(--paper);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:12px;color:var(--ink-700);line-height:1.5;}
+  .review-box .stars{color:var(--amber-500);font-size:11px;margin-bottom:4px;}
+  .flag-tag{font-size:10px;font-weight:700;color:var(--red-500);background:var(--red-50);padding:3px 8px;border-radius:6px;display:inline-block;margin-top:8px;}
+
+  @container (min-width:700px){
+    #s-moderation .mod-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  }
+  @container (min-width:1100px){
+    #s-moderation .mod-grid{grid-template-columns:1fr 1fr 1fr;}
+  }
+
+  /* ============ TRANSACTIONS ============ */
+  .tx-table{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+  .tx-row{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);gap:8px;}
+  .tx-row:last-child{border-bottom:none;}
+  .tx-row.head{background:var(--paper);font-size:10px;font-weight:700;color:var(--ink-500);text-transform:uppercase;letter-spacing:.03em;}
+  .tx-veh{font-size:12.5px;font-weight:700;}
+  .tx-sub{font-size:10.5px;color:var(--ink-500);}
+  .tx-col{flex:1;min-width:0;}
+  .tx-col.num{text-align:right;font-weight:700;font-size:12px;}
+  .commission-strip{display:flex;background:var(--ink-900);border-radius:14px;overflow:hidden;margin-bottom:16px;}
+  .commission-seg{flex:1;padding:14px;color:#fff;}
+  .commission-seg:not(:last-child){border-right:1px solid rgba(255,255,255,.12);}
+  .commission-seg .lbl{font-size:10px;color:rgba(255,255,255,.55);font-weight:600;margin-bottom:5px;}
+  .commission-seg .val{font-size:15px;font-weight:800;font-family:var(--font-display);}
+
+  @container (min-width:700px){
+    #s-transactions .kpi-grid{grid-template-columns:repeat(3,1fr);}
+    #s-transactions .tx-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:8px;}
+    #s-transactions .tx-col.num{text-align:left;}
+  }
+  @container (min-width:1100px){
+    #s-transactions .tx-row{grid-template-columns:2.2fr 1fr 1fr 1fr 1fr 0.8fr;}
+  }
+
+  /* ============ LITIGES ============ */
+  .tick-tabs{display:flex;gap:6px;margin-bottom:14px;}
+  .ticket-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:10px;}
+  .ticket-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
+  .ticket-id{font-size:10.5px;color:var(--ink-500);font-weight:700;}
+  .ticket-subject{font-size:13px;font-weight:800;margin-top:2px;}
+  .ticket-parties{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--ink-700);font-weight:600;}
+  .ticket-msg{background:var(--paper);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:12px;color:var(--ink-700);line-height:1.5;}
+  .ticket-detail{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;}
+  .msg-thread{display:flex;flex-direction:column;gap:10px;margin:14px 0;max-height:220px;overflow-y:auto;}
+  .msg-bubble{max-width:80%;padding:9px 12px;border-radius:12px;font-size:12px;line-height:1.5;}
+  .msg-bubble.them{background:var(--paper);align-self:flex-start;border-bottom-left-radius:3px;}
+  .msg-bubble.us{background:var(--blue-600);color:#fff;align-self:flex-end;border-bottom-right-radius:3px;}
+
+  @container (min-width:700px){
+    #s-litiges .lit-layout{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+  }
+  @container (min-width:1100px){
+    #s-litiges .lit-layout{display:block;}
+    #s-litiges .lit-wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start;}
+    #s-litiges .ticket-detail{position:sticky;top:26px;}
+  }
+
+  .foot-space{height:8px;}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand"><span class="dot"></span>Bougna — Revue des maquettes (Back-office)</div>
+  <div class="tabgroup" id="screenTabs">
+    <button class="active" data-screen="kyc">Validation KYC</button>
+    <button data-screen="moderation">Modération</button>
+    <button data-screen="transactions">Transactions</button>
+    <button data-screen="litiges">Litiges</button>
+  </div>
+  <div class="tabgroup" id="sizeTabs">
+    <button data-size="mobile">📱 Mobile</button>
+    <button data-size="tablet">💻 Tablette</button>
+    <button class="active" data-size="desktop">🖥️ Desktop</button>
+  </div>
+</div>
+
+<div class="stage-wrap">
+  <div class="note" id="noteBox"></div>
+  <div class="stage">
+    <div class="frame desktop" id="frame">
+
+      <!-- ============ KYC ============ -->
+      <div class="cscreen active" id="s-kyc">
+        <div class="rail">
+          <div class="rail-item active"><div class="nic" style="background:var(--blue-600)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></div>KYC</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v13H7l-4 4z"/></svg></div>Modération</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>Transactions</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg></div>Litiges</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna <span style="font-size:9.5px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;margin-left:2px;">admin</span></div>
+          <div class="sidebar-item active"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>Validation KYC<span class="cnt">7</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v13H7l-4 4z"/></svg>Modération<span class="cnt">4</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Transactions</div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>Litiges &amp; support<span class="cnt">3</span></div>
+          <div class="sidebar-foot">👤 Admin — Modération<br>Connecté en tant que <b>A. Nguema</b></div>
+        </div>
+        <div class="main-area">
+          <div class="app-header"><div><div class="htitle">Validation des comptes loueurs</div><div class="hsub">7 dossiers en attente de vérification KYC</div></div></div>
+          <div class="content">
+            <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+              <div class="kpi accent"><div class="lbl">En attente</div><div class="val">7</div></div>
+              <div class="kpi"><div class="lbl">Validés ce mois</div><div class="val">23</div></div>
+              <div class="kpi"><div class="lbl">Refusés ce mois</div><div class="val">2</div></div>
+            </div>
+            <div class="kyc-list-wrap">
+              <div>
+                <div class="kyc-row">
+                  <div class="avatar-sm">JN</div>
+                  <div class="kyc-info">
+                    <div class="kyc-name">Jean Ndong</div>
+                    <div class="kyc-meta">Soumis le 27/07/2026 · Libreville</div>
+                    <div class="kyc-docs"><div class="doc-thumb">🪪</div><div class="doc-thumb">🚘</div><div class="doc-thumb">📄</div></div>
+                  </div>
+                  <div class="kyc-actions"><button class="btn-danger">Refuser</button><button class="btn-ok">Valider</button></div>
+                </div>
+                <div class="kyc-row">
+                  <div class="avatar-sm">MO</div>
+                  <div class="kyc-info">
+                    <div class="kyc-name">Marlène Ondo</div>
+                    <div class="kyc-meta">Soumis le 26/07/2026 · Port-Gentil</div>
+                    <div class="kyc-docs"><div class="doc-thumb">🪪</div><div class="doc-thumb">🚘</div><div class="doc-thumb">📄</div></div>
+                  </div>
+                  <div class="kyc-actions"><button class="btn-danger">Refuser</button><button class="btn-ok">Valider</button></div>
+                </div>
+                <div class="kyc-row">
+                  <div class="avatar-sm">FA</div>
+                  <div class="kyc-info">
+                    <div class="kyc-name">Fabrice Assoumou</div>
+                    <div class="kyc-meta">Soumis le 25/07/2026 · Libreville</div>
+                    <div class="kyc-docs"><div class="doc-thumb">🪪</div><div class="doc-thumb">🚘</div><div class="doc-thumb">📄</div></div>
+                  </div>
+                  <div class="kyc-actions"><button class="btn-danger">Refuser</button><button class="btn-ok">Valider</button></div>
+                </div>
+              </div>
+              <div class="kyc-detail">
+                <h3 style="font-size:14px;margin-bottom:12px;">Dossier — Jean Ndong</h3>
+                <div class="doc-preview">🪪 Pièce d'identité (recto/verso)</div>
+                <div class="doc-preview">🚘 Permis de conduire</div>
+                <div class="kv"><span>Nom complet</span><span>Jean Ndong</span></div>
+                <div class="kv"><span>Date de naissance</span><span>14/03/1988</span></div>
+                <div class="kv"><span>N° de permis</span><span>GA-2015-11203</span></div>
+                <div class="kv"><span>Téléphone vérifié</span><span style="color:var(--green-500)">✓ Oui</span></div>
+                <div class="kv"><span>Score anti-fraude</span><span style="color:var(--green-500)">Faible risque</span></div>
+                <div style="display:flex;gap:8px;margin-top:16px;">
+                  <button class="btn-danger" style="flex:1">Refuser le dossier</button>
+                  <button class="btn-ok" style="flex:1">Valider le compte</button>
+                </div>
+              </div>
+            </div>
+            <div class="foot-space"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ MODERATION ============ -->
+      <div class="cscreen" id="s-moderation">
+        <div class="rail">
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></div>KYC</div>
+          <div class="rail-item active"><div class="nic" style="background:var(--blue-600)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 3h18v13H7l-4 4z"/></svg></div>Modération</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>Transactions</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg></div>Litiges</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna <span style="font-size:9.5px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;margin-left:2px;">admin</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>Validation KYC<span class="cnt">7</span></div>
+          <div class="sidebar-item active"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v13H7l-4 4z"/></svg>Modération<span class="cnt">4</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Transactions</div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>Litiges &amp; support<span class="cnt">3</span></div>
+          <div class="sidebar-foot">👤 Admin — Modération<br>Connecté en tant que <b>A. Nguema</b></div>
+        </div>
+        <div class="main-area">
+          <div class="app-header"><div><div class="htitle">Modération</div><div class="hsub">Annonces signalées et avis en attente</div></div></div>
+          <div class="content">
+            <div class="mod-tabs">
+              <div class="chip active">Annonces signalées (2)</div>
+              <div class="chip">Nouvelles annonces (5)</div>
+              <div class="chip">Avis à modérer (4)</div>
+            </div>
+            <div class="mod-grid">
+              <div class="mod-card">
+                <div class="mod-top">
+                  <div style="display:flex;gap:10px;"><div class="mod-thumb" style="background:linear-gradient(135deg,#DCEBFF,#F0F6FF)"></div><div><div class="mod-name">Toyota Land Cruiser</div><div class="mod-owner">Loueur : Serge Mba</div></div></div>
+                  <span class="badge red">Signalée</span>
+                </div>
+                <div class="flag-tag">🚩 Photos ne correspondant pas au véhicule</div>
+                <div style="display:flex;gap:8px;margin-top:12px;"><button class="btn-danger" style="flex:1">Dépublier</button><button class="btn-ok" style="flex:1">Ignorer</button></div>
+              </div>
+              <div class="mod-card">
+                <div class="mod-top">
+                  <div style="display:flex;gap:10px;"><div class="mod-thumb" style="background:linear-gradient(135deg,#FFE9D6,#FFF6EC)"></div><div><div class="mod-name">Mercedes Classe C</div><div class="mod-owner">Loueur : Alain Koumba</div></div></div>
+                  <span class="badge red">Signalée</span>
+                </div>
+                <div class="flag-tag">🚩 Prix suspicieusement bas</div>
+                <div style="display:flex;gap:8px;margin-top:12px;"><button class="btn-danger" style="flex:1">Dépublier</button><button class="btn-ok" style="flex:1">Ignorer</button></div>
+              </div>
+              <div class="mod-card">
+                <div class="mod-top">
+                  <div><div class="mod-name">Avis sur Peugeot 208</div><div class="mod-owner">Par Client anonyme · pour Jean Ndong</div></div>
+                  <span class="badge amber">En attente</span>
+                </div>
+                <div class="review-box"><div class="stars">★☆☆☆☆</div>"Voiture sale et le loueur ne répond [...] éviter absolument, arnaque totale !!"</div>
+                <div style="display:flex;gap:8px;margin-top:12px;"><button class="btn-danger" style="flex:1">Rejeter</button><button class="btn-ok" style="flex:1">Publier</button></div>
+              </div>
+            </div>
+            <div class="foot-space"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ TRANSACTIONS ============ -->
+      <div class="cscreen" id="s-transactions">
+        <div class="rail">
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></div>KYC</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v13H7l-4 4z"/></svg></div>Modération</div>
+          <div class="rail-item active"><div class="nic" style="background:var(--blue-600)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>Transactions</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg></div>Litiges</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna <span style="font-size:9.5px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;margin-left:2px;">admin</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>Validation KYC<span class="cnt">7</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v13H7l-4 4z"/></svg>Modération<span class="cnt">4</span></div>
+          <div class="sidebar-item active"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Transactions</div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>Litiges &amp; support<span class="cnt">3</span></div>
+          <div class="sidebar-foot">👤 Admin — Finance<br>Connecté en tant que <b>A. Nguema</b></div>
+        </div>
+        <div class="main-area">
+          <div class="app-header"><div><div class="htitle">Transactions &amp; commission</div><div class="hsub">Vue d'ensemble des flux financiers de la plateforme</div></div><div style="flex:1"></div><button class="btn-ghost">Exporter CSV</button></div>
+          <div class="content">
+            <div class="commission-strip">
+              <div class="commission-seg"><div class="lbl">Volume brut (juillet)</div><div class="val">18 420 000 FCFA</div></div>
+              <div class="commission-seg"><div class="lbl">Commission Bougna (15%)</div><div class="val">2 763 000 FCFA</div></div>
+              <div class="commission-seg"><div class="lbl">Reversé aux loueurs (85%)</div><div class="val">15 657 000 FCFA</div></div>
+              <div class="commission-seg"><div class="lbl">Transactions</div><div class="val">312</div></div>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi"><div class="lbl">En attente de versement</div><div class="val">640 000 FCFA</div></div>
+              <div class="kpi"><div class="lbl">Litiges de paiement</div><div class="val">1</div></div>
+              <div class="kpi"><div class="lbl">Taux de commission moyen</div><div class="val">15%</div></div>
+            </div>
+            <div class="tx-table">
+              <div class="tx-row head"><div class="tx-col">Véhicule / client</div><div class="tx-col">Montant client</div><div class="tx-col">Commission</div><div class="tx-col">Net loueur</div><div class="tx-col">Statut</div></div>
+              <div class="tx-row"><div class="tx-col"><div class="tx-veh">Toyota RAV4 — Sarah Mabika</div><div class="tx-sub">28 juil. 2026</div></div><div class="tx-col num">96 000 FCFA</div><div class="tx-col num">14 400 FCFA</div><div class="tx-col num">81 600 FCFA</div><div class="tx-col"><span class="badge green">Versé</span></div></div>
+              <div class="tx-row"><div class="tx-col"><div class="tx-veh">Peugeot 208 — Paul Obiang</div><div class="tx-sub">24 juil. 2026</div></div><div class="tx-col num">44 000 FCFA</div><div class="tx-col num">6 600 FCFA</div><div class="tx-col num">37 400 FCFA</div><div class="tx-col"><span class="badge green">Versé</span></div></div>
+              <div class="tx-row"><div class="tx-col"><div class="tx-veh">Hyundai Tucson — Estelle Nze</div><div class="tx-sub">18 juil. 2026</div></div><div class="tx-col num">100 000 FCFA</div><div class="tx-col num">15 000 FCFA</div><div class="tx-col num">85 000 FCFA</div><div class="tx-col"><span class="badge amber">En attente</span></div></div>
+              <div class="tx-row"><div class="tx-col"><div class="tx-veh">Kia Sportage — Igor Bivigou</div><div class="tx-sub">15 juil. 2026</div></div><div class="tx-col num">96 000 FCFA</div><div class="tx-col num">14 400 FCFA</div><div class="tx-col num">81 600 FCFA</div><div class="tx-col"><span class="badge red">Litige</span></div></div>
+            </div>
+            <div class="foot-space"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ LITIGES ============ -->
+      <div class="cscreen" id="s-litiges">
+        <div class="rail">
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></div>KYC</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v13H7l-4 4z"/></svg></div>Modération</div>
+          <div class="rail-item"><div class="nic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>Transactions</div>
+          <div class="rail-item active"><div class="nic" style="background:var(--blue-600)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg></div>Litiges</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna <span style="font-size:9.5px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;margin-left:2px;">admin</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>Validation KYC<span class="cnt">7</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v13H7l-4 4z"/></svg>Modération<span class="cnt">4</span></div>
+          <div class="sidebar-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Transactions</div>
+          <div class="sidebar-item active"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>Litiges &amp; support<span class="cnt">3</span></div>
+          <div class="sidebar-foot">👤 Admin — Support<br>Connecté en tant que <b>A. Nguema</b></div>
+        </div>
+        <div class="main-area">
+          <div class="app-header"><div><div class="htitle">Litiges &amp; support</div><div class="hsub">3 tickets ouverts</div></div></div>
+          <div class="content">
+            <div class="tick-tabs">
+              <div class="chip active">Ouverts (3)</div>
+              <div class="chip">En cours de résolution</div>
+              <div class="chip">Résolus</div>
+            </div>
+            <div class="lit-wrap">
+              <div>
+                <div class="ticket-card">
+                  <div class="ticket-top"><div><div class="ticket-id">#LT-4821</div><div class="ticket-subject">Dommages non signalés au retour</div></div><span class="badge red">Urgent</span></div>
+                  <div class="ticket-parties">👤 Sarah Mabika (client) ↔ 👤 Jean Ndong (loueur)</div>
+                  <div class="ticket-msg">"Le loueur réclame 80 000 FCFA pour un rayure que je n'ai pas causée..."</div>
+                </div>
+                <div class="ticket-card">
+                  <div class="ticket-top"><div><div class="ticket-id">#LT-4809</div><div class="ticket-subject">Véhicule non conforme à l'annonce</div></div><span class="badge amber">En cours</span></div>
+                  <div class="ticket-parties">👤 Paul Obiang (client) ↔ 👤 Alain Koumba (loueur)</div>
+                  <div class="ticket-msg">"La voiture livrée n'avait pas la climatisation annoncée..."</div>
+                </div>
+                <div class="ticket-card">
+                  <div class="ticket-top"><div><div class="ticket-id">#LT-4795</div><div class="ticket-subject">Retard de restitution</div></div><span class="badge grey">Nouveau</span></div>
+                  <div class="ticket-parties">👤 Estelle Nze (client) ↔ 👤 Serge Mba (loueur)</div>
+                  <div class="ticket-msg">"Le client a rendu le véhicule avec 5h de retard sans prévenir..."</div>
+                </div>
+              </div>
+              <div class="ticket-detail">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;"><div><div class="ticket-id">#LT-4821 · Urgent</div><h3 style="font-size:14.5px;margin-top:3px;">Dommages non signalés au retour</h3></div><span class="badge red">Ouvert</span></div>
+                <div class="msg-thread">
+                  <div class="msg-bubble them">Le loueur réclame 80 000 FCFA pour une rayure sur la portière que je n'ai pas causée. Le véhicule était déjà comme ça au retrait.</div>
+                  <div class="msg-bubble them" style="align-self:flex-start;background:#F0EDEA;">— Sarah Mabika, cliente</div>
+                  <div class="msg-bubble us">Bonjour Sarah, pouvez-vous nous transmettre les photos prises à l'état des lieux de départ ?</div>
+                  <div class="msg-bubble them">Voici les photos jointes, la rayure est déjà visible dessus.</div>
+                </div>
+                <div class="kv"><span>Réservation liée</span><span>#RS-9231</span></div>
+                <div class="kv"><span>Montant en litige</span><span>80 000 FCFA</span></div>
+                <div style="display:flex;gap:8px;margin-top:16px;">
+                  <button class="btn-ghost" style="flex:1">Demander des preuves</button>
+                  <button class="btn-primary" style="flex:1">Trancher le litige</button>
+                </div>
+              </div>
+            </div>
+            <div class="foot-space"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  const screenTabs = document.querySelectorAll('#screenTabs button');
+  const sizeTabs = document.querySelectorAll('#sizeTabs button');
+  const frame = document.getElementById('frame');
+  const noteBox = document.getElementById('noteBox');
+  let currentScreen='kyc', currentSize='desktop';
+
+  const notes = {
+    kyc:{mobile:"<b>Mobile —</b> liste verticale de dossiers, actions Valider/Refuser en pleine largeur ; le détail complet (pièces jointes) s'ouvrirait en plein écran au tap.",
+      tablet:"<b>Tablette —</b> même liste condensée, rail latéral compact ; usage occasionnel en mobilité pour un modérateur.",
+      desktop:"<b>Desktop —</b> vue fractionnée : file d'attente à gauche, dossier complet avec pièces d'identité et score anti-fraude à droite — pensé pour un usage bureau intensif, cas d'usage principal du back-office."},
+    moderation:{mobile:"<b>Mobile —</b> cartes empilées avec motif de signalement mis en évidence et actions rapides.",
+      tablet:"<b>Tablette —</b> grille 2 colonnes pour traiter plus vite les files d'attente.",
+      desktop:"<b>Desktop —</b> grille 3 colonnes combinant annonces signalées et avis à modérer sur un seul écran de triage."},
+    transactions:{mobile:"<b>Mobile —</b> consultation simplifiée : KPI clés et transactions récentes en cartes, sans tableau dense.",
+      tablet:"<b>Tablette —</b> transactions présentées en lignes tabulaires condensées.",
+      desktop:"<b>Desktop —</b> tableau complet avec répartition commission/net par ligne — format standard pour l'équipe finance qui exporte et audite les flux."},
+    litiges:{mobile:"<b>Mobile —</b> liste de tickets, ouverture du fil de discussion en plein écran au tap.",
+      tablet:"<b>Tablette —</b> liste condensée, fil de discussion accessible en drawer.",
+      desktop:"<b>Desktop —</b> vue fractionnée liste + fil de discussion complet avec preuves et montant en litige, pour trancher sans changer d'écran."}
+  };
+
+  function updateNote(){ noteBox.innerHTML = '💡 ' + notes[currentScreen][currentSize]; }
+  screenTabs.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      screenTabs.forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+      currentScreen = btn.dataset.screen;
+      document.querySelectorAll('.cscreen').forEach(s=>s.classList.remove('active'));
+      document.getElementById('s-'+currentScreen).classList.add('active');
+      updateNote();
+    });
+  });
+  sizeTabs.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      sizeTabs.forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+      currentSize = btn.dataset.size;
+      frame.classList.remove('mobile','tablet','desktop'); frame.classList.add(currentSize);
+      updateNote();
+    });
+  });
+  updateNote();
+</script>
+</body>
+</html>

@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bougna — Maquettes Client</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --blue-50:#EAF3FF;
+    --blue-100:#D3E8FF;
+    --blue-500:#2F86F6;
+    --blue-600:#1E6FE0;
+    --blue-700:#1557B0;
+    --ink-900:#241E1C;
+    --ink-700:#4A423F;
+    --ink-500:#7A716D;
+    --ink-300:#B3ABA7;
+    --paper:#FBFAF8;
+    --card:#FFFFFF;
+    --line:#E8E3DE;
+    --amber-500:#F5A623;
+    --green-500:#1E9E6B;
+    --green-50:#E7F7F0;
+    --red-500:#E5484D;
+    --radius:16px;
+    --shadow:0 1px 2px rgba(36,30,28,.04), 0 8px 24px -12px rgba(36,30,28,.16);
+    --font-display:'Manrope',sans-serif;
+    --font-body:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:var(--font-body);
+    background:#EFEAE4;
+    color:var(--ink-900);
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:60px;
+  }
+  img,svg{display:block;}
+
+  /* ---------- Toolbar (outil de revue, pas partie de l'app) ---------- */
+  .toolbar{
+    position:sticky;top:0;z-index:100;
+    background:var(--ink-900);
+    color:#fff;
+    padding:14px 20px;
+    display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;
+  }
+  .toolbar .brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:800;font-size:15px;letter-spacing:.02em;}
+  .toolbar .brand .dot{width:8px;height:8px;border-radius:50%;background:var(--blue-500);}
+  .tabgroup{display:flex;gap:4px;background:rgba(255,255,255,.08);padding:4px;border-radius:12px;}
+  .tabgroup button{
+    font-family:var(--font-body);font-weight:600;font-size:12.5px;
+    color:rgba(255,255,255,.65);background:transparent;border:none;
+    padding:8px 14px;border-radius:8px;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .tabgroup button.active{background:#fff;color:var(--ink-900);}
+  .tabgroup button:hover:not(.active){color:#fff;}
+
+  .stage-wrap{padding:36px 20px 20px;overflow-x:auto;}
+  .stage{display:flex;justify-content:center;min-width:min-content;}
+  .note{
+    max-width:900px;margin:0 auto 22px;padding:0 4px;
+    color:var(--ink-700);font-size:13px;line-height:1.6;
+    display:flex;gap:10px;align-items:flex-start;
+  }
+  .note b{color:var(--ink-900);}
+
+  /* ---------- Device frame with container queries ---------- */
+  .frame{
+    background:var(--paper);
+    border-radius:20px;
+    box-shadow:0 30px 60px -20px rgba(36,30,28,.35);
+    overflow:hidden;
+    container-type:inline-size;
+    min-height:700px;
+    position:relative;
+  }
+  .frame.mobile{width:390px;}
+  .frame.tablet{width:860px;}
+  .frame.desktop{width:1320px;}
+
+  .screen{display:none;height:100%;}
+  .screen.active{display:block;}
+
+  /* ================= SHARED APP CHROME ================= */
+  .app-header{
+    display:flex;align-items:center;gap:12px;
+    padding:16px 18px;background:var(--card);border-bottom:1px solid var(--line);
+  }
+  .logo-mark{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-weight:800;font-size:17px;color:var(--ink-900);}
+  .logo-wheel{width:22px;height:22px;border-radius:50%;background:var(--blue-500);position:relative;flex-shrink:0;}
+  .logo-wheel::before{content:'';position:absolute;inset:5px;border-radius:50%;border:2px solid #fff;}
+  .logo-wheel::after{content:'';position:absolute;inset:9px;border-radius:50%;background:#fff;}
+
+  .icon-btn{
+    width:38px;height:38px;border-radius:50%;background:var(--blue-50);
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+    border:none;cursor:pointer;color:var(--blue-700);position:relative;
+  }
+  .icon-btn .dot-badge{position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--red-500);border:1.5px solid #fff;}
+
+  .bottom-nav{
+    position:absolute;left:0;right:0;bottom:0;
+    background:var(--card);border-top:1px solid var(--line);
+    display:flex;justify-content:space-around;padding:8px 4px 12px;
+  }
+  .bottom-nav .item{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--ink-500);}
+  .bottom-nav .item.active{color:var(--blue-600);}
+  .nav-ic{width:22px;height:22px;}
+
+  .rail{
+    position:absolute;left:0;top:0;bottom:0;width:76px;
+    background:var(--ink-900);
+    display:none;flex-direction:column;align-items:center;
+    padding:20px 0;gap:26px;
+  }
+  .rail .rail-logo{margin-bottom:10px;}
+  .rail .rail-logo .logo-wheel{background:var(--blue-500);}
+  .rail-item{display:flex;flex-direction:column;align-items:center;gap:5px;color:rgba(255,255,255,.5);font-size:9.5px;font-weight:600;cursor:pointer;}
+  .rail-item.active{color:#fff;}
+  .rail-item .nav-ic-wrap{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;}
+  .rail-item.active .nav-ic-wrap{background:var(--blue-600);}
+
+  .sidebar{
+    position:absolute;left:0;top:0;bottom:0;width:248px;
+    background:var(--ink-900);color:#fff;
+    display:none;flex-direction:column;padding:24px 16px;
+  }
+  .sidebar .logo-mark{color:#fff;padding:0 8px 28px;}
+  .sidebar-item{
+    display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:10px;
+    color:rgba(255,255,255,.6);font-size:13.5px;font-weight:600;cursor:pointer;margin-bottom:2px;
+  }
+  .sidebar-item.active{background:var(--blue-600);color:#fff;}
+  .sidebar-foot{margin-top:auto;padding:14px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12px;color:rgba(255,255,255,.7);line-height:1.5;}
+
+  .main-area{padding-bottom:90px;}
+
+  /* Chip / pill */
+  .chip{
+    padding:8px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);
+    font-size:12.5px;font-weight:600;color:var(--ink-700);white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  }
+  .chip.active{background:var(--ink-900);border-color:var(--ink-900);color:#fff;}
+
+  .badge{font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;}
+  .badge.green{background:var(--green-50);color:var(--green-500);}
+  .badge.amber{background:#FFF4E0;color:#B9760A;}
+
+  .btn-primary{
+    background:var(--blue-600);color:#fff;font-family:var(--font-body);font-weight:700;font-size:14px;
+    border:none;border-radius:12px;padding:14px 20px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    box-shadow:0 8px 20px -8px rgba(30,111,224,.55);
+  }
+  .btn-primary:hover{background:var(--blue-700);}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink-900);font-weight:600;font-size:13.5px;border-radius:12px;padding:10px 16px;cursor:pointer;}
+
+  /* Rating wheel — élément signature (motif de la roue du logo) */
+  .rating-wheel{
+    width:34px;height:34px;border-radius:50%;position:relative;flex-shrink:0;
+    background:conic-gradient(var(--blue-500) calc(var(--pct,90)*1%), var(--line) 0);
+  }
+  .rating-wheel::before{content:'';position:absolute;inset:4px;border-radius:50%;background:var(--card);}
+  .rating-wheel span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:var(--ink-900);}
+
+  /* Car icon */
+  .car-tile{
+    aspect-ratio:16/10;border-radius:14px;position:relative;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .car-tile svg{width:62%;height:62%;}
+
+  h1,h2,h3{font-family:var(--font-display);color:var(--ink-900);}
+
+  /* ================= SCREEN 1 — ACCUEIL / RECHERCHE ================= */
+  .search-hero{
+    padding:22px 18px 26px;
+    background:linear-gradient(180deg,var(--blue-50) 0%, var(--paper) 100%);
+  }
+  .greet{font-size:13px;color:var(--ink-500);margin-bottom:2px;}
+  .greet-name{font-size:20px;font-weight:800;font-family:var(--font-display);margin-bottom:18px;}
+  .search-card{
+    background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);
+  }
+  .field{display:flex;align-items:center;gap:12px;padding:12px 6px;border-bottom:1px solid var(--line);}
+  .field:last-of-type{border-bottom:none;}
+  .field .ic{width:20px;height:20px;color:var(--blue-600);flex-shrink:0;}
+  .field .lbl{font-size:10.5px;color:var(--ink-500);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+  .field .val{font-size:14px;font-weight:700;color:var(--ink-900);}
+  .search-card .btn-primary{width:100%;margin-top:10px;}
+
+  .cat-scroll{display:flex;gap:10px;overflow-x:auto;padding:18px 18px 4px;}
+  .cat-pill{
+    flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:8px;
+    padding:14px 18px;border-radius:16px;background:var(--card);border:1px solid var(--line);min-width:78px;
+  }
+  .cat-pill .ic{width:26px;height:26px;color:var(--blue-600);}
+  .cat-pill span{font-size:11.5px;font-weight:700;color:var(--ink-900);}
+
+  .section-head{display:flex;align-items:center;justify-content:space-between;padding:22px 18px 10px;}
+  .section-head h2{font-size:16px;}
+  .section-head a{font-size:12.5px;font-weight:700;color:var(--blue-600);text-decoration:none;}
+
+  .vehicle-row{display:flex;gap:14px;overflow-x:auto;padding:0 18px 8px;}
+  .vcard-mini{flex-shrink:0;width:200px;background:var(--card);border-radius:var(--radius);border:1px solid var(--line);overflow:hidden;}
+  .vcard-mini .car-tile{border-radius:0;}
+  .vcard-mini .body{padding:12px;}
+  .vcard-mini .name{font-size:13.5px;font-weight:700;margin-bottom:2px;}
+  .vcard-mini .specs{font-size:11px;color:var(--ink-500);margin-bottom:8px;}
+  .vcard-mini .price{font-size:14px;font-weight:800;color:var(--ink-900);}
+  .vcard-mini .price small{font-size:10.5px;font-weight:600;color:var(--ink-500);}
+
+  /* container query: tablet+ */
+  @container (min-width:700px){
+    #screen-home .rail{display:flex;}
+    #screen-home .main-area{margin-left:76px;}
+    #screen-home .search-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:center;padding:32px;}
+    #screen-home .cat-grid-t{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+    #screen-home .cat-pill{min-width:0;}
+    #screen-home .vgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;padding:0 32px 8px;}
+    #screen-home .vcard-mini{width:auto;}
+    #screen-home .section-head{padding:26px 32px 12px;}
+    #screen-home .bottom-nav{display:none;}
+  }
+  /* container query: desktop */
+  @container (min-width:1100px){
+    #screen-home .rail{display:none;}
+    #screen-home .sidebar{display:flex;}
+    #screen-home .main-area{margin-left:248px;}
+    #screen-home .vgrid{grid-template-columns:repeat(3,1fr);padding:0 40px 8px;}
+    #screen-home .section-head{padding:28px 40px 14px;}
+    #screen-home .search-hero{padding:40px;}
+  }
+
+  /* ================= SCREEN 2 — CATALOGUE ================= */
+  .filter-bar{
+    display:flex;gap:8px;padding:14px 18px;overflow-x:auto;
+    background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;
+  }
+  .results-head{padding:16px 18px 4px;display:flex;align-items:baseline;justify-content:space-between;}
+  .results-head h1{font-size:16px;}
+  .results-head span{font-size:12px;color:var(--ink-500);}
+
+  .vcard{background:var(--card);border-radius:var(--radius);border:1px solid var(--line);overflow:hidden;margin:0 18px 14px;}
+  .vcard .row{display:flex;}
+  .vcard .car-tile{width:130px;aspect-ratio:auto;border-radius:0;flex-shrink:0;}
+  .vcard .content{padding:12px 14px;flex:1;min-width:0;}
+  .vcard .top{display:flex;justify-content:space-between;gap:8px;}
+  .vcard .name{font-size:14.5px;font-weight:800;}
+  .vcard .loc{font-size:11.5px;color:var(--ink-500);margin-top:1px;}
+  .vcard .tags{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap;}
+  .vcard .tag{font-size:10.5px;color:var(--ink-500);background:var(--blue-50);color:var(--blue-700);padding:3px 8px;border-radius:6px;font-weight:600;}
+  .vcard .bottom{display:flex;align-items:center;justify-content:space-between;margin-top:6px;}
+  .vcard .price{font-size:15px;font-weight:800;}
+  .vcard .price small{font-size:10.5px;color:var(--ink-500);font-weight:600;}
+
+  .catalog-grid{}
+  @container (min-width:700px){
+    #screen-catalog .rail{display:flex;}
+    #screen-catalog .main-area{margin-left:76px;}
+    #screen-catalog .catalog-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:0 24px;}
+    #screen-catalog .vcard{margin:0 0 14px;}
+    #screen-catalog .vcard .row{flex-direction:column;}
+    #screen-catalog .vcard .car-tile{width:100%;aspect-ratio:16/10;}
+    #screen-catalog .results-head{padding:16px 24px 4px;}
+    #screen-catalog .filter-bar{padding:14px 24px;}
+    #screen-catalog .bottom-nav{display:none;}
+  }
+  @container (min-width:1100px){
+    #screen-catalog .rail{display:none;}
+    #screen-catalog .sidebar{display:flex;}
+    #screen-catalog .main-area{margin-left:248px;}
+    #screen-catalog .catalog-grid{grid-template-columns:repeat(3,1fr);gap:16px;padding:0 40px;}
+    #screen-catalog .results-head{padding:20px 40px 8px;}
+    #screen-catalog .filter-bar{padding:16px 40px;}
+  }
+
+  /* ================= SCREEN 3 — FICHE VÉHICULE ================= */
+  .gallery{position:relative;aspect-ratio:16/11;overflow:hidden;}
+  .gallery .dots{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:5px;}
+  .gallery .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55);}
+  .gallery .dots i.active{background:#fff;width:16px;border-radius:4px;}
+  .gallery .back-fab{position:absolute;top:14px;left:14px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;}
+
+  .vd-header{padding:18px 18px 6px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .vd-header h1{font-size:19px;}
+  .vd-header .loc{font-size:12.5px;color:var(--ink-500);margin-top:3px;}
+
+  .owner-card{
+    margin:14px 18px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;
+    display:flex;align-items:center;gap:12px;
+  }
+  .owner-avatar{width:42px;height:42px;border-radius:50%;background:var(--ink-900);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-family:var(--font-display);flex-shrink:0;}
+  .owner-name{font-size:13.5px;font-weight:700;}
+  .owner-meta{font-size:11.5px;color:var(--ink-500);}
+
+  .specs-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:4px 18px 6px;}
+  .spec-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;}
+  .spec-item .ic{width:20px;height:20px;color:var(--blue-600);}
+  .spec-item .lbl{font-size:11px;color:var(--ink-500);font-weight:600;}
+  .spec-item .val{font-size:13px;font-weight:700;}
+
+  .equip-wrap{padding:14px 18px 4px;display:flex;flex-wrap:wrap;gap:8px;}
+
+  .booking-bar{
+    position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);
+    padding:12px 18px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px;
+  }
+  .booking-bar .price{font-size:17px;font-weight:800;}
+  .booking-bar .price small{font-size:11px;color:var(--ink-500);font-weight:600;display:block;}
+  .booking-bar .btn-primary{padding:13px 26px;}
+
+  .booking-panel{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;
+    box-shadow:var(--shadow);
+  }
+  .price-line{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-700);margin-bottom:9px;}
+  .price-line.total{font-weight:800;color:var(--ink-900);font-size:14.5px;border-top:1px solid var(--line);padding-top:12px;margin-top:4px;}
+
+  @container (min-width:700px){
+    #screen-detail .rail{display:flex;}
+    #screen-detail .main-area{margin-left:76px;}
+    #screen-detail .vd-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;padding:0 24px;align-items:start;}
+    #screen-detail .gallery{border-radius:16px;}
+    #screen-detail .booking-bar{display:none;}
+    #screen-detail .booking-panel{margin-top:14px;position:sticky;top:20px;}
+    #screen-detail .vd-header{padding:20px 24px 6px 0;}
+    #screen-detail .specs-grid{padding:4px 0 6px;grid-template-columns:repeat(3,1fr);}
+    #screen-detail .equip-wrap{padding:14px 0 4px;}
+    #screen-detail .owner-card{margin:14px 0;}
+  }
+  @container (min-width:1100px){
+    #screen-detail .rail{display:none;}
+    #screen-detail .sidebar{display:flex;}
+    #screen-detail .main-area{margin-left:248px;padding-top:8px;}
+    #screen-detail .vd-grid{grid-template-columns:1.6fr 1fr;padding:0 40px;gap:28px;}
+    #screen-detail .vd-header{padding:24px 40px 6px 0;}
+  }
+
+  .foot-space{height:8px;}
+
+  /* ================= SCREEN 4 — PROFIL ================= */
+  .profile-hero{
+    padding:26px 18px 20px;text-align:center;
+    background:linear-gradient(180deg,var(--blue-50) 0%, var(--paper) 100%);
+  }
+  .profile-avatar{
+    width:76px;height:76px;border-radius:50%;background:var(--ink-900);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-family:var(--font-display);
+    font-weight:800;font-size:26px;margin:0 auto 12px;border:3px solid #fff;box-shadow:var(--shadow);
+  }
+  .profile-hero .pname{font-size:17px;font-weight:800;font-family:var(--font-display);}
+  .profile-hero .pmeta{font-size:12px;color:var(--ink-500);margin-top:2px;}
+  .profile-stats{display:flex;justify-content:center;gap:26px;margin-top:16px;}
+  .profile-stats .stat b{display:block;font-size:16px;font-weight:800;font-family:var(--font-display);}
+  .profile-stats .stat span{font-size:10.5px;color:var(--ink-500);font-weight:600;}
+
+  .kyc-banner{
+    margin:16px 18px;padding:13px 14px;border-radius:12px;background:var(--green-50);
+    display:flex;align-items:center;gap:10px;
+  }
+  .kyc-banner.pending{background:#FFF4E0;}
+  .kyc-banner .txt{flex:1;font-size:12px;font-weight:600;color:var(--ink-900);}
+  .kyc-banner .txt small{display:block;font-weight:500;color:var(--ink-500);margin-top:1px;}
+
+  .settings-group{padding:16px 18px 4px;}
+  .settings-group .glabel{font-size:11px;font-weight:700;color:var(--ink-500);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;}
+  .settings-list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;}
+  .settings-row{
+    display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer;
+  }
+  .settings-row:last-child{border-bottom:none;}
+  .settings-row .ic{width:19px;height:19px;color:var(--blue-600);flex-shrink:0;}
+  .settings-row .txt{flex:1;font-size:13.5px;font-weight:600;color:var(--ink-900);}
+  .settings-row .sub{font-size:11px;color:var(--ink-500);font-weight:500;margin-top:1px;}
+  .settings-row .chev{width:16px;height:16px;color:var(--ink-300);flex-shrink:0;}
+  .settings-row.danger .txt{color:var(--red-500);}
+  .settings-row.danger .ic{color:var(--red-500);}
+
+  .profile-layout{}
+  .profile-panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;}
+  .profile-panel .frow{margin-bottom:14px;}
+  .profile-panel label{font-size:11px;font-weight:700;color:var(--ink-500);text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:6px;}
+  .profile-panel .input{border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:13.5px;font-weight:600;color:var(--ink-900);background:var(--paper);}
+
+  @container (min-width:700px){
+    #screen-profile .rail{display:flex;}
+    #screen-profile .main-area{margin-left:76px;}
+    #screen-profile .bottom-nav{display:none;}
+    #screen-profile .profile-layout{display:grid;grid-template-columns:280px 1fr;gap:20px;padding:0 24px;align-items:start;}
+    #screen-profile .profile-hero{border-radius:16px;padding:26px 18px;}
+    #screen-profile .settings-group{padding:14px 0 4px;}
+    #screen-profile .kyc-banner{margin:14px 0;}
+  }
+  @container (min-width:1100px){
+    #screen-profile .rail{display:none;}
+    #screen-profile .sidebar{display:flex;}
+    #screen-profile .main-area{margin-left:248px;padding-top:8px;}
+    #screen-profile .profile-layout{grid-template-columns:300px 1fr;padding:0 40px;gap:28px;}
+  }
+
+  /* ================= SCREEN 5 — TUNNEL RÉSERVATION / PAIEMENT ================= */
+  .stepper{display:flex;align-items:center;gap:6px;padding:14px 18px;background:var(--card);border-bottom:1px solid var(--line);}
+  .step{display:flex;align-items:center;gap:7px;}
+  .step .num{width:22px;height:22px;border-radius:50%;background:var(--line);color:var(--ink-500);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .step.done .num{background:var(--green-500);color:#fff;}
+  .step.current .num{background:var(--blue-600);color:#fff;}
+  .step .stxt{font-size:11.5px;font-weight:700;color:var(--ink-500);}
+  .step.current .stxt{color:var(--ink-900);}
+  .step-line{flex:1;height:2px;background:var(--line);min-width:14px;}
+
+  .bk-summary-card{margin:16px 18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;gap:12px;}
+  .bk-summary-card .car-tile{width:84px;aspect-ratio:4/3;border-radius:10px;flex-shrink:0;}
+  .bk-summary-card .info{flex:1;}
+  .bk-summary-card .name{font-size:13.5px;font-weight:800;}
+  .bk-summary-card .dates{font-size:11.5px;color:var(--ink-500);margin-top:4px;}
+
+  .bk-section{padding:6px 18px 4px;}
+  .bk-section h3{font-size:13.5px;margin-bottom:10px;}
+  .driver-form .frow{margin-bottom:10px;}
+  .driver-form label{font-size:10.5px;font-weight:700;color:var(--ink-500);text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:6px;}
+  .driver-form .finput{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;color:var(--ink-900);background:var(--card);}
+  .driver-form .frow-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+  .pay-option{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;cursor:pointer;}
+  .pay-option.selected{border-color:var(--blue-600);background:var(--blue-50);}
+  .pay-option .radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink-300);flex-shrink:0;position:relative;}
+  .pay-option.selected .radio{border-color:var(--blue-600);}
+  .pay-option.selected .radio::after{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--blue-600);}
+  .pay-option .pic{width:34px;height:34px;border-radius:9px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .pay-option .ptxt{font-size:13px;font-weight:700;}
+  .pay-option .psub{font-size:10.5px;color:var(--ink-500);}
+
+  .bk-total-panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;}
+  .bk-cta-bar{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 18px 16px;display:flex;align-items:center;justify-content:space-between;gap:14px;}
+  .bk-cta-bar .price{font-size:16px;font-weight:800;}
+  .bk-cta-bar .price small{display:block;font-size:10.5px;color:var(--ink-500);font-weight:600;}
+
+  @container (min-width:700px){
+    #screen-booking .rail{display:flex;}
+    #screen-booking .main-area{margin-left:76px;}
+    #screen-booking .bk-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;padding:0 24px;align-items:start;}
+    #screen-booking .bk-summary-card{margin:16px 0;}
+    #screen-booking .bk-section{padding:6px 0 4px;}
+    #screen-booking .bk-cta-bar{display:none;}
+    #screen-booking .bk-total-panel{margin-top:16px;position:sticky;top:20px;}
+    #screen-booking .stepper{padding:16px 24px;}
+  }
+  @container (min-width:1100px){
+    #screen-booking .rail{display:none;}
+    #screen-booking .sidebar{display:flex;}
+    #screen-booking .main-area{margin-left:248px;}
+    #screen-booking .bk-grid{padding:0 40px;gap:28px;}
+    #screen-booking .stepper{padding:18px 40px;}
+  }
+
+  /* ================= SCREEN 6 — MES RÉSERVATIONS / HISTORIQUE ================= */
+  .mr-tabs{display:flex;gap:6px;padding:14px 18px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line);}
+  .mr-card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 18px 12px;overflow:hidden;}
+  .mr-card .row{display:flex;}
+  .mr-card .car-tile{width:110px;aspect-ratio:auto;border-radius:0;flex-shrink:0;}
+  .mr-card .content{padding:12px 14px;flex:1;min-width:0;}
+  .mr-card .top{display:flex;justify-content:space-between;gap:8px;}
+  .mr-card .name{font-size:13.5px;font-weight:800;}
+  .mr-card .dates{font-size:11.5px;color:var(--ink-500);margin:4px 0 8px;}
+  .mr-card .foot{display:flex;justify-content:space-between;align-items:center;}
+  .mr-card .price{font-size:13.5px;font-weight:800;}
+  .mr-card .actions{display:flex;gap:6px;}
+
+  @container (min-width:700px){
+    #screen-myres .rail{display:flex;}
+    #screen-myres .main-area{margin-left:76px;}
+    #screen-myres .bottom-nav{display:none;}
+    #screen-myres .mr-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:0 24px;}
+    #screen-myres .mr-card{margin:0 0 12px;}
+    #screen-myres .mr-card .row{flex-direction:column;}
+    #screen-myres .mr-card .car-tile{width:100%;aspect-ratio:16/9;}
+    #screen-myres .mr-tabs{padding:14px 24px;}
+  }
+  @container (min-width:1100px){
+    #screen-myres .rail{display:none;}
+    #screen-myres .sidebar{display:flex;}
+    #screen-myres .main-area{margin-left:248px;}
+    #screen-myres .mr-grid{grid-template-columns:repeat(3,1fr);gap:16px;padding:0 40px;}
+    #screen-myres .mr-tabs{padding:16px 40px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="brand"><span class="dot"></span>Bougna — Revue des maquettes (Client)</div>
+  <div class="tabgroup" id="screenTabs">
+    <button class="active" data-screen="home">Accueil / Recherche</button>
+    <button data-screen="catalog">Catalogue</button>
+    <button data-screen="detail">Fiche véhicule</button>
+    <button data-screen="booking">Réservation &amp; paiement</button>
+    <button data-screen="myres">Mes réservations</button>
+    <button data-screen="profile">Profil</button>
+  </div>
+  <div class="tabgroup" id="sizeTabs">
+    <button class="active" data-size="mobile">📱 Mobile · 390</button>
+    <button data-size="tablet">💻 Tablette · 860</button>
+    <button data-size="desktop">🖥️ Desktop · 1320</button>
+  </div>
+</div>
+
+<div class="stage-wrap">
+  <div class="note" id="noteBox"></div>
+  <div class="stage">
+    <div class="frame mobile" id="frame">
+
+      <!-- ============ SCREEN 1 : ACCUEIL / RECHERCHE ============ -->
+      <div class="screen active" id="screen-home">
+        <div class="rail">
+          <div class="rail-logo"><div class="logo-wheel"></div></div>
+          <div class="rail-item active"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg></div>Accueil</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>Recherche</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg></div>Réservations</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>Profil</div>
+        </div>
+
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+          <div class="sidebar-item active"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Mes réservations</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Messages</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+          <div class="sidebar-foot">💬 Besoin d'aide ?<br>Notre support est disponible 24/7 via la messagerie.</div>
+        </div>
+
+        <div class="main-area">
+          <div class="app-header">
+            <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+            <div style="flex:1"></div>
+            <button class="icon-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><span class="dot-badge"></span></button>
+          </div>
+
+          <div class="search-hero">
+            <div>
+              <div class="greet">Bonjour 👋</div>
+              <div class="greet-name">Où allez-vous aujourd'hui ?</div>
+              <div class="search-card">
+                <div class="field">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                  <div><div class="lbl">Lieu de prise en charge</div><div class="val">Libreville — Glass, Centre-ville</div></div>
+                </div>
+                <div class="field">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                  <div><div class="lbl">Du</div><div class="val">Ven. 31 juil., 09:00</div></div>
+                </div>
+                <div class="field">
+                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+                  <div><div class="lbl">Au</div><div class="val">Dim. 2 août, 18:00</div></div>
+                </div>
+                <button class="btn-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Voir les véhicules disponibles</button>
+              </div>
+            </div>
+            <div class="cat-grid-t" style="display:none"></div>
+          </div>
+
+          <div class="section-head"><h2>Catégories</h2></div>
+          <div class="cat-scroll">
+            <div class="cat-pill"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="9" width="20" height="8" rx="2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg><span>Citadine</span></div>
+            <div class="cat-pill"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13l2-6h14l2 6"/><rect x="2" y="13" width="20" height="6" rx="1.5"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/></svg><span>SUV</span></div>
+            <div class="cat-pill"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="10" width="20" height="7" rx="2"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg><span>Berline</span></div>
+            <div class="cat-pill"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1" y="11" width="22" height="5" rx="1"/><rect x="4" y="6" width="10" height="5" rx="1"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg><span>Utilitaire</span></div>
+          </div>
+
+          <div class="section-head"><h2>Recommandés près de vous</h2><a href="#">Tout voir</a></div>
+          <div class="vehicle-row vgrid">
+            <div class="vcard-mini">
+              <div class="car-tile" style="background:linear-gradient(135deg,#DCEBFF,#F3F8FF)">
+                <svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#1E6FE0"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg>
+              </div>
+              <div class="body">
+                <div class="name">Toyota RAV4 2022</div>
+                <div class="specs">Auto · Essence · 5 places</div>
+                <div class="price">45 000 FCFA <small>/ jour</small></div>
+              </div>
+            </div>
+            <div class="vcard-mini">
+              <div class="car-tile" style="background:linear-gradient(135deg,#FFE9D6,#FFF6EC)">
+                <svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#B9760A"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg>
+              </div>
+              <div class="body">
+                <div class="name">Peugeot 208</div>
+                <div class="specs">Manuelle · Essence · 5 places</div>
+                <div class="price">22 000 FCFA <small>/ jour</small></div>
+              </div>
+            </div>
+            <div class="vcard-mini">
+              <div class="car-tile" style="background:linear-gradient(135deg,#E4F7EC,#F2FBF6)">
+                <svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#1E9E6B"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg>
+              </div>
+              <div class="body">
+                <div class="name">Hyundai Tucson</div>
+                <div class="specs">Auto · Diesel · 5 places</div>
+                <div class="price">50 000 FCFA <small>/ jour</small></div>
+              </div>
+            </div>
+          </div>
+          <div class="foot-space"></div>
+        </div>
+
+        <div class="bottom-nav">
+          <div class="item active"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Réservations</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+        </div>
+      </div>
+
+      <!-- ============ SCREEN 2 : CATALOGUE ============ -->
+      <div class="screen" id="screen-catalog">
+        <div class="rail">
+          <div class="rail-logo"><div class="logo-wheel"></div></div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg></div>Accueil</div>
+          <div class="rail-item active"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>Recherche</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg></div>Réservations</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>Profil</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="sidebar-item active"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Mes réservations</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Messages</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+        </div>
+
+        <div class="main-area">
+          <div class="app-header">
+            <button class="icon-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <div>
+              <div style="font-size:12px;color:var(--ink-500);font-weight:600;">Libreville, Glass</div>
+              <div style="font-size:13.5px;font-weight:700;">31 juil. → 2 août</div>
+            </div>
+            <div style="flex:1"></div>
+            <button class="icon-btn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+          </div>
+          <div class="results-head"><h1>42 véhicules disponibles</h1><span>Trier : Pertinence ▾</span></div>
+          <div class="filter-bar">
+            <div class="chip active">Toutes catégories</div>
+            <div class="chip">Prix ▾</div>
+            <div class="chip">Boîte auto</div>
+            <div class="chip">Diesel</div>
+            <div class="chip">5+ places</div>
+            <div class="chip">Note 4.5+</div>
+          </div>
+
+          <div class="catalog-grid">
+            <div class="vcard">
+              <div class="row">
+                <div class="car-tile" style="background:linear-gradient(135deg,#DCEBFF,#F3F8FF)"><svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#1E6FE0"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg></div>
+                <div class="content">
+                  <div class="top"><div><div class="name">Toyota RAV4 2022</div><div class="loc">Libreville · Glass · 1.2 km</div></div><div class="badge green">Disponible</div></div>
+                  <div class="tags"><span class="tag">Auto</span><span class="tag">Essence</span><span class="tag">5 places</span></div>
+                  <div class="bottom"><div class="price">45 000 FCFA <small>/jour</small></div><div style="display:flex;align-items:center;gap:6px"><div class="rating-wheel" style="--pct:96"><span>4.8</span></div></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="vcard">
+              <div class="row">
+                <div class="car-tile" style="background:linear-gradient(135deg,#FFE9D6,#FFF6EC)"><svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#B9760A"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg></div>
+                <div class="content">
+                  <div class="top"><div><div class="name">Peugeot 208</div><div class="loc">Libreville · Akanda · 3.4 km</div></div><div class="badge green">Disponible</div></div>
+                  <div class="tags"><span class="tag">Manuelle</span><span class="tag">Essence</span><span class="tag">5 places</span></div>
+                  <div class="bottom"><div class="price">22 000 FCFA <small>/jour</small></div><div style="display:flex;align-items:center;gap:6px"><div class="rating-wheel" style="--pct:88"><span>4.4</span></div></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="vcard">
+              <div class="row">
+                <div class="car-tile" style="background:linear-gradient(135deg,#E4F7EC,#F2FBF6)"><svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#1E9E6B"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg></div>
+                <div class="content">
+                  <div class="top"><div><div class="name">Hyundai Tucson</div><div class="loc">Libreville · Louis · 5.1 km</div></div><div class="badge amber">2 restants</div></div>
+                  <div class="tags"><span class="tag">Auto</span><span class="tag">Diesel</span><span class="tag">5 places</span></div>
+                  <div class="bottom"><div class="price">50 000 FCFA <small>/jour</small></div><div style="display:flex;align-items:center;gap:6px"><div class="rating-wheel" style="--pct:92"><span>4.6</span></div></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="vcard">
+              <div class="row">
+                <div class="car-tile" style="background:linear-gradient(135deg,#F1E7FF,#F8F3FF)"><svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#7C4FE0"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg></div>
+                <div class="content">
+                  <div class="top"><div><div class="name">Kia Sportage</div><div class="loc">Libreville · Nzeng-Ayong</div></div><div class="badge green">Disponible</div></div>
+                  <div class="tags"><span class="tag">Auto</span><span class="tag">Essence</span><span class="tag">5 places</span></div>
+                  <div class="bottom"><div class="price">48 000 FCFA <small>/jour</small></div><div style="display:flex;align-items:center;gap:6px"><div class="rating-wheel" style="--pct:94"><span>4.7</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="foot-space"></div>
+        </div>
+        <div class="bottom-nav">
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="item active"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Réservations</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+        </div>
+      </div>
+
+      <!-- ============ SCREEN 3 : FICHE VÉHICULE ============ -->
+      <div class="screen" id="screen-detail">
+        <div class="rail">
+          <div class="rail-logo"><div class="logo-wheel"></div></div>
+          <div class="rail-item active"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg></div>Accueil</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>Recherche</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg></div>Réservations</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>Profil</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+          <div class="sidebar-item active"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Mes réservations</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Messages</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+        </div>
+
+        <div class="main-area">
+          <div class="vd-grid">
+            <div>
+              <div class="gallery" style="background:linear-gradient(135deg,#DCEBFF,#F3F8FF);display:flex;align-items:center;justify-content:center;">
+                <svg width="58%" viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#1E6FE0"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg>
+                <button class="back-fab"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#241E1C" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg></button>
+                <div class="dots"><i class="active"></i><i></i><i></i><i></i></div>
+              </div>
+
+              <div class="vd-header">
+                <div><h1>Toyota RAV4 2022</h1><div class="loc">📍 Libreville, Glass — à 1,2 km</div></div>
+                <div class="rating-wheel" style="--pct:96;width:44px;height:44px;"><span style="font-size:12px">4.8</span></div>
+              </div>
+
+              <div class="owner-card">
+                <div class="owner-avatar">JN</div>
+                <div style="flex:1"><div class="owner-name">Jean Ndong</div><div class="owner-meta">Loueur professionnel · 4.9 ★ · 128 locations</div></div>
+                <button class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></button>
+              </div>
+
+              <div class="specs-grid">
+                <div class="spec-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><div class="lbl">Boîte</div><div class="val">Automatique</div></div>
+                <div class="spec-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 22V8l6-6h9a2 2 0 012 2v18"/><path d="M9 22V12h6v10"/></svg><div class="lbl">Carburant</div><div class="val">Essence</div></div>
+                <div class="spec-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><div class="lbl">Places</div><div class="val">5 personnes</div></div>
+                <div class="spec-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="2"/></svg><div class="lbl">Kilométrage inclus</div><div class="val">200 km / jour</div></div>
+              </div>
+
+              <div class="section-head" style="padding-left:18px"><h2 style="font-size:14.5px">Équipements</h2></div>
+              <div class="equip-wrap">
+                <span class="chip">Climatisation</span><span class="chip">Bluetooth</span><span class="chip">Caméra de recul</span><span class="chip">GPS</span><span class="chip">Sièges enfant</span>
+              </div>
+
+              <div class="section-head" style="padding-left:18px"><h2 style="font-size:14.5px">Conditions de location</h2></div>
+              <div style="padding:0 18px;font-size:12.5px;color:var(--ink-700);line-height:1.9;">
+                Âge minimum 23 ans · Permis depuis 2 ans · Caution 150 000 FCFA · Carburant restitué au même niveau
+              </div>
+            </div>
+
+            <div>
+              <div class="booking-panel" style="display:none" id="deskPanel">
+                <div style="font-size:13px;font-weight:700;margin-bottom:12px;">Récapitulatif de la location</div>
+                <div class="price-line"><span>45 000 FCFA × 2 jours</span><span>90 000 FCFA</span></div>
+                <div class="price-line"><span>Frais de service Bougna</span><span>6 000 FCFA</span></div>
+                <div class="price-line total"><span>Total</span><span>96 000 FCFA</span></div>
+                <button class="btn-primary" style="width:100%;margin-top:14px;">Réserver ce véhicule</button>
+                <div style="text-align:center;font-size:11px;color:var(--ink-500);margin-top:10px;">Paiement sécurisé · Annulation gratuite sous 24h</div>
+              </div>
+            </div>
+          </div>
+          <div class="foot-space"></div>
+        </div>
+
+        <div class="booking-bar">
+          <div class="price">45 000 FCFA <small>/ jour · total 96 000 FCFA</small></div>
+          <button class="btn-primary">Réserver</button>
+        </div>
+      </div>
+
+      <!-- ============ SCREEN 5 : TUNNEL RÉSERVATION / PAIEMENT ============ -->
+      <div class="screen" id="screen-booking">
+        <div class="rail">
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg></div>Accueil</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>Recherche</div>
+          <div class="rail-item active"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg></div>Réservations</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>Profil</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="sidebar-item active"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Mes réservations</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Messages</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+          <div class="sidebar-foot">🔒 Paiement 100% sécurisé<br>Vos données bancaires ne sont jamais partagées avec le loueur.</div>
+        </div>
+
+        <div class="main-area">
+          <div class="app-header">
+            <button class="icon-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <div class="htitle-wrap"><div style="font-size:14px;font-weight:800;">Finaliser la réservation</div></div>
+          </div>
+
+          <div class="stepper">
+            <div class="step done"><div class="num">✓</div><div class="stxt">Résumé</div></div>
+            <div class="step-line" style="background:var(--green-500)"></div>
+            <div class="step current"><div class="num">2</div><div class="stxt">Conducteur</div></div>
+            <div class="step-line"></div>
+            <div class="step"><div class="num">3</div><div class="stxt">Paiement</div></div>
+          </div>
+
+          <div class="bk-grid">
+            <div>
+              <div class="bk-summary-card">
+                <div class="car-tile" style="background:linear-gradient(135deg,#DCEBFF,#F3F8FF)"><svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#1E6FE0"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg></div>
+                <div class="info">
+                  <div class="name">Toyota RAV4 2022</div>
+                  <div class="dates">📍 Libreville, Glass<br>📅 31 juil. 09:00 → 2 août 18:00</div>
+                </div>
+              </div>
+
+              <div class="bk-section driver-form">
+                <h3>Informations du conducteur</h3>
+                <div class="frow"><label>Nom complet</label><div class="finput">Sarah Mabika</div></div>
+                <div class="frow-2">
+                  <div class="frow"><label>Téléphone</label><div class="finput">+241 07 12 34 56</div></div>
+                  <div class="frow"><label>N° de permis</label><div class="finput">GA-2021-04471</div></div>
+                </div>
+              </div>
+
+              <div class="bk-section">
+                <h3>Moyen de paiement</h3>
+                <div class="pay-option selected">
+                  <div class="radio"></div>
+                  <div class="pic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--blue-600)" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div>
+                  <div style="flex:1"><div class="ptxt">Airtel Money</div><div class="psub">+241 07 12 34 56</div></div>
+                </div>
+                <div class="pay-option">
+                  <div class="radio"></div>
+                  <div class="pic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-700)" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div>
+                  <div style="flex:1"><div class="ptxt">Moov Money</div><div class="psub">Payer avec un autre numéro</div></div>
+                </div>
+                <div class="pay-option">
+                  <div class="radio"></div>
+                  <div class="pic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-700)" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg></div>
+                  <div style="flex:1"><div class="ptxt">Carte bancaire</div><div class="psub">Visa, Mastercard</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="bk-total-panel">
+                <div style="font-size:13px;font-weight:700;margin-bottom:12px;">Récapitulatif du paiement</div>
+                <div class="price-line"><span>45 000 FCFA × 2 jours</span><span>90 000 FCFA</span></div>
+                <div class="price-line"><span>Frais de service Bougna</span><span>6 000 FCFA</span></div>
+                <div class="price-line"><span>Caution (bloquée, remboursée)</span><span>150 000 FCFA</span></div>
+                <div class="price-line total"><span>À payer maintenant</span><span>96 000 FCFA</span></div>
+                <button class="btn-primary" style="width:100%;margin-top:14px;">Payer 96 000 FCFA</button>
+                <div style="text-align:center;font-size:11px;color:var(--ink-500);margin-top:10px;">Annulation gratuite jusqu'à 24h avant la prise en charge</div>
+              </div>
+            </div>
+          </div>
+          <div class="foot-space"></div>
+        </div>
+
+        <div class="bk-cta-bar">
+          <div class="price">96 000 FCFA<small>Total à payer</small></div>
+          <button class="btn-primary">Continuer</button>
+        </div>
+      </div>
+
+      <!-- ============ SCREEN 6 : MES RÉSERVATIONS / HISTORIQUE ============ -->
+      <div class="screen" id="screen-myres">
+        <div class="rail">
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg></div>Accueil</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>Recherche</div>
+          <div class="rail-item active"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg></div>Réservations</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>Profil</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="sidebar-item active"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Mes réservations</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Messages</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+          <div class="sidebar-foot">💬 Besoin d'aide ?<br>Notre support est disponible 24/7 via la messagerie.</div>
+        </div>
+
+        <div class="main-area">
+          <div class="app-header">
+            <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+            <div style="flex:1"></div>
+            <button class="icon-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></button>
+          </div>
+          <div class="section-head" style="padding:18px 18px 0"><h2 style="font-size:16px">Mes réservations</h2></div>
+          <div class="mr-tabs">
+            <div class="chip active">À venir (1)</div>
+            <div class="chip">En cours</div>
+            <div class="chip">Terminées (10)</div>
+            <div class="chip">Annulées (1)</div>
+          </div>
+
+          <div class="mr-grid">
+            <div class="mr-card">
+              <div class="row">
+                <div class="car-tile" style="background:linear-gradient(135deg,#DCEBFF,#F3F8FF)"><svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#1E6FE0"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg></div>
+                <div class="content">
+                  <div class="top"><div class="name">Toyota RAV4 2022</div><span class="badge green">Confirmée</span></div>
+                  <div class="dates">📅 31 juil. → 2 août · Libreville, Glass</div>
+                  <div class="foot"><div class="price">96 000 FCFA</div><div class="actions"><button class="btn-ghost">Voir</button><button class="btn-ghost">Annuler</button></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="mr-card">
+              <div class="row">
+                <div class="car-tile" style="background:linear-gradient(135deg,#F1E7FF,#F8F3FF)"><svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#7C4FE0"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg></div>
+                <div class="content">
+                  <div class="top"><div class="name">Kia Sportage</div><span class="badge grey">Terminée</span></div>
+                  <div class="dates">📅 12 juin → 14 juin · Libreville, Nzeng-Ayong</div>
+                  <div class="foot"><div class="price">96 000 FCFA</div><div class="actions"><button class="btn-primary" style="padding:9px 14px;font-size:12px;">Laisser un avis</button></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="mr-card">
+              <div class="row">
+                <div class="car-tile" style="background:linear-gradient(135deg,#FFE9D6,#FFF6EC)"><svg viewBox="0 0 64 40" fill="none"><path d="M6 26c0-2 2-3 4-3l4-8c1-2 3-3 5-3h14c2 0 4 1 5 3l4 8c2 0 4 1 4 3v6H6v-6z" fill="#B9760A"/><circle cx="16" cy="32" r="4.5" fill="#241E1C"/><circle cx="48" cy="32" r="4.5" fill="#241E1C"/></svg></div>
+                <div class="content">
+                  <div class="top"><div class="name">Peugeot 208</div><span class="badge grey">Terminée</span></div>
+                  <div class="dates">📅 2 mai → 4 mai · Libreville, Akanda</div>
+                  <div class="foot"><div class="price">44 000 FCFA</div><div class="actions"><button class="btn-ghost">Relouer</button></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="foot-space"></div>
+        </div>
+
+        <div class="bottom-nav">
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="item active"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Réservations</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+        </div>
+      </div>
+
+      <!-- ============ SCREEN 4 : PROFIL ============ -->
+      <div class="screen" id="screen-profile">
+        <div class="rail">
+          <div class="rail-logo"><div class="logo-wheel"></div></div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg></div>Accueil</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>Recherche</div>
+          <div class="rail-item"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg></div>Réservations</div>
+          <div class="rail-item active"><div class="nav-ic-wrap"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></div>Profil</div>
+        </div>
+        <div class="sidebar">
+          <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Mes réservations</div>
+          <div class="sidebar-item"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Messages</div>
+          <div class="sidebar-item active"><svg class="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+          <div class="sidebar-foot">💬 Besoin d'aide ?<br>Notre support est disponible 24/7 via la messagerie.</div>
+        </div>
+
+        <div class="main-area">
+          <div class="app-header">
+            <div class="logo-mark"><div class="logo-wheel"></div>bougna</div>
+            <div style="flex:1"></div>
+            <button class="icon-btn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+          </div>
+
+          <div class="profile-hero">
+            <div class="profile-avatar">SM</div>
+            <div class="pname">Sarah Mabika</div>
+            <div class="pmeta">Cliente depuis mars 2025 · sarah.mabika@email.com</div>
+            <div class="profile-stats">
+              <div class="stat"><b>12</b><span>Locations</span></div>
+              <div class="stat"><b>4.9</b><span>Note moyenne</span></div>
+              <div class="stat"><b>2</b><span>Véhicules favoris</span></div>
+            </div>
+          </div>
+
+          <div class="profile-layout">
+            <div>
+              <div class="kyc-banner">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E9E6B" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>
+                <div class="txt">Identité vérifiée<small>Pièce d'identité validée le 12/03/2025</small></div>
+              </div>
+
+              <div class="settings-group">
+                <div class="glabel">Compte</div>
+                <div class="settings-list">
+                  <div class="settings-row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><div class="txt">Informations personnelles<div class="sub">Nom, téléphone, e-mail</div></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></div>
+                  <div class="settings-row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><div class="txt">Moyens de paiement<div class="sub">Carte •••• 4821, Mobile Money</div></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></div>
+                  <div class="settings-row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg><div class="txt">Documents KYC<div class="sub">Permis de conduire, pièce d'identité</div></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></div>
+                </div>
+              </div>
+
+              <div class="settings-group">
+                <div class="glabel">Préférences</div>
+                <div class="settings-list">
+                  <div class="settings-row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg><div class="txt">Notifications<div class="sub">Push, e-mail, SMS</div></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></div>
+                  <div class="settings-row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18 14 14 0 010-18z"/></svg><div class="txt">Langue<div class="sub">Français</div></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></div>
+                  <div class="settings-row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><div class="txt">Aide &amp; support<div class="sub">Messagerie, FAQ</div></div><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 6l6 6-6 6"/></svg></div>
+                  <div class="settings-row danger"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><div class="txt">Se déconnecter</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="profile-panel" id="profileDetailPanel" style="display:none">
+              <div style="font-size:14px;font-weight:800;margin-bottom:16px;">Informations personnelles</div>
+              <div class="frow"><label>Nom complet</label><div class="input">Sarah Mabika</div></div>
+              <div class="frow"><label>Téléphone</label><div class="input">+241 07 12 34 56</div></div>
+              <div class="frow"><label>E-mail</label><div class="input">sarah.mabika@email.com</div></div>
+              <div class="frow"><label>Ville</label><div class="input">Libreville, Gabon</div></div>
+              <button class="btn-primary">Enregistrer les modifications</button>
+            </div>
+          </div>
+          <div class="foot-space"></div>
+        </div>
+
+        <div class="bottom-nav">
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Accueil</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Recherche</div>
+          <div class="item"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Réservations</div>
+          <div class="item active"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profil</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  const screenTabs = document.querySelectorAll('#screenTabs button');
+  const sizeTabs = document.querySelectorAll('#sizeTabs button');
+  const frame = document.getElementById('frame');
+  const noteBox = document.getElementById('noteBox');
+
+  const notes = {
+    home: {
+      mobile: "<b>Mobile —</b> recherche en 3 champs regroupés dans une carte unique, catégories en scroll horizontal, navigation par barre basse. Priorité : lancer une recherche en un minimum de gestes.",
+      tablet: "<b>Tablette —</b> navigation rail latérale, formulaire de recherche et catégories côte à côte, véhicules recommandés en grille 2 colonnes.",
+      desktop: "<b>Desktop —</b> sidebar complète avec libellés, recherche en pleine largeur, grille 3 colonnes pour exploiter l'espace horizontal."
+    },
+    catalog: {
+      mobile: "<b>Mobile —</b> filtres en chips défilables au-dessus d'une liste verticale de cartes véhicule denses en information (statut, note, prix visibles sans scroll).",
+      tablet: "<b>Tablette —</b> grille 2 colonnes avec cartes verticales (photo pleine largeur), rail de navigation latéral, filtres toujours accessibles en haut.",
+      desktop: "<b>Desktop —</b> sidebar complète, grille 3 colonnes, filtres élargis en pleine largeur pour affiner rapidement une recherche à fort volume de résultats."
+    },
+    detail: {
+      mobile: "<b>Mobile —</b> galerie en plein écran, contenu en défilement vertical, barre de réservation fixe en bas d'écran (prix + CTA toujours visibles).",
+      tablet: "<b>Tablette —</b> mise en page 2 colonnes : détails à gauche, récapitulatif de réservation en carte flottante sticky à droite (remplace la barre basse).",
+      desktop: "<b>Desktop —</b> sidebar complète, galerie et informations élargies, panneau de réservation sticky détaillé avec calcul du prix total transparent."
+    },
+    booking: {
+      mobile: "<b>Mobile —</b> tunnel en une colonne avec indicateur d'étapes en haut, barre de paiement fixe en bas (montant + CTA toujours visibles) pour rassurer sur le coût total.",
+      tablet: "<b>Tablette —</b> formulaire à gauche, récapitulatif de paiement en panneau flottant sticky à droite qui remplace la barre basse.",
+      desktop: "<b>Desktop —</b> même logique 2 colonnes en plus spacieux ; le panneau de paiement reste visible pendant tout le remplissage du formulaire, rassurant sur la transparence des frais."
+    },
+    myres: {
+      mobile: "<b>Mobile —</b> onglets de statut en scroll horizontal, liste verticale de cartes avec action principale contextuelle (annuler, avis, relouer).",
+      tablet: "<b>Tablette —</b> grille 2 colonnes de cartes avec photo pleine largeur.",
+      desktop: "<b>Desktop —</b> sidebar complète, grille 3 colonnes pour parcourir rapidement un historique de nombreuses locations."
+    },
+    profile: {
+      mobile: "<b>Mobile —</b> profil condensé en une colonne : identité, statut KYC visible en un coup d'œil, réglages regroupés en listes tapables.",
+      tablet: "<b>Tablette —</b> bascule en 2 colonnes : liste des réglages à gauche, panneau de détail (ex. informations personnelles) affiché à droite au clic.",
+      desktop: "<b>Desktop —</b> même logique 2 colonnes mais plus spacieuse, sidebar complète, formulaire de modification directement éditable dans le panneau."
+    }
+  };
+
+  let currentScreen = 'home';
+  let currentSize = 'mobile';
+
+  function updateNote(){
+    noteBox.innerHTML = '💡 ' + notes[currentScreen][currentSize];
+  }
+
+  function showDeskPanel(){
+    document.getElementById('deskPanel').style.display = (currentSize !== 'mobile') ? 'block' : 'none';
+    const pp = document.getElementById('profileDetailPanel');
+    if(pp) pp.style.display = (currentSize !== 'mobile') ? 'block' : 'none';
+  }
+
+  screenTabs.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      screenTabs.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      currentScreen = btn.dataset.screen;
+      document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+      document.getElementById('screen-'+currentScreen).classList.add('active');
+      updateNote();
+      showDeskPanel();
+    });
+  });
+
+  sizeTabs.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      sizeTabs.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      currentSize = btn.dataset.size;
+      frame.classList.remove('mobile','tablet','desktop');
+      frame.classList.add(currentSize);
+      updateNote();
+      showDeskPanel();
+    });
+  });
+
+  updateNote();
+</script>
+</body>
+</html>
