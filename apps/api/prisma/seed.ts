@@ -24,32 +24,34 @@ if (!urlBase || !motDePasseSeed) {
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: urlBase }) });
 
-// Coordonnées approximatives des centres-villes, à affiner par l'équipe Bougna.
+// Coordonnées relevées sur OpenStreetMap (© les contributeurs d'OpenStreetMap, ODbL).
 const villes = [
-  { nom: 'Libreville', latitude: 0.4162, longitude: 9.4673 },
-  { nom: 'Akanda', latitude: 0.5167, longitude: 9.45 },
-  { nom: 'Owendo', latitude: 0.2917, longitude: 9.5 },
-  { nom: 'Ntoum', latitude: 0.3833, longitude: 9.7667 },
-  { nom: 'Port-Gentil', latitude: -0.7193, longitude: 8.7815 },
-  { nom: 'Franceville', latitude: -1.6333, longitude: 13.5833 },
-  { nom: 'Moanda', latitude: -1.5667, longitude: 13.2 },
-  { nom: 'Oyem', latitude: 1.5993, longitude: 11.5793 },
-  { nom: 'Lambaréné', latitude: -0.7001, longitude: 10.2406 },
-  { nom: 'Mouila', latitude: -1.8667, longitude: 11.0556 },
+  { nom: 'Libreville', latitude: 0.4087, longitude: 9.4419 },
+  { nom: 'Akanda', latitude: 0.5164, longitude: 9.3882 },
+  { nom: 'Owendo', latitude: 0.3208, longitude: 9.4953 },
+  { nom: 'Ntoum', latitude: 0.3913, longitude: 9.7589 },
+  { nom: 'Port-Gentil', latitude: -0.7152, longitude: 8.7788 },
+  { nom: 'Franceville', latitude: -1.6344, longitude: 13.5895 },
+  { nom: 'Moanda', latitude: -1.5548, longitude: 13.2219 },
+  { nom: 'Oyem', latitude: 1.5998, longitude: 11.5751 },
+  { nom: 'Lambaréné', latitude: -0.6943, longitude: 10.2236 },
+  { nom: 'Mouila', latitude: -1.8627, longitude: 11.0587 },
 ];
 
-const zonesLibreville = [
-  'Centre-ville',
-  'Aéroport Léon-Mba',
-  'Louis',
-  'Glass',
-  'Nombakélé',
-  'Akébé',
-  'Oloumi',
-  'Batterie IV',
-  'Okala',
-  'Angondjé',
-  'Nzeng-Ayong',
+// Sans coordonnées, une zone se rabat sur celles de sa ville.
+const zones: { ville: string; nom: string; latitude?: number; longitude?: number }[] = [
+  { ville: 'Libreville', nom: 'Centre-ville', latitude: 0.4087, longitude: 9.4419 },
+  { ville: 'Libreville', nom: 'Aéroport Léon-Mba', latitude: 0.462, longitude: 9.4113 },
+  { ville: 'Libreville', nom: 'Louis', latitude: 0.4106, longitude: 9.4328 },
+  { ville: 'Libreville', nom: 'Glass', latitude: 0.3771, longitude: 9.4533 },
+  { ville: 'Libreville', nom: 'Nombakélé', latitude: 0.3871, longitude: 9.4478 },
+  { ville: 'Libreville', nom: 'Akébé', latitude: 0.3932, longitude: 9.4643 },
+  { ville: 'Libreville', nom: 'Oloumi', latitude: 0.3709, longitude: 9.4574 },
+  { ville: 'Libreville', nom: 'Batterie IV', latitude: 0.4192, longitude: 9.4288 },
+  { ville: 'Libreville', nom: 'Nzeng-Ayong', latitude: 0.4271, longitude: 9.4822 },
+  // Position non confirmée sur OpenStreetMap
+  { ville: 'Libreville', nom: 'Okala' },
+  { ville: 'Akanda', nom: 'Angondjé', latitude: 0.5288, longitude: 9.4144 },
 ];
 
 const categories = [
@@ -259,14 +261,14 @@ async function seedReferentiels(): Promise<void> {
     });
   }
 
-  const libreville = await prisma.ville.findUniqueOrThrow({
-    where: { nom_pays: { nom: 'Libreville', pays: 'GA' } },
-  });
-  for (const nom of zonesLibreville) {
+  for (const { ville: nomVille, nom, latitude, longitude } of zones) {
+    const ville = await prisma.ville.findUniqueOrThrow({
+      where: { nom_pays: { nom: nomVille, pays: 'GA' } },
+    });
     await prisma.zone.upsert({
-      where: { villeId_nom: { villeId: libreville.id, nom } },
-      update: {},
-      create: { villeId: libreville.id, nom },
+      where: { villeId_nom: { villeId: ville.id, nom } },
+      update: { latitude, longitude },
+      create: { villeId: ville.id, nom, latitude, longitude },
     });
   }
 

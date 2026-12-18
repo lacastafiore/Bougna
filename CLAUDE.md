@@ -93,6 +93,13 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Écrans des maquettes hors MVP (litiges, notifications, graphiques de revenus) : non développés au MVP.
 - Git : branche `develop`, branches `feature/BGN-xx-…`, commits conventionnels.
 
+## Arbitrages validés (ÉTAPE 2)
+
+- Maquettes client : ne pas reprendre la ligne « Frais de service Bougna » (total = location + options), ni « Caution (bloquée, remboursée) » (caution réglée hors plateforme, affichée à part), ni « Annulation gratuite sous 24h » (afficher la politique 10.4 lue depuis les paramètres).
+- Les migrations Prisma restent dans `apps/api/prisma/migrations`, à côté du schéma ; `infra/` ne contient que docker-compose et l'initialisation SQL des conteneurs.
+- Réservation impayée : la contrainte d'exclusion ne connaît pas `expire_le`. À la création d'une réservation, l'API passe d'abord à EXPIREE (avec historique), dans la même transaction, les réservations EN_ATTENTE_PAIEMENT échues du véhicule ; la recherche les ignore aussi. Le job planifié reste nécessaire pour les autres cas.
+- Zones sans coordonnées : utiliser celles de la ville.
+
 ## Références
 
 - Le cahier des charges est dans `docs/Bougna_Cahier_des_charges_v1.1.pdf` et fait foi. Relis-le avant chaque étape.
