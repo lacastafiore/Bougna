@@ -1,0 +1,35 @@
+{
+  "name": "@bougna/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Application Bougna client et loueur (Expo, iOS / Android / Web)",
+  "main": "expo-router/entry",
+  "scripts": {
+    "dev": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "build": "expo export --platform web",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bougna/shared": "workspace:*",
+    "@bougna/ui": "workspace:*",
+    "@expo/metro-runtime": "~58.0.19",
+    "expo": "^58.1.4",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.1.1",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-web": "^0.21.4"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "typescript": "~6.0.3"
+  }
+}

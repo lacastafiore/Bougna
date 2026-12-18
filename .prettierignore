@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+coverage
+.next
+.expo
+pnpm-lock.yaml
+docs
+**/next-env.d.ts
+**/expo-env.d.ts
+CLAUDE.md

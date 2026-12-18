@@ -1,0 +1,30 @@
+# Dépendances
+node_modules/
+
+# Builds
+dist/
+build/
+.next/
+.expo/
+web-build/
+*.tsbuildinfo
+
+# Tests
+coverage/
+
+# Environnement (seul .env.example est versionné)
+.env
+.env.*
+!.env.example
+
+# Expo natif généré
+apps/mobile/ios/
+apps/mobile/android/
+
+# Divers
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

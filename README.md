@@ -1,2 +1,86 @@
 # Bougna
+
 Plateforme de mise en relation client et loueur de véhicules.
+
+Monorepo pnpm : application mobile/web Expo (client + loueur), back-office Next.js, API NestJS.
+Le cahier des charges de référence est dans [`docs/`](docs/Bougna_Cahier_des_charges_v1.1.pdf).
+
+## Structure
+
+| Dossier           | Contenu                                                               |
+| ----------------- | --------------------------------------------------------------------- |
+| `apps/mobile`     | Expo + Expo Router + React Native Web — iOS, Android, Web (port 8081) |
+| `apps/admin`      | Back-office Next.js (port 3001)                                       |
+| `apps/api`        | API REST NestJS, préfixe `/api/v1` (port 3000)                        |
+| `packages/shared` | Types, schémas Zod, énumérations et constantes partagés               |
+| `packages/ui`     | Thème et design system (tokens issus des maquettes)                   |
+| `infra`           | docker-compose (PostgreSQL + PostGIS, Redis, MinIO), scripts SQL      |
+
+## Prérequis
+
+- [Git](https://git-scm.com/)
+- [Node.js](https://nodejs.org/) 20 ou plus (version de référence : `.nvmrc`)
+- pnpm via Corepack :
+  ```bash
+  npm install -g corepack   # inutile avec Node < 25, Corepack y est inclus
+  corepack enable
+  ```
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (WSL 2 sous Windows)
+- Pour tester sur téléphone : l'application Expo Go, ou un émulateur Android / simulateur iOS
+
+## Installation (environ 15 minutes)
+
+```bash
+git clone https://github.com/lacastafiore/bougna.git
+cd bougna
+pnpm install
+cp .env.example .env        # PowerShell : Copy-Item .env.example .env
+pnpm infra:up               # PostgreSQL + PostGIS, Redis, MinIO
+```
+
+Vérifier que les services sont prêts : `docker compose -f infra/docker-compose.yml ps` doit montrer
+`postgres`, `redis` et `minio` à l'état `healthy`.
+
+## Lancer les applications
+
+| Commande          | Effet                                                     |
+| ----------------- | --------------------------------------------------------- |
+| `pnpm dev`        | Construit les packages partagés puis lance les trois apps |
+| `pnpm dev:api`    | API seule — santé : http://localhost:3000/api/v1/health   |
+| `pnpm dev:admin`  | Back-office — http://localhost:3001                       |
+| `pnpm dev:mobile` | Expo — touche `w` pour le web, QR code pour Expo Go       |
+
+Documentation OpenAPI de l'API : http://localhost:3000/api/docs
+
+Console MinIO : http://localhost:9001 (identifiants `S3_ACCESS_KEY` / `S3_SECRET_KEY` du `.env`).
+
+## Qualité
+
+| Commande            | Effet                                            |
+| ------------------- | ------------------------------------------------ |
+| `pnpm lint`         | ESLint sur tout le dépôt                         |
+| `pnpm typecheck`    | Vérification TypeScript (mode strict) par projet |
+| `pnpm test`         | Tests de tous les projets                        |
+| `pnpm build`        | Build de tous les projets                        |
+| `pnpm format`       | Formatage Prettier                               |
+| `pnpm format:check` | Vérifie le formatage (utilisé par la CI)         |
+
+Un hook Husky lance ESLint et Prettier sur les fichiers modifiés avant chaque commit, et
+commitlint impose les [commits conventionnels](https://www.conventionalcommits.org/fr/)
+(`feat:`, `fix:`, `chore:`…). La CI GitHub Actions (`.github/workflows/ci.yml`) rejoue ces
+vérifications à chaque Pull Request et à chaque push sur `main` et `develop`.
+
+## Branches
+
+`main` (production, protégée) ← `develop` ← `feature/BGN-xx-description`, fusion par Pull Request.
+
+## Variables d'environnement
+
+Toutes les variables sont documentées dans [`.env.example`](.env.example). Le fichier `.env`
+n'est jamais versionné.
+
+## Arrêter les services
+
+```bash
+pnpm infra:down
+```
