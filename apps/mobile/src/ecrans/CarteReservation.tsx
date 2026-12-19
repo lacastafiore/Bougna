@@ -8,7 +8,7 @@ import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { formaterInstant, formaterPeriode } from '@/outils/dates';
 import { formaterMontant } from '@/outils/montants';
-import { estSansSuite, tempsRestant, TONS_RESERVATION } from '@/outils/reservation';
+import { estSansSuite, netLoueur, tempsRestant, TONS_RESERVATION } from '@/outils/reservation';
 
 /**
  * CLI-05 et LOU-04 : une réservation de la liste. Impayée, elle ouvre directement le
@@ -25,6 +25,12 @@ export function CarteReservation({
   const aPayer = r.statut === 'EN_ATTENTE_PAIEMENT';
   const duree = r.reponseLoueurAvant && tempsRestant(r.reponseLoueurAvant, new Date());
   const recue = r.vuePar === 'loueur';
+  const net = netLoueur(r);
+  const libelleNet = estSansSuite(r.statut)
+    ? net > 0 && 'recues.partAnnulation'
+    : r.statut === 'TERMINEE'
+      ? 'recues.revenuNet'
+      : 'recues.recevrez';
   return (
     <Link
       href={{
@@ -61,13 +67,18 @@ export function CarteReservation({
                 : t('recues.delaiFini')}
             </Texte>
           )}
+          {!recue && r.montantRembourse !== null && r.remboursementPct !== null && (
+            <Texte variante="petit">
+              {t('reservations.rembourse', {
+                montant: formaterMontant(r.montantRembourse),
+                pct: r.remboursementPct,
+              })}
+            </Texte>
+          )}
           <View style={styles.bas}>
             <Texte variante="fort" style={{ flexShrink: 1 }}>
               {recue
-                ? !estSansSuite(r.statut) &&
-                  t(r.statut === 'TERMINEE' ? 'recues.revenuNet' : 'recues.recevrez', {
-                    montant: formaterMontant(r.montantLoueur ?? 0),
-                  })
+                ? libelleNet && t(libelleNet, { montant: formaterMontant(net) })
                 : formaterMontant(r.montantTotal)}
             </Texte>
             <Texte variante="fort" couleur="bleu600">

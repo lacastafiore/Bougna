@@ -206,17 +206,23 @@ function Suivi({
 function Revenu({ reservation: r }: { reservation: ReponseReservation }) {
   const { t } = useTranslation();
   const sansSuite = estSansSuite(r.statut);
+  const partielle = sansSuite && r.partLoueurAnnulation !== null && r.partLoueurAnnulation > 0;
   const lignes: [string, number][] = [
     [`${t('recues.prixClient')} · ${nommerJours(r.nbJours)}`, r.montantTotal],
-    ...(sansSuite || r.montantCommission === null
+    ...(r.montantRembourse
+      ? [
+          [t('recues.rembourse', { pct: r.remboursementPct ?? 0 }), -r.montantRembourse] as [
+            string,
+            number,
+          ],
+        ]
+      : []),
+    ...(r.montantCommission === null || (sansSuite && !partielle)
       ? []
       : [[t('recues.commission'), -r.montantCommission] as [string, number]]),
-    ...(r.montantRembourse
-      ? [[t('recues.rembourse'), -r.montantRembourse] as [string, number]]
-      : []),
   ];
   return (
-    <Carte titre={t('recues.revenu')}>
+    <Carte titre={t(partielle ? 'recues.revenuAnnulation' : 'recues.revenu')}>
       {lignes.map(([libelle, montant]) => (
         <View key={libelle} style={styles.ligne}>
           <Texte style={{ flexShrink: 1 }}>{libelle}</Texte>
@@ -229,6 +235,11 @@ function Revenu({ reservation: r }: { reservation: ReponseReservation }) {
           {formaterMontant(netLoueur(r))}
         </Texte>
       </View>
+      {partielle && r.montantLoueur !== null && (
+        <Texte variante="petit">
+          {t('recues.prevu', { montant: formaterMontant(r.montantLoueur) })}
+        </Texte>
+      )}
       {r.caution > 0 && !sansSuite && (
         <Texte variante="petit">
           {t('recues.caution', { montant: formaterMontant(r.caution) })}

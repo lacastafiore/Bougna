@@ -14,11 +14,11 @@ import { EcranListe } from '@/composants/EcranListe';
 import { EtatErreur, EtatVide, Squelette } from '@/composants/Etats';
 import { Texte } from '@/composants/Texte';
 import { MoyensEncaissement } from '@/ecrans/MoyensEncaissement';
-import { formaterJour } from '@/outils/dates';
+import { formaterJour, formaterPeriode } from '@/outils/dates';
 import { useFormat } from '@/outils/ecran';
 import { formaterMontant } from '@/outils/montants';
 import { partagerCsv } from '@/outils/partage';
-import type { TonStatut } from '@/outils/reservation';
+import { estSansSuite, type TonStatut } from '@/outils/reservation';
 
 const TONS: Record<StatutVersement, TonStatut> = {
   PLANIFIE: 'info',
@@ -135,15 +135,30 @@ function CarteVersement({ versement: v }: { versement: ReponseVersement }) {
         ].join(' · ')}
       </Texte>
       {v.statut === 'ECHOUE' && <Texte couleur="rouge700">{t('revenus.echec')}</Texte>}
-      {v.reservations.map(({ id, reference, vehicule, montant }) => (
-        <View key={id} style={styles.ligne}>
-          <View style={{ flex: 1 }}>
-            <Texte numberOfLines={1}>{vehicule}</Texte>
-            <Texte variante="petit">{reference}</Texte>
+      {v.reservations.map((r) => {
+        const annulee = estSansSuite(r.statut);
+        return (
+          <View key={r.id} style={[styles.ligne, styles.detail]}>
+            <View style={{ flex: 1, gap: espaces.xs }}>
+              <Badge
+                ton={annulee ? 'attente' : 'neutre'}
+                texte={t(annulee ? 'revenus.annulation' : 'revenus.location')}
+              />
+              <Texte numberOfLines={1}>{r.vehicule}</Texte>
+              <Texte variante="petit">{`${r.reference} · ${formaterPeriode(r.debut, r.fin)}`}</Texte>
+              {annulee && (
+                <Texte variante="petit">
+                  {t('revenus.annulationTexte', {
+                    pct: r.remboursementPct ?? 0,
+                    montant: formaterMontant(r.montantPrevu),
+                  })}
+                </Texte>
+              )}
+            </View>
+            <Texte couleur="encre900">{formaterMontant(r.montant)}</Texte>
           </View>
-          <Texte couleur="encre900">{formaterMontant(montant)}</Texte>
-        </View>
-      ))}
+        );
+      })}
     </Carte>
   );
 }
@@ -158,6 +173,7 @@ const styles = StyleSheet.create({
     borderRadius: rayons.carte,
     backgroundColor: couleurs.carte,
   },
+  detail: { paddingTop: espaces.m, borderTopWidth: 1, borderTopColor: couleurs.trait },
   principal: { backgroundColor: couleurs.bleu700, borderColor: couleurs.bleu700 },
   ligne: {
     flexDirection: 'row',

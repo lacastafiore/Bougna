@@ -4,6 +4,7 @@ import {
   type ReponseResumeReservation,
   schemaPolitiqueAnnulation,
 } from '@bougna/shared';
+import { partRemboursee } from '../domaine/annulation';
 import { PresentationService } from '../vehicules/presentation.service';
 import { type Reservation, STATUTS_CONFIRMES } from './reservation';
 
@@ -43,7 +44,7 @@ export class PresentationReservationService {
   }
 
   resumer(reservation: Reservation, vuePar: 'client' | 'loueur'): ReponseResumeReservation {
-    const { client, loueur, statut, montantLoueur } = reservation;
+    const { client, loueur, statut, montantLoueur, montantTotal, montantRembourse } = reservation;
     const confirmee = STATUTS_CONFIRMES.includes(statut);
     const autre = vuePar === 'client' ? loueur : client;
     return {
@@ -54,7 +55,17 @@ export class PresentationReservationService {
         telephone: confirmee && !autre.deletedAt ? autre.telephone : null,
       },
       montantLoueur: vuePar === 'loueur' ? montantLoueur : null,
+      montantRembourse,
+      remboursementPct: partRemboursee(montantTotal, montantRembourse),
+      partLoueurAnnulation: vuePar === 'loueur' ? reservation.partLoueurAnnulation : null,
     };
+  }
+
+  /** Commission retenue : celle de la location, ou celle de la part gardée après annulation. */
+  private commission(r: Reservation): number {
+    return r.montantRembourse === null || r.partLoueurAnnulation === null
+      ? r.montantCommission
+      : r.montantTotal - r.montantRembourse - r.partLoueurAnnulation;
   }
 
   /** Adresse, immatriculation et position : le client ne les a qu'après confirmation. */
@@ -74,9 +85,7 @@ export class PresentationReservationService {
       position: devoile ? { latitude: vehicule.latitude, longitude: vehicule.longitude } : null,
       politiqueAnnulation: schemaPolitiqueAnnulation.parse(reservation.politiqueAnnulation),
       motifAnnulation: reservation.motifAnnulation,
-      montantRembourse: reservation.montantRembourse,
-      montantCommission: vuePar === 'loueur' ? reservation.montantCommission : null,
-      partLoueurAnnulation: vuePar === 'loueur' ? reservation.partLoueurAnnulation : null,
+      montantCommission: vuePar === 'loueur' ? this.commission(reservation) : null,
       etatsDesLieux: etatsDesLieux.map((etat) => ({
         type: etat.type,
         kilometrage: etat.kilometrage,

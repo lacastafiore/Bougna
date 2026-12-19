@@ -220,6 +220,8 @@ export const fr = {
     options: 'Options',
     total: 'Total',
     caution: 'Caution : {{montant}}, à régler au loueur. Elle n’est pas comprise dans le total.',
+    rembourse: 'Remboursé ({{pct}} %)',
+    retenu: 'Retenu pour l’annulation',
     sansCaution: 'Aucune caution demandée.',
     annulation: 'Annulation',
     politique: {
@@ -301,6 +303,7 @@ export const fr = {
     payerAvant: 'À payer avant {{heure}}',
     payer: 'Payer',
     voir: 'Voir',
+    rembourse: 'Remboursé à {{pct}} % : {{montant}}',
     statuts: {
       EN_ATTENTE_PAIEMENT: 'À payer',
       EN_ATTENTE_LOUEUR: 'En attente du loueur',
@@ -545,6 +548,7 @@ export const fr = {
     nombre: '{{nombre}} à traiter',
     recevrez: 'Vous recevrez {{montant}}',
     revenuNet: 'Revenu net : {{montant}}',
+    partAnnulation: 'Part d’annulation : {{montant}}',
     avant: 'Répondez avant {{date}} (il reste {{duree}})',
     delaiFini: 'Le délai de réponse est terminé.',
     statuts: {
@@ -578,9 +582,11 @@ export const fr = {
     client: 'Client',
     coordonnees: 'Son numéro vous est donné une fois la réservation confirmée.',
     revenu: 'Votre revenu',
+    revenuAnnulation: 'Votre part après l’annulation',
+    prevu: 'Au lieu de {{montant}} si la location avait eu lieu.',
     prixClient: 'Payé par le client',
     commission: 'Commission Bougna',
-    rembourse: 'Remboursé au client',
+    rembourse: 'Remboursé au client ({{pct}} %)',
     net: 'Vous recevez',
     caution: 'Caution à demander au client : {{montant}}',
     accepter: 'Accepter la demande',
@@ -642,6 +648,10 @@ export const fr = {
     supprime: 'Moyen d’encaissement supprimé.',
     change: 'Vos prochains versements iront sur ce compte.',
     versements: 'Versements',
+    location: 'Location',
+    annulation: 'Annulation',
+    annulationTexte:
+      'Client remboursé à {{pct}} %. Votre part, au lieu de {{montant}} pour la location complète.',
     exporter: 'Exporter (CSV)',
     aucun: 'Aucun versement pour l’instant',
     aucunTexte:

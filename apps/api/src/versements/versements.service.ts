@@ -16,7 +16,7 @@ import { conflit, interdit, introuvable, invalide } from '../commun/erreurs';
 import { dateTableur, EXPORT_MAX, formaterMontant, versCsv } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { historiserStatut, journaliser, verrouillerUtilisateur } from '../commun/tracabilite';
-import { montantAVerser } from '../domaine/annulation';
+import { montantAVerser, partRemboursee } from '../domaine/annulation';
 import { tauxApplicable } from '../domaine/commission';
 import { TRANSITIONS_VERSEMENT, verifierTransition } from '../domaine/transitions';
 import type { MoyenEncaissement, Prisma, Versement } from '../generated/prisma/client';
@@ -48,6 +48,14 @@ const LIBELLES_STATUT: Record<StatutVersement, string> = {
   EFFECTUE: 'Effectué',
   ECHOUE: 'Échoué',
 };
+
+/** Un montant partiel doit se reconnaître : une annulation n'est pas une location. */
+const nature = (statut: StatutReservation) =>
+  statut === StatutReservation.ANNULEE_CLIENT
+    ? 'Annulation par le client'
+    : statut === StatutReservation.ANNULEE_ADMIN
+      ? 'Annulation par Bougna'
+      : 'Location';
 
 const inclusVersement = {
   moyenEncaissement: true,
@@ -396,6 +404,9 @@ export class VersementsService {
       'Véhicule',
       'Début',
       'Fin',
+      'Nature',
+      'Remboursé au client (%)',
+      'Net prévu sans annulation (XAF)',
       'Montant net (XAF)',
     ];
     const lignes = details.map(({ versement, reservation, montant }) => {
@@ -409,6 +420,9 @@ export class VersementsService {
         nomVehicule(reservation.vehicule),
         dateTableur.format(reservation.dateDebut),
         dateTableur.format(reservation.dateFin),
+        nature(reservation.statut),
+        partRemboursee(reservation.montantTotal, reservation.montantRembourse),
+        reservation.montantLoueur,
         montant,
       ];
     });
@@ -455,6 +469,11 @@ export class VersementsService {
         id: reservation.id,
         reference: reservation.reference,
         vehicule: nomVehicule(reservation.vehicule),
+        debut: reservation.dateDebut.toISOString(),
+        fin: reservation.dateFin.toISOString(),
+        statut: reservation.statut,
+        remboursementPct: partRemboursee(reservation.montantTotal, reservation.montantRembourse),
+        montantPrevu: reservation.montantLoueur,
         montant,
       })),
     };

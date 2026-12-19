@@ -84,3 +84,9 @@ export function montantAVerser(reservation: {
       return 0;
   }
 }
+
+/** Part rendue au client, retrouvée depuis le décompte figé ; null sans annulation. */
+export function partRemboursee(montantTotal: number, montantRembourse: number | null) {
+  if (montantRembourse === null || montantTotal === 0) return null;
+  return Math.round((montantRembourse * 100) / montantTotal);
+}
