@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { FUSEAU_HORAIRE, StatutDocument, StatutKyc, TypeDocument } from '@bougna/shared';
 import { depuisJour, versJour } from '../commun/dates';
-import { historiserStatut, journaliser, verrouillerUtilisateur } from '../commun/tracabilite';
+import { historiserStatut, tracerAlerte, verrouillerUtilisateur } from '../commun/tracabilite';
 import { controlerEcheance } from '../domaine/eligibilite';
 import { ecartEnJours, jourLocal } from '../domaine/temps';
 import { TRANSITIONS_KYC, verifierTransition } from '../domaine/transitions';
@@ -10,8 +10,6 @@ import type { Evenement } from '../notifications/notifications.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
-
-const ALERTE = 'ALERTE_EXPIRATION';
 
 /**
  * Contrôle quotidien des pièces d'identité validées : alertes à J-30 et J-15,
@@ -105,7 +103,6 @@ export class EcheancesService {
     if (evenement) await this.notifications.notifier(utilisateurId, evenement);
   }
 
-  /** Une seule alerte par échéance, même si le contrôle est relancé. */
   private async alerter(documentId: string, utilisateurId: string, jours: number): Promise<void> {
     const aEnvoyer = await this.prisma.$transaction(async (tx) => {
       await verrouillerUtilisateur(tx, utilisateurId);
@@ -117,23 +114,7 @@ export class EcheancesService {
           deletedAt: null,
         },
       });
-      const dejaEnvoyee = await tx.journalAudit.count({
-        where: {
-          entite: 'document_kyc',
-          entiteId: documentId,
-          action: ALERTE,
-          apres: { path: ['jours'], equals: jours },
-        },
-      });
-      if (renouvellement > 0 || dejaEnvoyee > 0) return false;
-      await journaliser(tx, {
-        acteurId: null,
-        action: ALERTE,
-        entite: 'document_kyc',
-        entiteId: documentId,
-        apres: { jours },
-      });
-      return true;
+      return renouvellement === 0 && (await tracerAlerte(tx, documentId, jours));
     });
     if (aEnvoyer) {
       await this.notifications.notifier(utilisateurId, 'IDENTITE_BIENTOT_EXPIREE', {

@@ -30,6 +30,12 @@ const schemaEnv = z
     S3_SECRET_KEY: z.string().min(1),
     S3_BUCKET_PUBLIC: z.string().min(1),
     S3_BUCKET_PRIVE: z.string().min(1),
+    /** Adresse publique des photos (CDN) ; par défaut, celle du bucket public. */
+    S3_PUBLIC_URL: z
+      .string()
+      .optional()
+      .transform((valeur) => valeur || undefined)
+      .pipe(z.url().optional()),
     /** Chiffrement côté serveur des documents privés (section 20). */
     S3_CHIFFREMENT: z.enum(['aucun', 'AES256', 'aws:kms']).default('aucun'),
     JWT_SECRET: secret,

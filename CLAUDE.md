@@ -37,6 +37,8 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - Validate inputs with `new ValidationZod(schema)` and document them with `@ApiCorps` / `@ApiReponse` (OpenAPI is generated from the shared Zod schemas). Throw `ErreurApi` helpers from `commun/erreurs.ts`, never raw Nest exceptions. `@LimiteParIp` limits stay loose because mobile operators share IPs; per-account limits are in the services.
 - Status changes: lock the row (`verrouillerUtilisateur`), check with `verifierTransition`, then `historiserStatut` and `journaliser` in the same transaction; send notifications after commit (`NotificationsService.notifier` never throws, texts come from `prisma/modeles.ts`).
 - Web and admin send `X-Bougna-Client: web|admin` and get the refresh token in an httpOnly cookie; mobile gets it in the body. SMS, email and push go through the simulated `Messager`: in development the messages, OTP codes included, are printed in the API console.
+- Vehicles (`src/vehicules/`): lock with `verrouillerVehicule` before touching photos, documents, status, blocks or bookings of a vehicle. Change the listing status only through `changerStatutAnnonce`; `origine_suspension` (LOUEUR, SYSTEME, BOUGNA) decides who may republish and a CHECK ties it to SUSPENDUE. `vehicule_immatriculation_active_key` is a hand-written partial unique index (one active listing per plate). Public routes must go through `RechercheService`, which hides the address, the plate and the exact position; distances are computed on the position rounded to 0.01°.
+- Photos go to the public bucket as two WebP files (`x.webp` and `x-miniature.webp`), re-encoded by `sharp` without metadata; documents stay in the private bucket. Document deposits and decisions share `DocumentsService.enregistrer` and `decider`.
 - Integration tests (`apps/api/test/*.int.test.ts`, `pnpm test:integration`) boot the whole API against PostgreSQL and Redis, in a `bougna_test_integration` database recreated on each run; storage and messages are faked. One file: `pnpm --filter @bougna/api exec vitest run --config vitest.integration.config.mts test/auth.int.test.ts`.
 - Out of MVP and absent from the schema: agence, option, avis, conversation/message, litige, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
 
@@ -120,6 +122,11 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Documents du véhicule : validés avec l'annonce. La publier les valide, la refuser demande un motif.
 - Pièce d'identité : date d'expiration obligatoire, alertes à J-30 et J-15, puis loueur suspendu à l'expiration. Une nouvelle pièce peut être déposée à tout moment ; l'ancienne reste valable jusqu'à la décision. Valider la nouvelle rétablit le compte s'il était suspendu pour expiration ; une suspension décidée par un agent reste levée par l'administrateur seul.
 - Documents privés chiffrés côté serveur en production (`S3_CHIFFREMENT`), contrôlé au démarrage.
+- Pause : le loueur met son annonce en pause et la republie sans modération. Si Bougna l'a suspendue, seul un agent (modérateur ou administrateur) la rétablit ; si un document a expiré, valider le nouveau la republie.
+- Filtre de prix du catalogue : prix par jour ; le total de la période est affiché sur chaque carte.
+- Emplacement avant réservation : ville, quartier et position à environ 1 km près. L'adresse, l'immatriculation et la position exacte ne sont données qu'une fois la réservation confirmée.
+- Marque, modèle, année et immatriculation sont figés après l'envoi en modération ; le reste de l'annonce reste modifiable.
+- Document de véhicule renouvelé : l'ancien reste valable jusqu'à la décision.
 - L'ÉTAPE 4 est livrée en trois lots : comptes et KYC ; véhicules et recherche ; réservations, paiements, versements et notifications.
 
 ## Références

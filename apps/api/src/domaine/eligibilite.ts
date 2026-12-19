@@ -67,6 +67,19 @@ function estExpire(document: DocumentVehicule, jour: string): boolean {
   return !document.dateExpiration || document.dateExpiration < jour;
 }
 
+/** Les quatre documents sont validés et en cours : condition pour rester publiée (10.6). */
+export function documentsEnRegle(
+  documents: readonly DocumentVehicule[],
+  maintenant: Date,
+): boolean {
+  const jour = jourLocal(maintenant);
+  return DOCUMENTS_VEHICULE.every((type) =>
+    documents.some(
+      (d) => d.type === type && d.statut === StatutDocument.VALIDE && !estExpire(d, jour),
+    ),
+  );
+}
+
 export interface ControleAnnonce {
   nbPhotosValide: boolean;
   tarifBasePresent: boolean;

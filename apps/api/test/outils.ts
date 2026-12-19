@@ -34,6 +34,15 @@ export class StockageTest {
   async supprimerPrive(cle: string): Promise<void> {
     this.fichiers.delete(cle);
   }
+  async deposerPublic(cle: string, contenu: Buffer): Promise<void> {
+    this.fichiers.set(cle, contenu);
+  }
+  async supprimerPublic(cle: string): Promise<void> {
+    this.fichiers.delete(cle);
+  }
+  lienPublic(cle: string): string {
+    return `https://photos.test/${cle}`;
+  }
   async lienPrive(cle: string): Promise<string> {
     return `https://stockage.test/${cle}?signature=x`;
   }
@@ -58,7 +67,11 @@ export async function demarrer() {
   await app.init();
   const prisma = app.get(PrismaService);
 
-  const appeler = (methode: 'get' | 'post' | 'patch', chemin: string, jeton?: string) => {
+  const appeler = (
+    methode: 'get' | 'post' | 'patch' | 'delete',
+    chemin: string,
+    jeton?: string,
+  ) => {
     const requete = request(app.getHttpServer())
       [methode](`/api/v1${chemin}`)
       .set('X-Forwarded-For', nouvelleIp());

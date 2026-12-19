@@ -35,11 +35,9 @@ import { invalide } from '../commun/erreurs';
 import { LimiteParIp } from '../commun/limiteur';
 import { Connecte, Ip, type UtilisateurConnecte } from '../commun/requete';
 import { ApiCorps, ApiErreurs, ApiReponse, ValidationZod } from '../commun/zod';
+import { TAILLE_MAX_OCTETS } from '../stockage/fichiers';
 import { DocumentsService } from './documents.service';
 import { UtilisateursService } from './utilisateurs.service';
-
-/** Plafond technique ; la vraie limite est le paramètre document.taille_max_mo. */
-const TAILLE_MAX_OCTETS = 20 * 1024 * 1024;
 
 @ApiTags('profil')
 @ApiBearerAuth()

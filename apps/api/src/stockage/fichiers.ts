@@ -1,3 +1,6 @@
+/** Plafond technique ; la vraie limite est le paramètre document.taille_max_mo. */
+export const TAILLE_MAX_OCTETS = 20 * 1024 * 1024;
+
 export interface FormatFichier {
   extension: string;
   type: string;

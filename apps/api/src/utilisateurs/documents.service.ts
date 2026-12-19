@@ -10,9 +10,9 @@ import {
   TypeDocument,
 } from '@bougna/shared';
 import { depuisJour, versJour } from '../commun/dates';
-import { ErreurApi, interdit, invalide } from '../commun/erreurs';
-import type { UtilisateurConnecte } from '../commun/requete';
-import { historiserStatut, verrouillerUtilisateur } from '../commun/tracabilite';
+import { conflit, ErreurApi, interdit, invalide } from '../commun/erreurs';
+import type { Agent, UtilisateurConnecte } from '../commun/requete';
+import { historiserStatut, journaliser, verrouillerUtilisateur } from '../commun/tracabilite';
 import { jourLocal } from '../domaine/temps';
 import { TRANSITIONS_KYC, verifierTransition } from '../domaine/transitions';
 import type { DocumentKyc, Prisma } from '../generated/prisma/client';
@@ -57,24 +57,42 @@ export class DocumentsService {
         `Activez votre profil ${estIdentite ? 'loueur' : 'client'} pour déposer ce document.`,
       );
     }
+    const document = await this.enregistrer(
+      { utilisateurId, vehiculeId: null },
+      { type, dateExpiration },
+      contenu,
+      async (tx) => {
+        // Un dépôt et une décision du modérateur ne se croisent pas.
+        await verrouillerUtilisateur(tx, utilisateurId);
+        if (estIdentite) await this.soumettreDossier(tx, utilisateurId);
+      },
+    );
+    return this.presenter(document);
+  }
+
+  /**
+   * Stocke le fichier, puis remplace le document en attente ou rejeté du même
+   * type. `preparer` pose le verrou et les contrôles propres au dossier.
+   */
+  async enregistrer(
+    proprietaire: { utilisateurId: string; vehiculeId: string | null },
+    { type, dateExpiration }: Pick<DepotDocument, 'type' | 'dateExpiration'>,
+    contenu: Buffer,
+    preparer: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<DocumentKyc> {
     if (dateExpiration && dateExpiration < jourLocal(new Date())) {
       throw invalide('DOCUMENT_EXPIRE', 'Ce document est expiré.');
     }
     const format = await this.controlerFichier(contenu);
-
-    const cle = `kyc/${utilisateurId}/${randomUUID()}.${format.extension}`;
+    const cle = `kyc/${proprietaire.utilisateurId}/${randomUUID()}.${format.extension}`;
     await this.stockage.deposerPrive(cle, contenu, format.type);
-    let document: DocumentKyc;
     try {
-      document = await this.prisma.$transaction(async (tx) => {
-        // Un dépôt et une décision du modérateur ne se croisent pas.
-        await verrouillerUtilisateur(tx, utilisateurId);
-        if (estIdentite) await this.soumettreDossier(tx, utilisateurId);
+      return await this.prisma.$transaction(async (tx) => {
+        await preparer(tx);
         await tx.documentKyc.updateMany({
           where: {
-            utilisateurId,
+            ...proprietaire,
             type,
-            vehiculeId: null,
             deletedAt: null,
             statut: { in: [StatutDocument.EN_ATTENTE, StatutDocument.REJETE] },
           },
@@ -82,7 +100,7 @@ export class DocumentsService {
         });
         return tx.documentKyc.create({
           data: {
-            utilisateurId,
+            ...proprietaire,
             type,
             fichierCle: cle,
             dateExpiration: dateExpiration && depuisJour(dateExpiration),
@@ -93,7 +111,50 @@ export class DocumentsService {
       await this.stockage.supprimerPrive(cle);
       throw erreur;
     }
-    return this.presenter(document);
+  }
+
+  /** Décision d'un agent. Un document validé remplace l'ancien du même type. */
+  async decider(
+    tx: Prisma.TransactionClient,
+    document: DocumentKyc,
+    statut: 'VALIDE' | 'REJETE',
+    agent: Agent,
+    motif?: string,
+  ): Promise<void> {
+    const { id, type, utilisateurId, vehiculeId } = document;
+    if (document.statut !== StatutDocument.EN_ATTENTE) {
+      throw conflit('DOSSIER_DEJA_TRAITE', 'Ce document a déjà été traité.');
+    }
+    if (statut === StatutDocument.VALIDE) {
+      const expiration = versJour(document.dateExpiration);
+      if (expiration && expiration < jourLocal(new Date())) {
+        throw conflit('DOCUMENT_EXPIRE', 'Ce document est expiré : il ne peut pas être validé.');
+      }
+      await tx.documentKyc.updateMany({
+        where: { type, utilisateurId, vehiculeId, deletedAt: null, id: { not: id } },
+        data: { deletedAt: new Date() },
+      });
+    }
+    await tx.documentKyc.update({
+      where: { id },
+      data: { statut, motifRejet: motif ?? null, valideParId: agent.id, valideLe: new Date() },
+    });
+    await historiserStatut(tx, {
+      entite: 'DOCUMENT_KYC',
+      entiteId: id,
+      ancienStatut: document.statut,
+      nouveauStatut: statut,
+      auteurId: agent.id,
+      commentaire: motif,
+    });
+    await journaliser(tx, {
+      acteurId: agent.id,
+      action: `${type}_${statut}`,
+      entite: 'document_kyc',
+      entiteId: id,
+      apres: { statut, ...(motif ? { motif } : {}) },
+      ip: agent.ip,
+    });
   }
 
   async presenter(document: DocumentKyc): Promise<ReponseDocument> {
@@ -128,7 +189,7 @@ export class DocumentsService {
     });
   }
 
-  private async controlerFichier(contenu: Buffer): Promise<FormatFichier> {
+  async controlerFichier(contenu: Buffer): Promise<FormatFichier> {
     const tailleMaxMo = (await this.parametres.lire())['document.taille_max_mo'];
     if (contenu.length > tailleMaxMo * 1024 * 1024) {
       throw new ErreurApi(

@@ -24,6 +24,17 @@ import { DocumentsService } from './utilisateurs/documents.service';
 import { MoiController } from './utilisateurs/moi.controller';
 import { UtilisateursService } from './utilisateurs/utilisateurs.service';
 
+import { AnnoncesController } from './vehicules/annonces.controller';
+import { AnnoncesService } from './vehicules/annonces.service';
+import { CalendrierService } from './vehicules/calendrier.service';
+import { EcheancesVehiculesService } from './vehicules/echeances-vehicules.service';
+import { ModerationController } from './vehicules/moderation.controller';
+import { ModerationService } from './vehicules/moderation.service';
+import { PhotosService } from './vehicules/photos.service';
+import { PresentationService } from './vehicules/presentation.service';
+import { RechercheController } from './vehicules/recherche.controller';
+import { RechercheService } from './vehicules/recherche.service';
+
 /** Services techniques, disponibles dans tous les modules. */
 const socle = [
   { provide: ENV, useFactory: chargerEnv },
@@ -72,7 +83,29 @@ class AuthModule {}
 class KycModule {}
 
 @Module({
-  imports: [ScheduleModule.forRoot(), SocleModule, AuthModule, UtilisateursModule, KycModule],
+  imports: [UtilisateursModule],
+  controllers: [AnnoncesController, ModerationController, RechercheController],
+  providers: [
+    AnnoncesService,
+    PhotosService,
+    CalendrierService,
+    PresentationService,
+    ModerationService,
+    RechercheService,
+    EcheancesVehiculesService,
+  ],
+})
+class VehiculesModule {}
+
+@Module({
+  imports: [
+    ScheduleModule.forRoot(),
+    SocleModule,
+    AuthModule,
+    UtilisateursModule,
+    KycModule,
+    VehiculesModule,
+  ],
   controllers: [HealthController, ConfigController],
   providers: [
     { provide: APP_FILTER, useClass: FiltreErreurs },

@@ -6,6 +6,7 @@ import {
   calculerFinBloquee,
   controlerPeriode,
   estDisponible,
+  fusionnerPeriodes,
   type ReservationExistante,
   seChevauchent,
   STATUTS_BLOQUANTS,
@@ -102,5 +103,16 @@ describe('période demandée (RG-03)', () => {
       'DUREE_TROP_COURTE',
       'PREVENANCE_INSUFFISANTE',
     ]);
+  });
+});
+
+describe('fusionnerPeriodes', () => {
+  const p = (debut: number, fin: number) => ({
+    debut: new Date(Date.UTC(2027, 0, debut)),
+    fin: new Date(Date.UTC(2027, 0, fin)),
+  });
+  it('réunit les périodes qui se chevauchent ou se touchent, dans le désordre', () => {
+    expect(fusionnerPeriodes([p(10, 12), p(1, 5), p(2, 3), p(5, 6)])).toEqual([p(1, 6), p(10, 12)]);
+    expect(fusionnerPeriodes([])).toEqual([]);
   });
 });

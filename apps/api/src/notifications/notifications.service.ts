@@ -10,7 +10,15 @@ export type Evenement =
   | 'KYC_RETABLI'
   | 'IDENTITE_RENOUVELEE'
   | 'IDENTITE_BIENTOT_EXPIREE'
-  | 'IDENTITE_EXPIREE';
+  | 'IDENTITE_EXPIREE'
+  | 'ANNONCE_PUBLIEE'
+  | 'ANNONCE_REFUSEE'
+  | 'ANNONCE_SUSPENDUE'
+  | 'ANNONCE_RETABLIE'
+  | 'DOCUMENT_VEHICULE_VALIDE'
+  | 'DOCUMENT_VEHICULE_REJETE'
+  | 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE'
+  | 'DOCUMENT_VEHICULE_EXPIRE';
 
 /** Remplace {variable} ; une variable inconnue reste visible pour être repérée. */
 export function remplirModele(modele: string, variables: Record<string, string>): string {
