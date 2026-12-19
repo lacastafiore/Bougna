@@ -15,3 +15,11 @@ export const DEVISE = 'XAF';
 
 /** Taille maximale d'une page de résultats (14.1). */
 export const PAGINATION_LIMITE_MAX = 50;
+
+/**
+ * En-tête envoyé par chaque application. « web » et « admin » reçoivent leur
+ * jeton de rafraîchissement dans un cookie httpOnly propre à chacune (14.1).
+ */
+export const EN_TETE_CLIENT = 'X-Bougna-Client';
+export const CLIENTS = ['mobile', 'web', 'admin'] as const;
+export type ClientApi = (typeof CLIENTS)[number];

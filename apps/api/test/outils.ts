@@ -1,0 +1,111 @@
+import { randomInt } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import type { ReponseSession, Role } from '@bougna/shared';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { configurer } from '../src/application';
+import { type Message, Messager } from '../src/notifications/messager';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { StockageService } from '../src/stockage/stockage.service';
+
+export const MOT_DE_PASSE = 'motdepasse-de-test';
+export const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+
+export class MessagerTest extends Messager {
+  readonly messages: Message[] = [];
+  async envoyer(message: Message): Promise<void> {
+    this.messages.push(message);
+  }
+  /** Dernier code reçu par SMS. */
+  code(telephone: string): string {
+    const sms = this.messages.findLast((m) => m.destinataire === telephone && m.canal === 'SMS');
+    const code = sms && /\b\d{6}\b/.exec(sms.contenu)?.[0];
+    if (!code) throw new Error(`Aucun code envoyé à ${telephone}`);
+    return code;
+  }
+}
+
+export class StockageTest {
+  readonly fichiers = new Map<string, Buffer>();
+  async deposerPrive(cle: string, contenu: Buffer): Promise<void> {
+    this.fichiers.set(cle, contenu);
+  }
+  async supprimerPrive(cle: string): Promise<void> {
+    this.fichiers.delete(cle);
+  }
+  async lienPrive(cle: string): Promise<string> {
+    return `https://stockage.test/${cle}?signature=x`;
+  }
+}
+
+const octet = () => randomInt(1, 255);
+export const nouvelleIp = () => `10.${octet()}.${octet()}.${octet()}`;
+const nouveauTelephone = () => `+24166${String(randomInt(1_000_000)).padStart(6, '0')}`;
+
+/** Démarre l'API complète ; seuls les SMS et le stockage de fichiers sont simulés. */
+export async function demarrer() {
+  const messager = new MessagerTest();
+  const stockage = new StockageTest();
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(Messager)
+    .useValue(messager)
+    .overrideProvider(StockageService)
+    .useValue(stockage)
+    .compile();
+  const app = module.createNestApplication<NestExpressApplication>({ logger: ['error'] });
+  configurer(app);
+  await app.init();
+  const prisma = app.get(PrismaService);
+
+  const appeler = (methode: 'get' | 'post' | 'patch', chemin: string, jeton?: string) => {
+    const requete = request(app.getHttpServer())
+      [methode](`/api/v1${chemin}`)
+      .set('X-Forwarded-For', nouvelleIp());
+    return jeton ? requete.set('Authorization', `Bearer ${jeton}`) : requete;
+  };
+
+  const inscription = (modif: object = {}) => {
+    const telephone = nouveauTelephone();
+    return {
+      prenom: 'Awa',
+      nom: 'Ndong',
+      telephone,
+      email: `t${telephone.slice(1)}@bougna.test`,
+      motDePasse: MOT_DE_PASSE,
+      profil: 'CLIENT',
+      cguAcceptees: true,
+      cguVersion: '1.0',
+      ...modif,
+    };
+  };
+
+  /** Compte actif et connecté, avec les rôles demandés. */
+  const creerCompte = async (...roles: Role[]) => {
+    const saisie = inscription();
+    const { body } = await appeler('post', '/auth/register').send(saisie).expect(201);
+    const reponse = await appeler('post', '/auth/otp/verify')
+      .send({ inscriptionId: body.inscriptionId, code: messager.code(saisie.telephone) })
+      .expect(200);
+    const session = reponse.body as ReponseSession;
+    const { id } = session.utilisateur;
+    await prisma.utilisateurRole.deleteMany({ where: { utilisateurId: id } });
+    await prisma.utilisateurRole.createMany({
+      data: roles.map((role) => ({ utilisateurId: id, role })),
+    });
+    return { ...saisie, id, jeton: session.accessToken, refreshToken: session.refreshToken! };
+  };
+
+  const deposer = (jeton: string, type: string, fichier = PNG, champs: object = {}) =>
+    appeler('post', '/me/documents', jeton)
+      .field({
+        type,
+        ...(type === 'PIECE_IDENTITE' ? { dateExpiration: '2035-01-01' } : {}),
+        ...champs,
+      })
+      .attach('fichier', fichier, 'photo.png');
+
+  return { app, prisma, messager, stockage, appeler, inscription, creerCompte, deposer };
+}
+
+export type Contexte = Awaited<ReturnType<typeof demarrer>>;

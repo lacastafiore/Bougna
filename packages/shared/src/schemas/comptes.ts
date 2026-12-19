@@ -1,13 +1,15 @@
 import { z } from 'zod';
-import { ObjetOtp, TypeDocument } from '../enums';
+import { Plateforme, TypeDocument } from '../enums';
 import { schemaEmail, schemaId, schemaJour, schemaMotDePasse, schemaTelephone } from './communs';
 
+const schemaPrenom = z.string().trim().min(1, 'Le prénom est obligatoire').max(100);
+const schemaNom = z.string().trim().min(1, 'Le nom est obligatoire').max(100);
 const schemaCodeOtp = z.string().regex(/^\d{6}$/, 'Le code contient 6 chiffres');
 
 /** US-GEN-01. Seuls les profils client et loueur s'inscrivent eux-mêmes. */
 export const schemaInscription = z.object({
-  prenom: z.string().trim().min(1, 'Le prénom est obligatoire').max(100),
-  nom: z.string().trim().min(1, 'Le nom est obligatoire').max(100),
+  prenom: schemaPrenom,
+  nom: schemaNom,
   telephone: schemaTelephone,
   email: schemaEmail,
   motDePasse: schemaMotDePasse,
@@ -24,12 +26,14 @@ export const schemaConnexion = z.object({
   motDePasse: z.string().min(1, 'Le mot de passe est obligatoire').max(128),
 });
 
-export const schemaEnvoiOtp = z.object({
-  telephone: schemaTelephone,
-  objet: z.enum(ObjetOtp),
-});
+/** Renvoi du code d'inscription, ou demande de réinitialisation. */
+export const schemaDemandeOtp = z.object({ telephone: schemaTelephone });
 
-export const schemaVerificationOtp = schemaEnvoiOtp.extend({ code: schemaCodeOtp });
+/**
+ * L'identifiant vient de la réponse à l'inscription : un code reçu ne peut pas
+ * activer un compte créé par quelqu'un d'autre avec le même numéro.
+ */
+export const schemaVerificationOtp = z.object({ inscriptionId: schemaId, code: schemaCodeOtp });
 
 export const schemaReinitialisationMotDePasse = z.object({
   telephone: schemaTelephone,
@@ -37,13 +41,33 @@ export const schemaReinitialisationMotDePasse = z.object({
   nouveauMotDePasse: schemaMotDePasse,
 });
 
-/** US-CLI-04. La photo du permis est déposée comme document. */
-export const schemaProfilConducteur = z
-  .object({ dateNaissance: schemaJour, datePermis: schemaJour })
-  .refine((profil) => profil.datePermis > profil.dateNaissance, {
-    error: 'La date du permis doit être postérieure à la date de naissance',
-    path: ['datePermis'],
+/** Sur mobile, le jeton est dans le corps ; sur le web, dans un cookie httpOnly. */
+export const schemaRafraichissement = z.object({ refreshToken: z.string().min(1).optional() });
+
+/** Un client peut devenir loueur, et inversement. */
+export const schemaAjoutRole = z.object({ role: z.enum(['CLIENT', 'LOUEUR']) });
+
+/**
+ * PATCH /me, dont le profil conducteur (US-CLI-04). Les champs absents ne
+ * changent pas ; la cohérence des deux dates est vérifiée avec les données
+ * enregistrées. La photo du permis est déposée comme document.
+ */
+export const schemaModificationProfil = z
+  .object({
+    prenom: schemaPrenom,
+    nom: schemaNom,
+    dateNaissance: schemaJour,
+    datePermis: schemaJour,
+  })
+  .partial()
+  .refine((profil) => Object.values(profil).some((valeur) => valeur !== undefined), {
+    error: 'Aucune modification demandée',
   });
+
+export const schemaAppareil = z.object({
+  plateforme: z.enum(Plateforme),
+  pushToken: z.string().trim().min(1).max(500),
+});
 
 export const DOCUMENTS_UTILISATEUR = [
   TypeDocument.PIECE_IDENTITE,
@@ -83,7 +107,8 @@ export const schemaDepotDocument = z
       });
     }
     if (
-      (DOCUMENTS_A_EXPIRATION as readonly string[]).includes(document.type) &&
+      (document.type === TypeDocument.PIECE_IDENTITE ||
+        (DOCUMENTS_A_EXPIRATION as readonly string[]).includes(document.type)) &&
       !document.dateExpiration
     ) {
       ctx.addIssue({
@@ -96,8 +121,11 @@ export const schemaDepotDocument = z
 
 export type Inscription = z.output<typeof schemaInscription>;
 export type Connexion = z.output<typeof schemaConnexion>;
-export type EnvoiOtp = z.output<typeof schemaEnvoiOtp>;
+export type DemandeOtp = z.output<typeof schemaDemandeOtp>;
 export type VerificationOtp = z.output<typeof schemaVerificationOtp>;
 export type ReinitialisationMotDePasse = z.output<typeof schemaReinitialisationMotDePasse>;
-export type ProfilConducteur = z.output<typeof schemaProfilConducteur>;
+export type Rafraichissement = z.output<typeof schemaRafraichissement>;
+export type AjoutRole = z.output<typeof schemaAjoutRole>;
+export type ModificationProfil = z.output<typeof schemaModificationProfil>;
+export type AppareilSaisi = z.output<typeof schemaAppareil>;
 export type DepotDocument = z.output<typeof schemaDepotDocument>;

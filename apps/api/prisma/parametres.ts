@@ -133,4 +133,34 @@ export const parametres: {
     type: TypeParametre.TEXTE,
     description: "Version des CGU à accepter à l'inscription (US-GEN-01)",
   },
+  {
+    cle: 'otp.duree_minutes',
+    valeur: '10',
+    type: TypeParametre.ENTIER,
+    description: "Durée de validité d'un code OTP",
+  },
+  {
+    cle: 'otp.tentatives_max',
+    valeur: '5',
+    type: TypeParametre.ENTIER,
+    description: "Nombre d'essais par code OTP",
+  },
+  {
+    cle: 'otp.envois_max_par_heure',
+    valeur: '5',
+    type: TypeParametre.ENTIER,
+    description: 'Nombre de codes OTP envoyés par heure et par numéro (US-GEN-01)',
+  },
+  {
+    cle: 'otp.delai_renvoi_secondes',
+    valeur: '60',
+    type: TypeParametre.ENTIER,
+    description: 'Délai minimal entre deux envois de code OTP',
+  },
+  {
+    cle: 'document.taille_max_mo',
+    valeur: '10',
+    type: TypeParametre.ENTIER,
+    description: "Taille maximale d'un document déposé, en Mo (US-LOU-01, 20 au plus)",
+  },
 ];

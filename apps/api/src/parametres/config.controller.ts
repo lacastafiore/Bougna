@@ -1,0 +1,25 @@
+import { Controller, Get } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { type ReponseConfig, schemaReponseConfig } from '@bougna/shared';
+import { Public } from '../auth/gardes';
+import { ApiReponse } from '../commun/zod';
+import { ParametresService } from './parametres.service';
+
+@ApiTags('configuration')
+@Controller('config')
+export class ConfigController {
+  constructor(private readonly parametres: ParametresService) {}
+
+  /** Valeurs dont les applications ont besoin avant toute connexion. */
+  @Get()
+  @Public()
+  @ApiReponse(200, schemaReponseConfig)
+  async lire(): Promise<ReponseConfig> {
+    const parametres = await this.parametres.lire();
+    return {
+      cguVersion: parametres['cgu.version'],
+      documentTailleMaxMo: parametres['document.taille_max_mo'],
+      otpDelaiRenvoiSecondes: parametres['otp.delai_renvoi_secondes'],
+    };
+  }
+}

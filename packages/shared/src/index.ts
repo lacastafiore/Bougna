@@ -2,6 +2,8 @@ export * from './constantes';
 export * from './enums';
 export * from './schemas/communs';
 export * from './schemas/comptes';
+export * from './schemas/kyc';
 export * from './schemas/parametres';
+export * from './schemas/reponses';
 export * from './schemas/reservations';
 export * from './schemas/vehicules';
