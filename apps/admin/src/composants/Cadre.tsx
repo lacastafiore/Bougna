@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import '@/i18n';
 import { clientRequetes } from '@/api';
 import { ErreurReseau } from '@/api/client';
-import { useNombreEnAttente } from '@/api/requetes';
+import { type Domaine, useNombreEnAttente } from '@/api/requetes';
 import { demarrerSession, fermerSession, useSession } from '@/api/session';
 import { type EcranAdmin, ecranDe, ecransPermis, rolesAgent } from '@/outils/acces';
 import { messageErreur } from '@/outils/messages';
@@ -92,7 +92,11 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
   );
 }
 
-const FILES = { identites: 'kyc', annonces: 'vehicles' } as const;
+/** Écrans où des dossiers attendent une décision. */
+const FILES: Partial<Record<EcranAdmin['cle'], Domaine>> = {
+  identites: 'kyc',
+  annonces: 'vehicles',
+};
 
 function LienMenu({ ecran, actif }: { ecran: EcranAdmin; actif: boolean }) {
   const { t } = useTranslation();

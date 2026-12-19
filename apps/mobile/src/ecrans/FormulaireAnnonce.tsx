@@ -18,6 +18,7 @@ import { Case } from '@/composants/Case';
 import { Champ } from '@/composants/Champ';
 import { Puces } from '@/composants/Puces';
 import { Texte } from '@/composants/Texte';
+import { ChoixMarque } from '@/ecrans/ChoixMarque';
 import { lireNombre } from '@/outils/annonce';
 import { useFormulaire } from '@/outils/formulaire';
 import { localiserVehicule } from '@/outils/position';
@@ -130,11 +131,11 @@ export function FormulaireAnnonce({
           onChange={(id) => changer('categorieId', id)}
         />
         {erreurDe('categorieId')}
-        <Champ
-          libelle={t('formulaireAnnonce.marque')}
-          {...champ('marque')}
-          editable={!fige}
-          maxLength={60}
+        <ChoixMarque
+          valeur={valeurs.marque}
+          erreur={erreurs.marque}
+          fige={fige}
+          onChange={(marque) => changer('marque', marque)}
         />
         <Champ
           libelle={t('formulaireAnnonce.modele')}

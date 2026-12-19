@@ -121,6 +121,8 @@ export class AnnoncesService {
       const lieuChange = villeChange || zoneId !== annonce.zoneId;
       await this.verifierReferences(tx, {
         categorieId: champs.categorieId === annonce.categorieId ? undefined : champs.categorieId,
+        // Une marque masquée depuis reste valable pour cette annonce.
+        marque: champs.marque === annonce.marque ? undefined : champs.marque,
         ...(lieuChange ? { villeId, zoneId } : {}),
         equipementIds,
       });
@@ -258,17 +260,21 @@ export class AnnoncesService {
     tx: Prisma.TransactionClient,
     saisie: {
       categorieId?: string;
+      marque?: string;
       villeId?: string;
       zoneId?: string | null;
       equipementIds?: string[];
     },
   ): Promise<void> {
-    const { categorieId, villeId, zoneId } = saisie;
+    const { categorieId, marque, villeId, zoneId } = saisie;
     const equipementIds = [...new Set(saisie.equipementIds)];
     const actif = { deletedAt: null, actif: true };
     const erreurs: { champ: string; message: string }[] = [];
     if (categorieId && !(await tx.categorie.count({ where: { id: categorieId, ...actif } }))) {
       erreurs.push({ champ: 'categorieId', message: 'Catégorie inconnue' });
+    }
+    if (marque && !(await tx.marque.count({ where: { nom: marque, ...actif } }))) {
+      erreurs.push({ champ: 'marque', message: 'Choisissez une marque de la liste' });
     }
     if (villeId && !(await tx.ville.count({ where: { id: villeId, ...actif } }))) {
       erreurs.push({ champ: 'villeId', message: 'Ville inconnue' });

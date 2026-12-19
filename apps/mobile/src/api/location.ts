@@ -41,7 +41,8 @@ export const useReferentiels = () =>
   useQuery({
     queryKey: CLE_REFERENTIELS,
     queryFn: () => api.appeler<ReponseReferentiels>('/references', { publique: true }),
-    staleTime: 60 * 60_000,
+    // Une marque ajoutée par Bougna apparaît à la prochaine ouverture de la liste.
+    staleTime: 60_000,
   });
 
 /** US-CLI-01 et 02. */

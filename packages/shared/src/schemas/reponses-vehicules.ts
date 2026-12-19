@@ -20,9 +20,16 @@ const reference = z.object({ id: schemaId, nom: z.string() });
 export const schemaReponseReferentiels = z.object({
   villes: z.array(reference.extend({ zones: z.array(reference) })),
   categories: z.array(z.object({ id: schemaId, code: z.string(), libelle: z.string() })),
+  marques: z.array(reference),
   equipements: z.array(
     z.object({ id: schemaId, libelle: z.string(), icone: z.string().nullable() }),
   ),
+});
+
+/** Marque vue par l'administrateur : masquée, elle n'est plus proposée. */
+export const schemaReponseMarque = reference.extend({
+  actif: z.boolean(),
+  nbAnnonces: z.number(),
 });
 
 export const schemaReponsePhoto = z.object({
@@ -152,6 +159,7 @@ export const schemaReponseDetailModeration = schemaReponseAnnonce.extend({
 });
 
 export type ReponseReferentiels = z.output<typeof schemaReponseReferentiels>;
+export type ReponseMarque = z.output<typeof schemaReponseMarque>;
 export type ReponsePhoto = z.output<typeof schemaReponsePhoto>;
 export type ReponseResultat = z.output<typeof schemaReponseResultat>;
 export type ReponseFiche = z.output<typeof schemaReponseFiche>;

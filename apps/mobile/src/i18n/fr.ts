@@ -455,6 +455,13 @@ export const fr = {
     fichier: 'Document',
     expiration: 'Date d’expiration',
   },
+  marque: {
+    titre: 'Marque du véhicule',
+    choisir: 'Choisir une marque',
+    chercher: 'Rechercher une marque',
+    absente: 'Votre marque n’est pas dans la liste ? Contactez Bougna pour la faire ajouter.',
+    aucune: 'Aucune marque trouvée. Contactez Bougna pour la faire ajouter.',
+  },
   formulaireAnnonce: {
     nouvelle: 'Nouvelle annonce',
     modifier: 'Modifier l’annonce',

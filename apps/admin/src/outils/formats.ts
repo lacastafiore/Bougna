@@ -30,3 +30,10 @@ export const initiales = (nom: string): string =>
 
 /** Le lien signé garde l'extension choisie par l'API d'après le contenu du fichier. */
 export const estPdf = (url: string): boolean => new URL(url).pathname.endsWith('.pdf');
+
+/** Sans accent ni majuscule : « Citroën » se trouve aussi en tapant « citroen ». */
+export const simplifier = (texte: string) =>
+  texte
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();

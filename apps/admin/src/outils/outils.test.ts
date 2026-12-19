@@ -4,7 +4,14 @@ import { ErreurApi, ErreurReseau } from '@/api/client';
 import { ecranDe, ecransPermis, estAgent } from './acces';
 import { actionsAnnonce, actionsDocument, actionsKyc, documentsEnAttente } from './actions';
 import { ecrireFiltre, lireFiltre } from './filtre';
-import { estPdf, formaterInstant, formaterJour, formaterMontant, initiales } from './formats';
+import {
+  estPdf,
+  formaterInstant,
+  formaterJour,
+  formaterMontant,
+  initiales,
+  simplifier,
+} from './formats';
 import { messageErreur } from './messages';
 
 const document = (statut: 'EN_ATTENTE' | 'VALIDE' | 'REJETE' | 'EXPIRE', id = statut) => ({
@@ -23,6 +30,7 @@ describe('accès par rôle', () => {
       'identites',
       'annonces',
     ]);
+    expect(ecransPermis([Role.ADMIN]).map(({ cle }) => cle)).toContain('marques');
     expect(ecransPermis([Role.FINANCE])).toEqual([]);
     expect(estAgent([Role.FINANCE])).toBe(true);
     expect(estAgent([Role.CLIENT, Role.LOUEUR])).toBe(false);
@@ -110,6 +118,7 @@ describe('affichage', () => {
 
   it('met en forme les montants, les initiales et les documents', () => {
     expect(formaterMontant(45000).replace(/\s/g, ' ')).toBe('45 000 FCFA');
+    expect(simplifier('Citroën')).toBe('citroen');
     expect(initiales('Jean  Ndong Mba')).toBe('JN');
     expect(estPdf(document('VALIDE').url)).toBe(true);
     expect(estPdf('http://stockage/x.jpg?nom=a.pdf')).toBe(false);

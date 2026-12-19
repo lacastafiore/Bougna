@@ -358,6 +358,42 @@ small {
   font-weight: 600;
 }
 
+.marques {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+}
+.marques-outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.marques-outils .champ {
+  flex: 1 1 220px;
+}
+.marques-liste {
+  padding: 4px 18px;
+  list-style: none;
+}
+.marques-liste li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+}
+/* Étroit, les boutons passent à la ligne plutôt que d'écraser le nom. */
+.marques-liste .ligne-texte {
+  flex: 1 1 90px;
+}
+.marques-liste .actions {
+  margin-left: auto;
+}
+.marques-liste li + li {
+  border-top: 1px solid var(--trait);
+}
+
 .dossier {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

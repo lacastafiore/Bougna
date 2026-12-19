@@ -1,7 +1,7 @@
 import { Role } from '@bougna/shared';
 
 export interface EcranAdmin {
-  cle: 'identites' | 'annonces';
+  cle: 'identites' | 'annonces' | 'marques';
   chemin: string;
   roles: readonly Role[];
 }
@@ -13,6 +13,8 @@ export interface EcranAdmin {
 export const ECRANS: readonly EcranAdmin[] = [
   { cle: 'identites', chemin: '/identites', roles: [Role.MODERATEUR, Role.ADMIN] },
   { cle: 'annonces', chemin: '/annonces', roles: [Role.MODERATEUR, Role.ADMIN] },
+  // Les référentiels relèvent de l'administrateur seul (section 13).
+  { cle: 'marques', chemin: '/marques', roles: [Role.ADMIN] },
 ];
 
 const ROLES_AGENT = [Role.ADMIN, Role.MODERATEUR, Role.FINANCE] as const;

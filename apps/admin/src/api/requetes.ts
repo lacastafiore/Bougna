@@ -1,8 +1,11 @@
 import type {
+  CreationMarque,
+  ModificationMarque,
   ReponseAnnonceModeration,
   ReponseDetailKyc,
   ReponseDetailModeration,
   ReponseDossierKyc,
+  ReponseMarque,
   ReponsePaginee,
   ReponseReferentiels,
 } from '@bougna/shared';
@@ -38,10 +41,11 @@ export function useListe<D extends Domaine>(domaine: D, statut: string, page: nu
 }
 
 /** Nombre de dossiers à traiter, affiché dans le menu. */
-export function useNombreEnAttente(domaine: Domaine) {
+export function useNombreEnAttente(domaine?: Domaine) {
   const { data } = useQuery({
     queryKey: [domaine, 'attente'],
     queryFn: () => api.appeler<ReponsePaginee<unknown>>(`/admin/${domaine}?limit=1`),
+    enabled: domaine !== undefined,
     select: ({ meta }) => meta.total,
     refetchInterval: ACTUALISATION_MS,
   });
@@ -68,6 +72,29 @@ export function useReferentiels() {
     queryKey: ['referentiels'],
     queryFn: () => api.appeler<ReponseReferentiels>('/references', { publique: true }),
     staleTime: Infinity,
+  });
+}
+
+export function useMarques() {
+  return useQuery({
+    queryKey: ['marques'],
+    queryFn: () => api.appeler<ReponseMarque[]>('/admin/brands'),
+  });
+}
+
+/** Ajoute une marque, ou modifie celle de l'identifiant donné. */
+export function useEnregistrerMarque() {
+  return useMutation({
+    mutationFn: ({ id, saisie }: { id?: string; saisie: CreationMarque | ModificationMarque }) =>
+      api.appeler<ReponseMarque>(id ? `/admin/brands/${id}` : '/admin/brands', {
+        methode: id ? 'PATCH' : 'POST',
+        corps: saisie,
+      }),
+    // Renommer change aussi les annonces affichées ailleurs.
+    onSuccess: () =>
+      clientRequetes.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey[0] === 'marques' || queryKey[0] === 'vehicles',
+      }),
   });
 }
 

@@ -333,6 +333,7 @@ model Vehicule {
   id                    String             @id @default(uuid(7)) @db.Uuid
   loueurId              String             @map("loueur_id") @db.Uuid
   categorieId           String             @map("categorie_id") @db.Uuid
+  /// Nom dans la liste des marques : la renommer corrige ses annonces
   marque                String
   modele                String
   annee                 Int
@@ -367,6 +368,7 @@ model Vehicule {
 
   loueur           Utilisateur          @relation(fields: [loueurId], references: [id])
   categorie        Categorie            @relation(fields: [categorieId], references: [id])
+  marqueListe      Marque               @relation(fields: [marque], references: [nom], onUpdate: Cascade, onDelete: Restrict)
   ville            Ville                @relation(fields: [villeId], references: [id])
   zone             Zone?                @relation(fields: [zoneId], references: [id])
   photos           VehiculePhoto[]
@@ -398,6 +400,21 @@ model VehiculePhoto {
 
   @@index([vehiculeId, ordre])
   @@map("vehicule_photo")
+}
+
+/// Liste proposée aux loueurs, gérée par l'administrateur. Nom unique sans tenir
+/// compte des majuscules (index SQL).
+model Marque {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  nom       String    @unique
+  actif     Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+
+  vehicules Vehicule[]
+
+  @@map("marque")
 }
 
 model Equipement {

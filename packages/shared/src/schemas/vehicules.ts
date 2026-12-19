@@ -23,7 +23,7 @@ const entier = (min: number, max: number) => {
 
 const schemaAnnonce = z.object({
   categorieId: z.uuid('Choisissez une catégorie'),
-  marque: texteCourt('Indiquez la marque'),
+  marque: texteCourt('Choisissez une marque'),
   modele: texteCourt('Indiquez le modèle'),
   annee: z
     .int('Année invalide')
@@ -151,6 +151,19 @@ export const schemaRecherche = schemaPagination
     path: ['prixMin'],
   });
 
+/** Liste des marques, tenue par l'administrateur. */
+export const schemaCreationMarque = z.object({
+  nom: texteCourt('Indiquez le nom de la marque').overwrite((nom) => nom.replace(/\s+/g, ' ')),
+});
+export const schemaModificationMarque = schemaCreationMarque
+  .extend({ actif: z.boolean() })
+  .partial()
+  .refine(({ nom, actif }) => nom !== undefined || actif !== undefined, {
+    error: 'Aucune modification demandée',
+  });
+
+export type CreationMarque = z.output<typeof schemaCreationMarque>;
+export type ModificationMarque = z.output<typeof schemaModificationMarque>;
 export type CreationVehicule = z.output<typeof schemaCreationVehicule>;
 export type ModificationVehicule = z.output<typeof schemaModificationVehicule>;
 export type OrdrePhotos = z.output<typeof schemaOrdrePhotos>;

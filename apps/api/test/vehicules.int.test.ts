@@ -618,6 +618,56 @@ describe('fiche, disponibilités et devis', () => {
     expect(Object.keys(occupees[0])).toEqual(['debut', 'fin']);
   });
 
+  it('gère la liste des marques, réservée à l’administrateur', async () => {
+    const admin = await c.creerCompte('ADMIN');
+    const nom = `Essai ${randomInt(1_000_000)}`;
+    const marques = (methode: 'get' | 'post' | 'patch', suite = '', jeton = admin.jeton) =>
+      c.appeler(methode, `/admin/brands${suite}`, jeton);
+    await marques('get', '', moderateur.jeton).expect(403);
+    await marques('post').send({ nom: '  ' }).expect(422);
+
+    const { body: marque } = await marques('post')
+      .send({ nom: ` ${nom.replace(' ', '   ')} ` })
+      .expect(201);
+    expect(marque).toMatchObject({ nom, actif: true, nbAnnonces: 0 });
+    const { body: refus } = await marques('post').send({ nom: nom.toUpperCase() }).expect(409);
+    expect(refus.code).toBe('MARQUE_EXISTANTE');
+
+    // Une annonce n'accepte qu'une marque de la liste.
+    const loueur = await creerLoueur();
+    const { id: villeId } = await creerVille();
+    const creer = (nomSaisi: string) =>
+      c
+        .appeler('post', '/owner/vehicles', loueur.jeton)
+        .send(saisie(villeId, { marque: nomSaisi }));
+    const { body: inconnue } = await creer('Toyotta').expect(422);
+    expect(inconnue.details).toEqual([
+      { champ: 'marque', message: 'Choisissez une marque de la liste' },
+    ]);
+    const { body: annonce } = await creer(nom).expect(201);
+
+    // La renommer corrige l'annonce ; masquée, elle n'est plus proposée.
+    const corrige = `${nom} bis`;
+    const { body: modifiee } = await marques('patch', `/${marque.id}`)
+      .send({ nom: corrige, actif: false })
+      .expect(200);
+    expect(modifiee).toMatchObject({ nom: corrige, actif: false, nbAnnonces: 1 });
+    expect((await lire(loueur.jeton, annonce.id)).marque).toBe(corrige);
+    const { body: references } = await c.appeler('get', '/references').expect(200);
+    const noms = references.marques.map((m: { nom: string }) => m.nom);
+    expect(noms).toContain('Toyota');
+    expect(noms).not.toContain(corrige);
+    await creer(corrige).expect(422);
+    // L'annonce qui la porte déjà reste modifiable.
+    await c
+      .appeler('patch', `/owner/vehicles/${annonce.id}`, loueur.jeton)
+      .send({ marque: corrige, nbPlaces: 4 })
+      .expect(200);
+    const { body: liste } = await marques('get').expect(200);
+    expect(liste).toContainEqual(modifiee);
+    await marques('patch', `/${randomUUID()}`).send({ actif: true }).expect(404);
+  });
+
   it('liste les référentiels sans connexion', async () => {
     const { id } = await creerVille();
     const { body } = await c.appeler('get', '/references').expect(200);
