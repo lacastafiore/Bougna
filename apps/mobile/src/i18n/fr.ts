@@ -200,6 +200,7 @@ export const fr = {
     loueurParticulier: 'Loueur particulier',
     note: 'Note : {{note}} sur 5',
     photo: 'Photo {{numero}} sur {{total}} du véhicule',
+    agrandir: 'Agrandir la photo {{numero}} sur {{total}}',
     photoSuivante: 'Photo suivante',
     photoPrecedente: 'Photo précédente',
     modes: {
@@ -643,7 +644,8 @@ export const fr = {
     versements: 'Versements',
     exporter: 'Exporter (CSV)',
     aucun: 'Aucun versement pour l’instant',
-    aucunTexte: 'Vos versements apparaîtront ici, avec le détail par réservation.',
+    aucunTexte:
+      'Un revenu devient dû quand le client et vous avez confirmé la remise du véhicule. Bougna vous le verse ensuite.',
     verseLe: 'Versé le {{date}}',
     prevuLe: 'Prévu le {{date}}',
     statuts: {

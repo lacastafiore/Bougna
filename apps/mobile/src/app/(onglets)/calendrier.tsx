@@ -32,7 +32,11 @@ const NB_VEHICULES = 50;
 export default function PageCalendrier() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { vehicule: demande } = useLocalSearchParams<{ vehicule?: string }>();
+  // « annonce » : page d'où vient le loueur. Un iPhone n'a pas de touche de retour.
+  const { vehicule: demande, annonce } = useLocalSearchParams<{
+    vehicule?: string;
+    annonce?: string;
+  }>();
   const { statut, espace } = useSession();
   const actif = statut === 'connecte' && espace === 'loueur';
   useLoueurAJour();
@@ -41,7 +45,22 @@ export default function PageCalendrier() {
   const annonces = requete.data?.pages.flatMap(({ data }) => data);
   const choisie = annonces?.find(({ id }) => id === demande) ?? annonces?.[0];
   return (
-    <Ecran titre={t('calendrier.titre')} largeur={1000}>
+    <Ecran
+      titre={t('calendrier.titre')}
+      largeur={1000}
+      retour={
+        annonce
+          ? () => {
+              // Le calendrier reste ouvert : revenu par l'onglet, il n'a plus de retour.
+              router.setParams({ annonce: undefined });
+              router.navigate(
+                { pathname: '/annonces/[id]', params: { id: annonce } },
+                { withAnchor: true },
+              );
+            }
+          : undefined
+      }
+    >
       {annonces ? (
         choisie ? (
           <>

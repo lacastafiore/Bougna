@@ -90,7 +90,10 @@ function Detail({ annonce: a, regles }: { annonce: ReponseAnnonce; regles: Repon
                   icone="calendrier"
                   titre={t('annonce.calendrier')}
                   onPress={() =>
-                    router.navigate({ pathname: '/calendrier', params: { vehicule: id } })
+                    router.navigate({
+                      pathname: '/calendrier',
+                      params: { vehicule: id, annonce: id },
+                    })
                   }
                 />
                 <Bouton

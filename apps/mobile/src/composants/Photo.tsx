@@ -9,11 +9,14 @@ import { Icone } from './Icone';
 export function Photo({
   adresse,
   description,
+  entiere = false,
   style,
 }: {
   adresse: string | null;
   /** Sans description, la photo est décorative : le texte voisin nomme le véhicule. */
   description?: string;
+  /** Montrée en entier, sans être recadrée. */
+  entiere?: boolean;
   style?: ViewStyle;
 }) {
   const [illisible, setIllisible] = useState<string | null>(null);
@@ -22,7 +25,7 @@ export function Photo({
       {adresse && adresse !== illisible ? (
         <Image
           source={depuisAppareil(adresse)}
-          contentFit="cover"
+          contentFit={entiere ? 'contain' : 'cover'}
           transition={150}
           accessible={description !== undefined}
           accessibilityLabel={description}
