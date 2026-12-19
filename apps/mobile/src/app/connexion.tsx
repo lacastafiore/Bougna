@@ -1,6 +1,6 @@
 import { type ReponseSession, schemaConnexion } from '@bougna/shared';
 import { useMutation } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { type ComponentRef, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TextInput } from 'react-native';
@@ -13,6 +13,7 @@ import { Champ } from '@/composants/Champ';
 import { Ecran } from '@/composants/Ecran';
 import { Logo } from '@/composants/Logo';
 import { Texte } from '@/composants/Texte';
+import { ApresConnexion } from '@/ecrans/ApresConnexion';
 import { useFormulaire } from '@/outils/formulaire';
 import { lireInscription, useInscription } from '@/outils/memoire';
 
@@ -43,7 +44,7 @@ export default function Connexion() {
       router.push('/verification');
     },
   });
-  if (connecte) return <Redirect href="/" />;
+  if (connecte) return <ApresConnexion />;
 
   const envoyer = () => {
     const corps = formulaire.valider(schemaConnexion);

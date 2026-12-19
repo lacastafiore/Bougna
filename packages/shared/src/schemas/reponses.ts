@@ -10,6 +10,12 @@ export const schemaReponseConfig = z.object({
   cguVersion: z.string(),
   documentTailleMaxMo: z.number(),
   otpDelaiRenvoiSecondes: z.number(),
+  /** Rayon par défaut d'une recherche autour d'une position (RG-04). */
+  rechercheRayonKm: z.number(),
+  /** Limites d'une période de location (RG-03), pour les expliquer dès la saisie. */
+  dureeMinHeures: z.number(),
+  dureeMaxJours: z.number(),
+  prevenanceMinutes: z.number(),
 });
 
 export const schemaReponseMoi = z.object({

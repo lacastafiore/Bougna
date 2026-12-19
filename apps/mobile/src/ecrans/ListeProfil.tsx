@@ -10,6 +10,7 @@ import { BandeauErreur } from '@/composants/Bandeau';
 import { EtatErreur, Squelette } from '@/composants/Etats';
 import { GroupeReglages, LigneReglage } from '@/composants/Reglages';
 import { Texte } from '@/composants/Texte';
+import { estConducteurPret } from './Conducteur';
 
 const ACCUEILS = { client: '/', loueur: '/annonces' } as const;
 
@@ -42,7 +43,7 @@ export function ListeProfil() {
       // L'erreur est affichée par le bandeau.
     }
   };
-  const complet = moi.dateNaissance && moi.datePermis && moi.photoPermisDeposee;
+  const complet = estConducteurPret(moi);
   const ouvrir = (href: Href & string) => ({
     actif: chemin === href,
     onPress: () => router.navigate(href),

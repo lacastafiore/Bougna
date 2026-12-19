@@ -12,6 +12,8 @@ export default function MiseEnPageOnglets() {
       <View style={{ flex: 1 }}>
         <Tabs
           tabBar={() => null}
+          // Une fiche ouverte depuis l'accueil revient à l'accueil.
+          backBehavior="history"
           screenOptions={{
             headerShown: false,
             title: 'Bougna',
@@ -19,6 +21,8 @@ export default function MiseEnPageOnglets() {
           }}
         >
           <Tabs.Screen name="index" />
+          <Tabs.Screen name="recherche" />
+          <Tabs.Screen name="reservations" />
           <Tabs.Screen name="annonces" />
           <Tabs.Screen name="profil" />
         </Tabs>

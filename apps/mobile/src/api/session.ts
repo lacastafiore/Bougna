@@ -1,7 +1,7 @@
 import type { ReponseMoi, ReponseSession } from '@bougna/shared';
 import { create } from 'zustand';
 import { i18n } from '@/i18n';
-import { annoncer, useAnnonce } from '@/outils/memoire';
+import { annoncer, useAnnonce, useRetour } from '@/outils/memoire';
 import { stockage } from '@/outils/stockage';
 import { api, clientRequetes } from './index';
 import { ErreurApi } from './erreurs';
@@ -19,7 +19,9 @@ interface EtatSession {
 export const useSession = create<EtatSession>(() => ({ statut: 'chargement', espace: 'client' }));
 
 async function connecter(utilisateur: ReponseMoi): Promise<void> {
-  const espace = espaceInitial(utilisateur.roles, await stockage.lire(CLE_ESPACE));
+  // Une page de l'espace client attend l'utilisateur : le dernier espace ne compte pas.
+  const dernier = useRetour.getState().page === '/' ? await stockage.lire(CLE_ESPACE) : 'client';
+  const espace = espaceInitial(utilisateur.roles, dernier);
   clientRequetes.setQueryData(CLE_MOI, utilisateur);
   useSession.setState({ statut: 'connecte', espace });
 }

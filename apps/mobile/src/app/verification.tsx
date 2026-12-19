@@ -10,6 +10,7 @@ import { ChampCode } from '@/composants/ChampCode';
 import { Ecran } from '@/composants/Ecran';
 import { RenvoiCode } from '@/composants/RenvoiCode';
 import { Texte } from '@/composants/Texte';
+import { ApresConnexion } from '@/ecrans/ApresConnexion';
 import { useFormulaire } from '@/outils/formulaire';
 import { useInscription } from '@/outils/memoire';
 
@@ -32,7 +33,7 @@ export default function Verification() {
       ),
     onSuccess: () => useInscription.setState({ enCours: null }),
   });
-  if (connecte) return <Redirect href="/" />;
+  if (connecte) return <ApresConnexion />;
   // Page rechargée : se connecter permet de reprendre l'inscription.
   if (!enCours) return <Redirect href="/connexion" />;
 

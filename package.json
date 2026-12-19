@@ -25,6 +25,7 @@
     "infra:logs": "docker compose --env-file .env -f infra/docker-compose.yml logs -f",
     "db:migrate": "pnpm --filter @bougna/api db:migrate",
     "db:seed": "pnpm --filter @bougna/api db:seed",
+    "db:demo": "pnpm --filter @bougna/shared build && pnpm --filter @bougna/api db:demo",
     "db:reset": "pnpm --filter @bougna/api db:reset",
     "db:studio": "pnpm --filter @bougna/api db:studio",
     "prepare": "husky"

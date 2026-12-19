@@ -2,10 +2,10 @@ import { CIBLE_TACTILE, couleurs, espaces } from '@bougna/ui';
 import { type Href, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EST_WEB } from '@/outils/config';
-import { Icone } from './Icone';
+import { BoutonIcone } from './BoutonIcone';
 import { Texte } from './Texte';
 
 /** Page défilante : marges, zones sûres, clavier et titre communs. */
@@ -13,12 +13,15 @@ export function Ecran({
   titre,
   retour,
   largeur = 560,
+  pied,
   children,
 }: {
   titre?: string;
-  /** Page où revenir quand il n'y a pas d'historique (lien ouvert directement). */
-  retour?: Href;
+  /** Page où revenir quand il n'y a pas d'historique (lien ouvert directement), ou action. */
+  retour?: Href | (() => void);
   largeur?: number;
+  /** Barre fixe en bas de l'écran : prix et action principale. */
+  pied?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -41,14 +44,15 @@ export function Ecran({
           {(titre !== undefined || retour !== undefined) && (
             <View style={styles.entete}>
               {retour !== undefined && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('commun.retour')}
-                  onPress={() => (router.canGoBack() ? router.back() : router.replace(retour))}
-                  style={styles.retour}
-                >
-                  <Icone nom="retour" couleur={couleurs.bleu700} />
-                </Pressable>
+                <BoutonIcone
+                  icone="retour"
+                  libelle={t('commun.retour')}
+                  onPress={() => {
+                    if (typeof retour === 'function') retour();
+                    else if (router.canGoBack()) router.back();
+                    else router.replace(retour);
+                  }}
+                />
               )}
               <Texte variante="titre" style={{ flex: 1 }}>
                 {titre}
@@ -58,6 +62,9 @@ export function Ecran({
           {children}
         </View>
       </ScrollView>
+      {pied !== undefined && (
+        <View style={[styles.pied, { paddingBottom: bottom + espaces.m }]}>{pied}</View>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -67,12 +74,14 @@ const styles = StyleSheet.create({
   contenu: { flexGrow: 1, paddingHorizontal: espaces.l, alignItems: 'center' },
   colonne: { width: '100%', gap: espaces.l },
   entete: { flexDirection: 'row', alignItems: 'center', gap: espaces.m, minHeight: CIBLE_TACTILE },
-  retour: {
-    width: CIBLE_TACTILE,
-    height: CIBLE_TACTILE,
-    borderRadius: CIBLE_TACTILE / 2,
-    backgroundColor: couleurs.bleu50,
+  pied: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: espaces.m,
+    paddingHorizontal: espaces.l,
+    paddingTop: espaces.m,
+    backgroundColor: couleurs.carte,
+    borderTopWidth: 1,
+    borderTopColor: couleurs.trait,
   },
 });

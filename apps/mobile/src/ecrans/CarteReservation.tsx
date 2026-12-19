@@ -1,0 +1,74 @@
+import type { ReponseResumeReservation } from '@bougna/shared';
+import { couleurs, espaces, rayons } from '@bougna/ui';
+import { Link } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Badge } from '@/composants/Badge';
+import { Photo } from '@/composants/Photo';
+import { Texte } from '@/composants/Texte';
+import { formaterInstant, formaterPeriode } from '@/outils/dates';
+import { formaterMontant } from '@/outils/montants';
+import { TONS_RESERVATION } from '@/outils/reservation';
+
+/** CLI-05 : une réservation de la liste. Impayée, elle ouvre directement le paiement. */
+export function CarteReservation({
+  reservation: r,
+  vertical,
+}: {
+  reservation: ReponseResumeReservation;
+  vertical: boolean;
+}) {
+  const { t } = useTranslation();
+  const aPayer = r.statut === 'EN_ATTENTE_PAIEMENT';
+  return (
+    <Link
+      href={{
+        pathname: aPayer ? '/reservations/[id]/paiement' : '/reservations/[id]',
+        params: { id: r.id },
+      }}
+      asChild
+    >
+      <Pressable
+        accessibilityRole="link"
+        style={StyleSheet.flatten([styles.carte, !vertical && styles.horizontale])}
+      >
+        <Photo adresse={r.vehicule.miniature} style={vertical ? styles.photoHaute : styles.photo} />
+        <View style={styles.textes}>
+          <Badge ton={TONS_RESERVATION[r.statut]} texte={t(`reservations.statuts.${r.statut}`)} />
+          <Texte variante="fort" numberOfLines={1}>
+            {`${r.vehicule.marque} ${r.vehicule.modele} ${r.vehicule.annee}`}
+          </Texte>
+          <Texte variante="petit">
+            {`${formaterPeriode(r.debut, r.fin)} · ${[r.zone, r.ville].filter(Boolean).join(', ')}`}
+          </Texte>
+          {aPayer && r.expireLe && (
+            <Texte variante="petit" couleur="ambre700">
+              {t('reservations.payerAvant', { heure: formaterInstant(r.expireLe) })}
+            </Texte>
+          )}
+          <View style={styles.bas}>
+            <Texte variante="fort">{formaterMontant(r.montantTotal)}</Texte>
+            <Texte variante="fort" couleur="bleu600">
+              {t(aPayer ? 'reservations.payer' : 'reservations.voir')}
+            </Texte>
+          </View>
+        </View>
+      </Pressable>
+    </Link>
+  );
+}
+
+const styles = StyleSheet.create({
+  carte: {
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: couleurs.trait,
+    borderRadius: rayons.carte,
+    backgroundColor: couleurs.carte,
+  },
+  horizontale: { flexDirection: 'row' },
+  photo: { width: 104 },
+  photoHaute: { width: '100%', aspectRatio: 16 / 10 },
+  textes: { flex: 1, minWidth: 0, gap: espaces.xs, padding: espaces.m },
+  bas: { flexDirection: 'row', justifyContent: 'space-between', gap: espaces.s },
+});

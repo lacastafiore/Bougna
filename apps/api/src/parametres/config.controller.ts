@@ -20,6 +20,10 @@ export class ConfigController {
       cguVersion: parametres['cgu.version'],
       documentTailleMaxMo: parametres['document.taille_max_mo'],
       otpDelaiRenvoiSecondes: parametres['otp.delai_renvoi_secondes'],
+      rechercheRayonKm: parametres['recherche.rayon_km'],
+      dureeMinHeures: parametres['reservation.duree_min_heures'],
+      dureeMaxJours: parametres['reservation.duree_max_jours'],
+      prevenanceMinutes: parametres['reservation.prevenance_minutes'],
     };
   }
 }

@@ -7,6 +7,7 @@ import { EtatVide } from '@/composants/Etats';
 import { Informations } from '@/ecrans/Informations';
 import { ListeProfil } from '@/ecrans/ListeProfil';
 import { useFormat } from '@/outils/ecran';
+import { seConnecter, useRetour } from '@/outils/memoire';
 
 export default function Profil() {
   const { t } = useTranslation();
@@ -27,11 +28,14 @@ export default function Profil() {
   return (
     <Ecran>
       <EtatVide icone="profil" titre={t('profil.visiteurTitre')} texte={t('profil.visiteur')}>
-        <Bouton titre={t('connexion.valider')} onPress={() => router.push('/connexion')} />
+        <Bouton titre={t('connexion.valider')} onPress={() => seConnecter(router)} />
         <Bouton
           genre="secondaire"
           titre={t('connexion.creer')}
-          onPress={() => router.push('/inscription')}
+          onPress={() => {
+            useRetour.setState({ page: '/' });
+            router.push('/inscription');
+          }}
         />
         <Bouton genre="lien" titre={t('profil.cgu')} onPress={() => router.push('/cgu')} />
       </EtatVide>

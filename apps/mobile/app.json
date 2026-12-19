@@ -25,6 +25,15 @@
       "expo-splash-screen",
       "expo-image",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Bougna utilise votre position pour trouver les véhicules proches de vous.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "motionUsagePermission": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "cameraPermission": "Bougna utilise l'appareil photo pour photographier vos documents.",
