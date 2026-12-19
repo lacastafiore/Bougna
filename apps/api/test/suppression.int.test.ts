@@ -33,6 +33,12 @@ describe('suppression du compte', () => {
       datePermis: null,
     });
     expect(cles()).toEqual([]);
+    expect(await c.prisma.codeOtp.count({ where: { telephone: client.telephone } })).toBe(0);
+    const traces = {
+      utilisateurId: client.id,
+      OR: [{ ip: { not: null } }, { userAgent: { not: null } }],
+    };
+    expect(await c.prisma.sessionRafraichissement.count({ where: traces })).toBe(0);
     await c.appeler('get', '/me', client.jeton).expect(401);
     await c
       .appeler('post', '/auth/refresh')

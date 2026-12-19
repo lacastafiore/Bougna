@@ -69,6 +69,7 @@ export class SuppressionService {
         select: { fichierCle: true },
       });
       await this.anonymiser(tx, id);
+      await tx.codeOtp.deleteMany({ where: { telephone: compte.telephone } });
       await this.jetons.fermerToutes(id, tx);
       await journaliser(tx, {
         acteurId: id,
@@ -145,6 +146,10 @@ export class SuppressionService {
     await tx.moyenEncaissement.updateMany({
       where: { loueurId: id },
       data: { titulaire: '', numeroChiffre: '', estDefaut: false, deletedAt },
+    });
+    await tx.sessionRafraichissement.updateMany({
+      where: { utilisateurId: id },
+      data: { userAgent: null, ip: null },
     });
     await tx.notification.deleteMany({ where: { utilisateurId: id } });
     await tx.appareil.deleteMany({ where: { utilisateurId: id } });
