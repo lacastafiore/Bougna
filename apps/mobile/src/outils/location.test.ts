@@ -122,6 +122,7 @@ describe('critères de recherche', () => {
 describe('réservation', () => {
   const reservation = (modif: Partial<ReponseReservation>) =>
     ({
+      vuePar: 'client',
       statut: 'CONFIRMEE',
       debut: '2026-07-31T08:00:00.000Z',
       montantTotal: 90_000,

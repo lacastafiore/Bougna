@@ -19,8 +19,9 @@ const DELAI_MS = 20_000;
 /** Une photo peut être longue à envoyer sur un réseau mobile. */
 const DELAI_FICHIER_MS = 120_000;
 
-function lireCorps(texte: string): unknown {
+function lireCorps(texte: string, type: string | null): unknown {
   if (!texte) return null;
+  if (type?.startsWith('text/csv')) return texte;
   try {
     return JSON.parse(texte);
   } catch {
@@ -43,6 +44,10 @@ export const envoyer: Transport = ({ methode, url, enTetes, corps }) =>
     xhr.onerror = echouer;
     xhr.ontimeout = echouer;
     xhr.onabort = echouer;
-    xhr.onload = () => resolve({ statut: xhr.status, corps: lireCorps(xhr.responseText) });
+    xhr.onload = () =>
+      resolve({
+        statut: xhr.status,
+        corps: lireCorps(xhr.responseText, xhr.getResponseHeader('Content-Type')),
+      });
     xhr.send(corps ?? null);
   });

@@ -45,6 +45,11 @@ export const schemaReponseResumeReservation = resume.extend({
   /** L'autre partie. Le téléphone n'est donné qu'une fois la réservation confirmée. */
   contact: z.object({ nom: z.string(), telephone: z.string().nullable() }),
   montantLoueur: z.number().nullable(),
+  /** Décompte d'annulation, null tant que la réservation n'est pas annulée. */
+  montantRembourse: z.number().nullable(),
+  remboursementPct: z.number().nullable(),
+  /** Ce qui revient au loueur après une annulation. Donné au loueur seulement. */
+  partLoueurAnnulation: z.number().nullable(),
 });
 
 const etatDesLieux = z.object({
@@ -71,7 +76,8 @@ export const schemaReponseReservation = schemaReponseResumeReservation.extend({
   position: schemaCoordonnees.nullable(),
   politiqueAnnulation: z.array(palier),
   motifAnnulation: z.string().nullable(),
-  montantRembourse: z.number().nullable(),
+  /** Donnée au loueur seulement. Après une annulation, elle porte sur la part non remboursée. */
+  montantCommission: z.number().nullable(),
   etatsDesLieux: z.array(etatDesLieux),
   paiement: z.object({ id: schemaId, statut: z.enum(StatutPaiement) }).nullable(),
 });
@@ -163,7 +169,19 @@ export const schemaReponseVersement = z.object({
   dateEffective: instant.nullable(),
   tentatives: z.number(),
   reservations: z.array(
-    z.object({ id: schemaId, reference: z.string(), vehicule: z.string(), montant: z.number() }),
+    z.object({
+      id: schemaId,
+      reference: z.string(),
+      vehicule: z.string(),
+      debut: instant,
+      fin: instant,
+      statut: z.enum(StatutReservation),
+      /** Part rendue au client ; null pour une location qui a eu lieu. */
+      remboursementPct: z.number().nullable(),
+      /** Net prévu pour la location complète. */
+      montantPrevu: z.number(),
+      montant: z.number(),
+    }),
   ),
 });
 export const schemaReponseVersementAdmin = schemaReponseVersement.extend({ loueur: personne });

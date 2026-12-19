@@ -23,18 +23,16 @@ const OPTIONS_IMAGE: ImagePicker.ImagePickerOptions = {
     ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
 };
 
-const lireImage = ({ canceled, assets }: ImagePicker.ImagePickerResult): FichierChoisi | null => {
-  const image = canceled ? undefined : assets?.[0];
-  return image
-    ? {
-        uri: image.uri,
-        nom: image.fileName ?? 'photo.jpg',
-        type: image.mimeType ?? 'image/jpeg',
-        taille: image.fileSize,
-        web: image.file,
-      }
-    : null;
-};
+const lireImages = ({ canceled, assets }: ImagePicker.ImagePickerResult): FichierChoisi[] =>
+  (canceled ? [] : (assets ?? [])).map((image) => ({
+    uri: image.uri,
+    nom: image.fileName ?? 'photo.jpg',
+    type: image.mimeType ?? 'image/jpeg',
+    taille: image.fileSize,
+    web: image.file,
+  }));
+const lireImage = (resultat: ImagePicker.ImagePickerResult): FichierChoisi | null =>
+  lireImages(resultat)[0] ?? null;
 
 /** Renvoie « refuse » si l'utilisateur interdit l'appareil photo. */
 export async function prendrePhoto(): Promise<FichierChoisi | null | 'refuse'> {
@@ -45,6 +43,17 @@ export async function prendrePhoto(): Promise<FichierChoisi | null | 'refuse'> {
 
 export const choisirImage = async () =>
   lireImage(await ImagePicker.launchImageLibraryAsync(OPTIONS_IMAGE));
+
+/** Plusieurs photos d'un coup, pour une annonce. */
+export const choisirImages = async (maximum: number): Promise<FichierChoisi[]> =>
+  lireImages(
+    await ImagePicker.launchImageLibraryAsync({
+      ...OPTIONS_IMAGE,
+      allowsMultipleSelection: maximum > 1,
+      selectionLimit: maximum,
+      orderedSelection: true,
+    }),
+  );
 
 /** Sur le web, un seul bouton propose les images et le PDF. */
 export async function choisirDocument(): Promise<FichierChoisi | null> {

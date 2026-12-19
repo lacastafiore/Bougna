@@ -16,6 +16,7 @@ import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { AnnulerReservation } from '@/ecrans/AnnulerReservation';
 import { Politique, Prix } from '@/ecrans/Prix';
+import { ReservationLoueur } from '@/ecrans/ReservationLoueur';
 import { formaterInstant } from '@/outils/dates';
 import { annoncer } from '@/outils/memoire';
 import { formaterMontant } from '@/outils/montants';
@@ -28,16 +29,15 @@ import {
   TONS_RESERVATION,
 } from '@/outils/reservation';
 
-/** CLI-05 : suivi d'une réservation et annulation. */
+/** CLI-05 : suivi d'une réservation et annulation. Le loueur a sa propre vue (LOU-04). */
 export default function PageReservation() {
   const { t } = useTranslation();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { statut, espace } = useSession();
-  const connecte = statut === 'connecte';
+  const connecte = useSession((s) => s.statut === 'connecte');
   useReservationsAJour();
   const { data, error, refetch } = useReservation(id, connecte);
-  if (!connecte || espace === 'loueur') return <Redirect href="/reservations" />;
+  if (!connecte) return <Redirect href="/reservations" />;
   return (
     <Ecran
       titre={t('reservation.titre')}
@@ -48,7 +48,11 @@ export default function PageReservation() {
         <>
           {/* Déjà affichée, elle reste lisible sans réseau. */}
           <BandeauErreur erreur={error} />
-          <Detail reservation={data} />
+          {data.vuePar === 'loueur' ? (
+            <ReservationLoueur reservation={data} />
+          ) : (
+            <Detail reservation={data} />
+          )}
         </>
       ) : error ? (
         <EtatErreur erreur={error} reessayer={() => void refetch()} />

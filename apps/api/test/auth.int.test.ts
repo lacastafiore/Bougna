@@ -231,6 +231,10 @@ describe('erreurs et documentation', () => {
       dureeMinHeures: 24,
       dureeMaxJours: 30,
       prevenanceMinutes: 180,
+      photosMin: 5,
+      photosMax: 10,
+      conducteurAgeMin: 21,
+      annulationsAvantSuspension: 3,
     });
   });
 });

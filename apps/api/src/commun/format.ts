@@ -17,6 +17,16 @@ export const formaterMontant = (montant: number) => simplifier(`${nombre.format(
 /** Heure de Libreville (RG-06). */
 export const formaterInstant = (date: Date) => simplifier(instant.format(date));
 
+/** « 2026-07-31 09:00 », que les tableurs reconnaissent comme une date. */
+export const dateTableur = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: FUSEAU_HORAIRE,
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+/** Au-delà, l'export est refusé. */
+export const EXPORT_MAX = 10_000;
+
 /**
  * Cellule CSV. Une valeur saisie par un utilisateur ne doit pas être prise pour
  * une formule par le tableur.

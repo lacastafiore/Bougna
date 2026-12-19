@@ -12,11 +12,11 @@ import {
   StatutVersement,
 } from '@bougna/shared';
 import { ChiffrementService } from '../commun/chiffrement';
-import { conflit, interdit, introuvable } from '../commun/erreurs';
-import { formaterMontant } from '../commun/format';
+import { conflit, interdit, introuvable, invalide } from '../commun/erreurs';
+import { dateTableur, EXPORT_MAX, formaterMontant, versCsv } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { historiserStatut, journaliser, verrouillerUtilisateur } from '../commun/tracabilite';
-import { montantAVerser } from '../domaine/annulation';
+import { montantAVerser, partRemboursee } from '../domaine/annulation';
 import { tauxApplicable } from '../domaine/commission';
 import { TRANSITIONS_VERSEMENT, verifierTransition } from '../domaine/transitions';
 import type { MoyenEncaissement, Prisma, Versement } from '../generated/prisma/client';
@@ -40,6 +40,22 @@ const A_VERSER = {
     },
   ],
 } satisfies Prisma.ReservationWhereInput;
+
+const LIBELLES_STATUT: Record<StatutVersement, string> = {
+  PLANIFIE: 'Prévu',
+  BLOQUE: 'Bloqué',
+  EN_COURS: 'En cours',
+  EFFECTUE: 'Effectué',
+  ECHOUE: 'Échoué',
+};
+
+/** Un montant partiel doit se reconnaître : une annulation n'est pas une location. */
+const nature = (statut: StatutReservation) =>
+  statut === StatutReservation.ANNULEE_CLIENT
+    ? 'Annulation par le client'
+    : statut === StatutReservation.ANNULEE_ADMIN
+      ? 'Annulation par Bougna'
+      : 'Location';
 
 const inclusVersement = {
   moyenEncaissement: true,
@@ -361,6 +377,58 @@ export class VersementsService {
     }
   }
 
+  /** LOU-05 : relevé pour le tableur du loueur, une ligne par réservation versée. */
+  async exporterPourLoueur(loueurId: string): Promise<string> {
+    const where = { versement: { loueurId, deletedAt: null } };
+    const total = await this.prisma.versementReservation.count({ where });
+    if (total > EXPORT_MAX) {
+      throw invalide('EXPORT_TROP_VOLUMINEUX', 'Le relevé est trop long pour être exporté.', {
+        total,
+        maximum: EXPORT_MAX,
+      });
+    }
+    const details = await this.prisma.versementReservation.findMany({
+      where,
+      include: {
+        versement: { include: { moyenEncaissement: true } },
+        reservation: { include: { vehicule: true } },
+      },
+      orderBy: [{ versement: { createdAt: 'desc' } }, { reservation: { dateDebut: 'asc' } }],
+    });
+    const entetes = [
+      'Versé le',
+      'Statut',
+      'Moyen',
+      'Numéro',
+      'Réservation',
+      'Véhicule',
+      'Début',
+      'Fin',
+      'Nature',
+      'Remboursé au client (%)',
+      'Net prévu sans annulation (XAF)',
+      'Montant net (XAF)',
+    ];
+    const lignes = details.map(({ versement, reservation, montant }) => {
+      const { type, numeroMasque } = presenterMoyen(versement.moyenEncaissement);
+      return [
+        versement.dateEffective && dateTableur.format(versement.dateEffective),
+        LIBELLES_STATUT[versement.statut],
+        type,
+        numeroMasque,
+        reservation.reference,
+        nomVehicule(reservation.vehicule),
+        dateTableur.format(reservation.dateDebut),
+        dateTableur.format(reservation.dateFin),
+        nature(reservation.statut),
+        partRemboursee(reservation.montantTotal, reservation.montantRembourse),
+        reservation.montantLoueur,
+        montant,
+      ];
+    });
+    return versCsv([entetes, ...lignes]);
+  }
+
   private async lire(id: string): Promise<ReponseVersementAdmin> {
     const versement = await this.prisma.versement.findUniqueOrThrow({
       where: { id },
@@ -401,6 +469,11 @@ export class VersementsService {
         id: reservation.id,
         reference: reservation.reference,
         vehicule: nomVehicule(reservation.vehicule),
+        debut: reservation.dateDebut.toISOString(),
+        fin: reservation.dateFin.toISOString(),
+        statut: reservation.statut,
+        remboursementPct: partRemboursee(reservation.montantTotal, reservation.montantRembourse),
+        montantPrevu: reservation.montantLoueur,
         montant,
       })),
     };

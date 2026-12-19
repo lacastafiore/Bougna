@@ -97,6 +97,16 @@ const traces = {
       <Path d="M21 16l-5-5-9 9" />
     </>
   ),
+  plus: <Path d="M12 5v14M5 12h14" />,
+  telecharger: <Path d="M12 3v12M7 10l5 5 5-5M4 20h16" />,
+  revenus: (
+    <>
+      <Rect x="2" y="6" width="20" height="13" rx="2" />
+      <Circle cx="12" cy="12.5" r="2.5" />
+      <Path d="M6 12.5h.01M18 12.5h.01" />
+    </>
+  ),
+  demandes: <Path d="M3 13h5l1.5 3h5L16 13h5M3 13l3-8h12l3 8v6H3z" />,
   suite: <Path d="M9 6l6 6-6 6" />,
   retour: <Path d="M15 6l-6 6 6 6" />,
   oeil: (

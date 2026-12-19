@@ -5,18 +5,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useOccupations } from '@/api/location';
 import { Bandeau } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
-import { BoutonIcone } from '@/composants/BoutonIcone';
 import { Feuille } from '@/composants/Feuille';
+import { EnTeteMois, GrilleMois } from '@/composants/Mois';
 import { Texte } from '@/composants/Texte';
 import {
-  decalerMois,
   formaterHeure,
   formaterJour,
   formaterJourComplet,
-  formaterMois,
   heureLocale,
   jourLocal,
-  semainesDuMois,
 } from '@/outils/dates';
 import { expliquerPeriode } from '@/outils/messages';
 import {
@@ -82,22 +79,7 @@ export function ChoixPeriode({
         </>
       }
     >
-      <View style={styles.entete}>
-        <BoutonIcone
-          icone="retour"
-          libelle={t('periode.moisPrecedent')}
-          desactive={mois <= aujourdhui.slice(0, 7)}
-          onPress={() => setMois(decalerMois(mois, -1))}
-        />
-        <Texte variante="fort" style={styles.mois} accessibilityLiveRegion="polite">
-          {formaterMois(mois)}
-        </Texte>
-        <BoutonIcone
-          icone="suite"
-          libelle={t('periode.moisSuivant')}
-          onPress={() => setMois(decalerMois(mois, 1))}
-        />
-      </View>
+      <EnTeteMois mois={mois} premier={aujourdhui.slice(0, 7)} onChanger={setMois} />
       <Mois
         mois={mois}
         aujourdhui={aujourdhui}
@@ -149,54 +131,40 @@ function Mois({
   const { t } = useTranslation();
   const { data: occupations = [] } = useOccupations(vehiculeId, mois);
   return (
-    <View>
-      <View style={styles.semaine} aria-hidden importantForAccessibility="no-hide-descendants">
-        {t('periode.joursSemaine')
-          .split(' ')
-          .map((lettre, i) => (
-            <Texte key={i} variante="petit" style={styles.lettre}>
-              {lettre}
+    <GrilleMois
+      mois={mois}
+      rendre={(jour) => {
+        const occupe = estJourOccupe(jour, occupations);
+        const inactif = occupe || jour < aujourdhui;
+        const borne = jour === debut || jour === fin;
+        const entre = fin !== null && jour > debut && jour < fin;
+        const nom = formaterJourComplet(jour);
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={occupe ? `${nom}, ${t('periode.occupe')}` : nom}
+            accessibilityState={{ selected: borne || entre, disabled: inactif }}
+            aria-pressed={borne || entre}
+            disabled={inactif}
+            onPress={() => onChoisir(jour)}
+            style={({ pressed }) => [
+              styles.jour,
+              entre && styles.entre,
+              borne && styles.borne,
+              pressed && { opacity: 0.6 },
+            ]}
+          >
+            <Texte
+              variante={borne ? 'fort' : 'corps'}
+              couleur={borne ? 'carte' : inactif ? 'encre300' : 'encre900'}
+              style={occupe && { textDecorationLine: 'line-through' }}
+            >
+              {Number(jour.slice(8))}
             </Texte>
-          ))}
-      </View>
-      {semainesDuMois(mois).map((semaine, i) => (
-        <View key={i} style={styles.semaine}>
-          {semaine.map((jour, j) => {
-            if (!jour) return <View key={j} style={styles.jour} />;
-            const occupe = estJourOccupe(jour, occupations);
-            const inactif = occupe || jour < aujourdhui;
-            const borne = jour === debut || jour === fin;
-            const entre = fin !== null && jour > debut && jour < fin;
-            const nom = formaterJourComplet(jour);
-            return (
-              <Pressable
-                key={j}
-                accessibilityRole="button"
-                accessibilityLabel={occupe ? `${nom}, ${t('periode.occupe')}` : nom}
-                accessibilityState={{ selected: borne || entre, disabled: inactif }}
-                aria-pressed={borne || entre}
-                disabled={inactif}
-                onPress={() => onChoisir(jour)}
-                style={({ pressed }) => [
-                  styles.jour,
-                  entre && styles.entre,
-                  borne && styles.borne,
-                  pressed && { opacity: 0.6 },
-                ]}
-              >
-                <Texte
-                  variante={borne ? 'fort' : 'corps'}
-                  couleur={borne ? 'carte' : inactif ? 'encre300' : 'encre900'}
-                  style={occupe && { textDecorationLine: 'line-through' }}
-                >
-                  {Number(jour.slice(8))}
-                </Texte>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-    </View>
+          </Pressable>
+        );
+      }}
+    />
   );
 }
 
@@ -261,12 +229,7 @@ function ChoixHeure({
 }
 
 const styles = StyleSheet.create({
-  entete: { flexDirection: 'row', alignItems: 'center' },
-  mois: { flex: 1, textAlign: 'center', textTransform: 'capitalize' },
-  semaine: { flexDirection: 'row' },
-  lettre: { flex: 1, textAlign: 'center', paddingBottom: espaces.xs },
   jour: {
-    flex: 1,
     height: CIBLE_TACTILE,
     alignItems: 'center',
     justifyContent: 'center',

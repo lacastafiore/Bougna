@@ -1,4 +1,4 @@
-import type { PolitiqueAnnulation, ReponseDevis } from '@bougna/shared';
+import type { PolitiqueAnnulation, ReponseDevis, ReponseReservation } from '@bougna/shared';
 import { couleurs, espaces } from '@bougna/ui';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -11,11 +11,22 @@ import { lignesPolitique } from '@/outils/reservation';
 type Montants = Pick<
   ReponseDevis,
   'nbJours' | 'montantLocation' | 'montantOptions' | 'montantTotal' | 'caution'
-> & { detail?: ReponseDevis['detail'] };
+> & { detail?: ReponseDevis['detail'] } & Partial<
+    Pick<ReponseReservation, 'montantRembourse' | 'remboursementPct'>
+  >;
 
 /** Prix calculé par le serveur ; la caution n'y entre pas (10.2). */
 export function Prix({
-  montants: { detail, nbJours, montantLocation, montantOptions, montantTotal, caution },
+  montants: {
+    detail,
+    nbJours,
+    montantLocation,
+    montantOptions,
+    montantTotal,
+    caution,
+    montantRembourse = null,
+    remboursementPct = null,
+  },
 }: {
   montants: Montants;
 }) {
@@ -43,11 +54,21 @@ export function Prix({
           {formaterMontant(montantTotal)}
         </Texte>
       </View>
-      <Texte variante="petit">
-        {caution > 0
-          ? t('prix.caution', { montant: formaterMontant(caution) })
-          : t('prix.sansCaution')}
-      </Texte>
+      {montantRembourse !== null && remboursementPct !== null ? (
+        <>
+          <LignePrix
+            libelle={t('prix.rembourse', { pct: remboursementPct })}
+            montant={-montantRembourse}
+          />
+          <LignePrix libelle={t('prix.retenu')} montant={montantTotal - montantRembourse} />
+        </>
+      ) : (
+        <Texte variante="petit">
+          {caution > 0
+            ? t('prix.caution', { montant: formaterMontant(caution) })
+            : t('prix.sansCaution')}
+        </Texte>
+      )}
     </View>
   );
 }

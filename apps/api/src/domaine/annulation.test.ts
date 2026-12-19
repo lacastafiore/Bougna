@@ -4,6 +4,7 @@ import {
   annulationAdmin,
   annulationClient,
   montantAVerser,
+  partRemboursee,
   penaliteLoueur,
   remboursementIntegral,
 } from './annulation';
@@ -116,5 +117,14 @@ describe('annulationAdmin', () => {
     expect(montantAVerser({ statut, montantLoueur: 76_500, partLoueurAnnulation: 53_550 })).toBe(
       53_550,
     );
+  });
+});
+
+describe('partRemboursee', () => {
+  it('retrouve le pourcentage figé, même arrondi', () => {
+    expect(partRemboursee(90_000, null)).toBeNull();
+    expect(partRemboursee(90_000, 0)).toBe(0);
+    expect(partRemboursee(45_003, 22_502)).toBe(50);
+    expect(partRemboursee(90_000, 90_000)).toBe(100);
   });
 });

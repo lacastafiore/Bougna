@@ -16,6 +16,13 @@ export const schemaReponseConfig = z.object({
   dureeMinHeures: z.number(),
   dureeMaxJours: z.number(),
   prevenanceMinutes: z.number(),
+  /** Nombre de photos exigé par une annonce (US-LOU-02). */
+  photosMin: z.number(),
+  photosMax: z.number(),
+  /** Âge du conducteur quand le loueur n'en fixe pas (10.6). */
+  conducteurAgeMin: z.number(),
+  /** Le loueur est suspendu à la n-ième annulation (10.4). */
+  annulationsAvantSuspension: z.number(),
 });
 
 export const schemaReponseMoi = z.object({

@@ -99,7 +99,11 @@ export const schemaRefusReservation = z.object({ motif: schemaMotif });
 
 /** US-LOU-05 : kilométrage et carburant facultatifs au MVP. */
 export const schemaEtatDesLieux = z.object({
-  kilometrage: z.int().nonnegative().optional(),
+  kilometrage: z
+    .int('Kilométrage invalide')
+    .nonnegative('Kilométrage invalide')
+    .max(5_000_000, 'Kilométrage invalide')
+    .optional(),
   niveauCarburant: z.int().min(0).max(100).optional(),
   remarques: z.string().trim().max(1000).optional(),
 });

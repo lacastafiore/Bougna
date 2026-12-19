@@ -321,7 +321,15 @@ describe('versement', () => {
     expect(envois.find((r) => r.status === 201)?.body).toMatchObject({
       montant: 76_500,
       statut: 'EFFECTUE',
-      reservations: [{ id: enCours.id, montant: 76_500 }],
+      reservations: [
+        {
+          id: enCours.id,
+          statut: 'EN_COURS',
+          remboursementPct: null,
+          montantPrevu: 76_500,
+          montant: 76_500,
+        },
+      ],
     });
     expect(await dus(loueur.id)).toBeUndefined();
     expect((await p.evenements(loueur.id)).at(-1)).toBe('VERSEMENT_EFFECTUE');
@@ -335,6 +343,16 @@ describe('versement', () => {
     const { body } = await c.appeler('get', '/owner/payouts', loueur.jeton).expect(200);
     expect(body).toMatchObject({ meta: { total: 1 }, data: [{ statut: 'EFFECTUE' }] });
     expect(body.data[0].loueur).toBeUndefined();
+
+    const exporter = (compte: Compte) =>
+      c.appeler('get', '/owner/payouts/export', compte.jeton).expect(200);
+    const releve = await exporter(loueur);
+    expect(releve.headers['content-type']).toBe('text/csv; charset=utf-8');
+    const [entetes, ligne, ...reste] = releve.text.trim().split('\r\n');
+    expect(entetes).toContain('"Montant net (XAF)"');
+    expect(ligne).toMatch(/"Effectué";"AIRTEL";"•••• 3456".*;"Location";[^;]*;76500;76500$/);
+    expect(reste).toEqual([]);
+    expect((await exporter(await p.creerLoueur())).text.trim().split('\r\n')).toHaveLength(1);
     expect(await p.statut(aVenir.id)).toBe('CONFIRMEE');
   });
 
@@ -350,6 +368,28 @@ describe('versement', () => {
       .send({ montantRembourseAttendu: 45_000 })
       .expect(204);
     expect(await dus(loueur.id)).toMatchObject({ montant: 38_250 });
+
+    // Le montant partiel se reconnaît dans le versement, le relevé et la réservation.
+    await ajouterMoyen(loueur).expect(201);
+    const { body } = await verser(loueur.id, 38_250).expect(201);
+    expect(body.reservations).toMatchObject([
+      { id, statut: 'ANNULEE_CLIENT', remboursementPct: 50, montantPrevu: 76_500, montant: 38_250 },
+    ]);
+    const releve = await c.appeler('get', '/owner/payouts/export', loueur.jeton).expect(200);
+    expect(releve.text.trim()).toMatch(/;"Annulation par le client";50;76500;38250$/);
+    const lire = async (compte: Compte) =>
+      (await c.appeler('get', `/bookings/${id}`, compte.jeton).expect(200)).body;
+    const decompte = { montantTotal: 90_000, montantRembourse: 45_000, remboursementPct: 50 };
+    expect(await lire(loueur)).toMatchObject({
+      ...decompte,
+      montantCommission: 6_750,
+      partLoueurAnnulation: 38_250,
+    });
+    expect(await lire(client)).toMatchObject({
+      ...decompte,
+      montantCommission: null,
+      partLoueurAnnulation: null,
+    });
   });
 
   it('relance trois fois, alerte, puis utilise le numéro corrigé', async () => {
