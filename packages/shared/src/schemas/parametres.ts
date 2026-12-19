@@ -44,6 +44,11 @@ export const schemaParametres = z
     'paiement.polling_apres_minutes': entierPositif,
     'versement.relances_max': entier,
     'cgu.version': z.string().min(1),
+    'otp.duree_minutes': entierPositif,
+    'otp.tentatives_max': entierPositif,
+    'otp.envois_max_par_heure': entierPositif,
+    'otp.delai_renvoi_secondes': entier,
+    'document.taille_max_mo': z.int().min(1).max(20),
   })
   .refine((p) => p['annonce.photos_min'] <= p['annonce.photos_max'], {
     error: 'Le minimum de photos dépasse le maximum',

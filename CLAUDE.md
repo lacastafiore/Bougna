@@ -33,6 +33,11 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - The init migration ends with hand-written SQL that Prisma ignores when diffing: the `reservation_sans_chevauchement` exclusion constraint on `tstzrange(date_debut, fin_bloquee)` (active statuses only; violation = SQLSTATE 23P01 → HTTP 409), CHECK constraints (including `montant_total = montant_commission + montant_loueur`) and the GiST index `vehicule_position_idx` on `ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography` — radius queries must use that exact expression to hit the index. `fin_bloquee` = `date_fin` + buffer (RG-02), frozen at booking time. Verify with `apps/api/prisma/verifications/contraintes.sql`.
 - Business rules (section 10, RG-01 to RG-06) and state machines (section 11) are pure functions in `apps/api/src/domaine/`: no Nest, no Prisma client, no clock access (`maintenant` is an argument), settings passed in. Read settings with `lireParametres` (throws on a missing or invalid key); add a new key to both `prisma/parametres.ts` and `schemaParametres`. Check every status change with `verifierTransition`.
 - `packages/shared` holds the Zod input schemas and a hand-written copy of the Prisma enums (so the front ends do not import Prisma); an API test fails if the two lists, or `STATUTS_BLOQUANTS` and the SQL exclusion constraint, drift apart. Vitest in the API aliases `@bougna/shared` to its sources because CI tests before building.
+- API modules live in `apps/api/src/<domaine>/` and are wired in `app.module.ts`; `application.ts` holds the HTTP setup shared by `main.ts` and the tests. Every route requires a login unless marked `@Public()`; restrict with `@Roles(...)`. The guard reloads the user and roles from the database on each request.
+- Validate inputs with `new ValidationZod(schema)` and document them with `@ApiCorps` / `@ApiReponse` (OpenAPI is generated from the shared Zod schemas). Throw `ErreurApi` helpers from `commun/erreurs.ts`, never raw Nest exceptions. `@LimiteParIp` limits stay loose because mobile operators share IPs; per-account limits are in the services.
+- Status changes: lock the row (`verrouillerUtilisateur`), check with `verifierTransition`, then `historiserStatut` and `journaliser` in the same transaction; send notifications after commit (`NotificationsService.notifier` never throws, texts come from `prisma/modeles.ts`).
+- Web and admin send `X-Bougna-Client: web|admin` and get the refresh token in an httpOnly cookie; mobile gets it in the body. SMS, email and push go through the simulated `Messager`: in development the messages, OTP codes included, are printed in the API console.
+- Integration tests (`apps/api/test/*.int.test.ts`, `pnpm test:integration`) boot the whole API against PostgreSQL and Redis, in a `bougna_test_integration` database recreated on each run; storage and messages are faked. One file: `pnpm --filter @bougna/api exec vitest run --config vitest.integration.config.mts test/auth.int.test.ts`.
 - Out of MVP and absent from the schema: agence, option, avis, conversation/message, litige, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
 
 ## Toolchain (Windows dev machine)
@@ -107,6 +112,13 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Annonce REFUSEE : le loueur peut la corriger et la soumettre à nouveau (REFUSEE → EN_MODERATION).
 - KYC SUSPENDU : un administrateur peut le rétablir (SUSPENDU → VALIDE).
 - Paiement confirmé par l'opérateur après expiration : l'enregistrer (EXPIRE → REUSSI), puis le rembourser intégralement ; la réservation reste EXPIREE.
+
+## Arbitrages validés (ÉTAPE 4)
+
+- Second rôle : l'utilisateur active lui-même son profil client ou loueur (`POST /me/roles`).
+- Permis du client : le dépôt de la photo et des dates suffit pour réserver, sans validation par un modérateur.
+- Documents du véhicule : validés avec l'annonce. La publier les valide, la refuser demande un motif.
+- L'ÉTAPE 4 est livrée en trois lots : comptes et KYC ; véhicules et recherche ; réservations, paiements, versements et notifications.
 
 ## Références
 

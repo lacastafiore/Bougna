@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Role, StatutKyc } from '../src/generated/prisma/client';
+import { modelesNotification } from './modeles';
 import { parametres } from './parametres';
 
 const fichierEnv = resolve(__dirname, '../../../.env');
@@ -171,6 +172,11 @@ async function seedParametres(): Promise<void> {
   }
 }
 
+async function seedModeles(): Promise<void> {
+  // Un texte déjà modifié n'est pas écrasé.
+  await prisma.modeleNotification.createMany({ data: modelesNotification, skipDuplicates: true });
+}
+
 async function seedComptes(motDePasse: string): Promise<void> {
   const motDePasseHash = await hash(motDePasse);
   const maintenant = new Date();
@@ -213,6 +219,7 @@ async function seedComptes(motDePasse: string): Promise<void> {
 async function main(): Promise<void> {
   await seedReferentiels();
   await seedParametres();
+  await seedModeles();
   await seedComptes(motDePasseSeed as string);
 
   const [nbVilles, nbZones, nbCategories, nbEquipements, nbParametres, nbComptes] =

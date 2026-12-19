@@ -14,8 +14,25 @@ jobs:
     name: Lint, types, tests, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: bougna
+          POSTGRES_PASSWORD: bougna
+          POSTGRES_DB: bougna
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U bougna -d bougna"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      # Requis par prisma.config.ts, même pour `prisma generate` ; aucune base n'est contactée.
+      # Requis par prisma.config.ts, même pour `prisma generate`.
       DATABASE_URL: postgresql://bougna:bougna@localhost:5432/bougna?schema=public
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +58,11 @@ jobs:
 
       - name: Tests
         run: pnpm test
+
+      - name: Tests d'intégration
+        run: |
+          cp .env.example .env
+          pnpm test:integration
 
       - name: Build
         run: pnpm build

@@ -12,7 +12,7 @@ import {
   schemaMoyenEncaissement,
   schemaPagination,
   schemaPolitiqueAnnulation,
-  schemaProfilConducteur,
+  schemaModificationProfil,
   schemaRecherche,
   schemaTelephone,
 } from '../index';
@@ -73,12 +73,10 @@ describe('comptes', () => {
     expect(lire('077 00 00 01')).toBe('+24177000001');
     expect(schemaConnexion.safeParse({ identifiant: 'awa', motDePasse: 'x' }).success).toBe(false);
   });
-  it('refuse un permis antérieur à la naissance', () => {
-    const profil = { dateNaissance: '1992-05-14', datePermis: '2014-09-01' };
-    expect(schemaProfilConducteur.safeParse(profil).success).toBe(true);
-    expect(schemaProfilConducteur.safeParse({ ...profil, datePermis: '1990-01-01' }).success).toBe(
-      false,
-    );
+  it('refuse une modification de profil vide', () => {
+    expect(schemaModificationProfil.safeParse({ datePermis: '2014-09-01' }).success).toBe(true);
+    expect(schemaModificationProfil.safeParse({}).success).toBe(false);
+    expect(schemaModificationProfil.safeParse({ email: 'a@b.ga' }).success).toBe(false);
   });
   it('rattache chaque document à la bonne entité et exige son expiration', () => {
     const valide = (d: object) => schemaDepotDocument.safeParse(d).success;

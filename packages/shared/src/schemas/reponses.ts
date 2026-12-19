@@ -1,0 +1,89 @@
+import { z } from 'zod';
+import { Role, StatutDocument, StatutKyc, TypeDocument } from '../enums';
+import { schemaId } from './communs';
+
+/** Réponses de l'API : elles alimentent OpenAPI et typent les applications. */
+const instant = z.iso.datetime();
+const jour = z.iso.date();
+
+export const schemaReponseConfig = z.object({
+  cguVersion: z.string(),
+  documentTailleMaxMo: z.number(),
+  otpDelaiRenvoiSecondes: z.number(),
+});
+
+export const schemaReponseMoi = z.object({
+  id: schemaId,
+  prenom: z.string(),
+  nom: z.string(),
+  email: z.string(),
+  telephone: z.string(),
+  roles: z.array(z.enum(Role)),
+  statutKyc: z.enum(StatutKyc),
+  dateNaissance: jour.nullable(),
+  datePermis: jour.nullable(),
+  photoPermisDeposee: z.boolean(),
+});
+
+export const schemaReponseInscription = z.object({
+  inscriptionId: schemaId,
+  telephone: z.string(),
+});
+
+export const schemaReponseSession = z.object({
+  accessToken: z.string(),
+  /** Durée de validité du jeton d'accès, en secondes. */
+  expiresIn: z.number(),
+  /** Absent sur le web, où il est dans un cookie httpOnly. */
+  refreshToken: z.string().optional(),
+  utilisateur: schemaReponseMoi,
+});
+
+export const schemaReponseDocument = z.object({
+  id: schemaId,
+  type: z.enum(TypeDocument),
+  statut: z.enum(StatutDocument),
+  motifRejet: z.string().nullable(),
+  dateExpiration: jour.nullable(),
+  deposeLe: instant,
+  /** Lien signé, valable quelques minutes. */
+  url: z.string(),
+});
+
+export const schemaReponseDossierKyc = z.object({
+  utilisateurId: schemaId,
+  prenom: z.string(),
+  nom: z.string(),
+  email: z.string(),
+  telephone: z.string(),
+  statutKyc: z.enum(StatutKyc),
+  deposeLe: instant.nullable(),
+});
+
+export const schemaReponseDetailKyc = schemaReponseDossierKyc.extend({
+  documents: z.array(schemaReponseDocument),
+  historique: z.array(
+    z.object({
+      ancienStatut: z.string().nullable(),
+      nouveauStatut: z.string(),
+      auteur: z.string().nullable(),
+      commentaire: z.string().nullable(),
+      date: instant,
+    }),
+  ),
+});
+
+export function schemaPage<T extends z.ZodType>(element: T) {
+  return z.object({
+    data: z.array(element),
+    meta: z.object({ page: z.number(), limit: z.number(), total: z.number() }),
+  });
+}
+
+export type ReponseConfig = z.output<typeof schemaReponseConfig>;
+export type ReponseMoi = z.output<typeof schemaReponseMoi>;
+export type ReponseInscription = z.output<typeof schemaReponseInscription>;
+export type ReponseSession = z.output<typeof schemaReponseSession>;
+export type ReponseDocument = z.output<typeof schemaReponseDocument>;
+export type ReponseDossierKyc = z.output<typeof schemaReponseDossierKyc>;
+export type ReponseDetailKyc = z.output<typeof schemaReponseDetailKyc>;
