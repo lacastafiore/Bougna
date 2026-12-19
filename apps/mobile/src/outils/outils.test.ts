@@ -1,7 +1,9 @@
+import { schemaConnexion } from '@bougna/shared';
 import { describe, expect, it } from 'vitest';
 import { ErreurApi, erreursDeChamps, ErreurReseau, lireErreur } from '@/api/erreurs';
 import { espaceInitial } from '@/api/espace';
 import { depuisIso, formaterSaisieDate, versIso } from './dates';
+import { controler } from './formulaire';
 import { formaterDuree, messageErreur } from './messages';
 
 describe('dates', () => {
@@ -22,6 +24,16 @@ describe('dates', () => {
     expect(depuisIso('2024-02-29')).toBe('29/02/2024');
     expect(depuisIso('2024-02-29T10:00:00.000Z')).toBe('29/02/2024');
     expect(depuisIso(null)).toBe('');
+  });
+});
+
+describe('formulaires', () => {
+  it('donne un message par champ refusé', () => {
+    const vide = controler(schemaConnexion, { identifiant: '', motDePasse: '' });
+    expect(vide.donnees).toBeNull();
+    expect(Object.keys(vide.erreurs)).toEqual(['identifiant', 'motDePasse']);
+    const saisie = { identifiant: 'awa@example.test', motDePasse: 'x' };
+    expect(controler(schemaConnexion, saisie)).toEqual({ donnees: saisie, erreurs: {} });
   });
 });
 

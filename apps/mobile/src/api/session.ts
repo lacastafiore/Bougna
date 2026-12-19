@@ -1,5 +1,7 @@
 import type { ReponseMoi, ReponseSession } from '@bougna/shared';
 import { create } from 'zustand';
+import { i18n } from '@/i18n';
+import { annoncer, useAnnonce } from '@/outils/memoire';
 import { stockage } from '@/outils/stockage';
 import { api, clientRequetes } from './index';
 import { ErreurApi } from './erreurs';
@@ -28,7 +30,10 @@ function redevenirVisiteur(): void {
   clientRequetes.clear();
 }
 
-api.surExpiration = redevenirVisiteur;
+api.surExpiration = () => {
+  redevenirVisiteur();
+  annoncer(i18n.t('connexion.expiree'), false);
+};
 
 /** Au lancement : reprend la session gardée sur l'appareil. */
 export async function demarrerSession(): Promise<void> {
@@ -45,6 +50,8 @@ export async function demarrerSession(): Promise<void> {
 export async function ouvrirSession(session: ReponseSession): Promise<void> {
   clientRequetes.clear();
   await api.adopter(session);
+  // « Connectez-vous… » n'a plus lieu d'être.
+  useAnnonce.setState({ texte: null });
   await connecter(session.utilisateur);
 }
 

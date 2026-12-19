@@ -3,7 +3,8 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope/800ExtraBold';
 import { couleurs } from '@bougna/ui';
-import { focusManager, QueryClientProvider } from '@tanstack/react-query';
+import NetInfo from '@react-native-community/netinfo';
+import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -41,8 +42,12 @@ export default function MiseEnPageRacine() {
     if (pret) SplashScreen.hide();
   }, [pret]);
   useEffect(() => {
-    // Sur téléphone, revenir dans l'application actualise les données.
+    // Le navigateur le fait seul. Sur téléphone, revenir dans l'application ou
+    // retrouver le réseau actualise les données.
     if (EST_WEB) return;
+    onlineManager.setEventListener((signaler) =>
+      NetInfo.addEventListener(({ isConnected }) => signaler(isConnected !== false)),
+    );
     const abonnement = AppState.addEventListener('change', (etat) =>
       focusManager.setFocused(etat === 'active'),
     );

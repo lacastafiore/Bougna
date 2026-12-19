@@ -14,7 +14,7 @@ const HAUTEUR_BARRE = 56;
 export function BandeauxGlobaux() {
   const { t } = useTranslation();
   const { bottom } = useSafeAreaInsets();
-  const { texte } = useAnnonce();
+  const { texte, succes } = useAnnonce();
   const [horsLigne, setHorsLigne] = useState(false);
 
   useEffect(
@@ -34,7 +34,7 @@ export function BandeauxGlobaux() {
       <View
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"
-        style={[styles.bulle, !horsLigne && { backgroundColor: couleurs.vert700 }]}
+        style={[styles.bulle, !horsLigne && succes && { backgroundColor: couleurs.vert700 }]}
       >
         <Texte variante="fort" couleur="carte" style={{ textAlign: 'center' }}>
           {message}

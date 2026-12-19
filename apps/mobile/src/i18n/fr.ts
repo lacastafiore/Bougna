@@ -31,6 +31,7 @@ export const fr = {
     },
   },
   connexion: {
+    expiree: 'Votre session a expiré. Connectez-vous de nouveau.',
     titre: 'Connexion',
     intro: 'Louez un véhicule, ou proposez le vôtre.',
     identifiant: 'Téléphone ou email',

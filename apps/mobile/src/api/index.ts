@@ -13,6 +13,8 @@ export const clientRequetes = new QueryClient({
     // de rester en attente sans rien dire.
     queries: {
       networkMode: 'always',
+      // Désactivé par défaut avec « always ».
+      refetchOnReconnect: true,
       staleTime: 30_000,
       retry: (echecs, erreur) => erreur instanceof ErreurReseau && echecs < 2,
     },

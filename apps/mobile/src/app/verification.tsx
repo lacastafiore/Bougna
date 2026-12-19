@@ -63,7 +63,8 @@ export default function Verification() {
       <Bouton
         genre="lien"
         titre={t('verification.corriger')}
-        onPress={() => router.replace('/inscription')}
+        // Revient au formulaire déjà rempli, s'il est encore ouvert.
+        onPress={() => router.dismissTo('/inscription')}
       />
     </Ecran>
   );

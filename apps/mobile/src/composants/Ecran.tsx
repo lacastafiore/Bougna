@@ -2,15 +2,9 @@ import { CIBLE_TACTILE, couleurs, espaces } from '@bougna/ui';
 import { type Href, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EST_WEB } from '@/outils/config';
 import { Icone } from './Icone';
 import { Texte } from './Texte';
 
@@ -32,7 +26,8 @@ export function Ecran({
   const { top, bottom } = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // Android aussi : l'affichage bord à bord n'y réduit plus la fenêtre.
+      behavior={EST_WEB ? undefined : 'padding'}
       style={styles.page}
     >
       <ScrollView
