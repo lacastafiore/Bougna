@@ -227,6 +227,10 @@ describe('erreurs et documentation', () => {
       cguVersion: '1.0',
       documentTailleMaxMo: 10,
       otpDelaiRenvoiSecondes: 60,
+      rechercheRayonKm: 10,
+      dureeMinHeures: 24,
+      dureeMaxJours: 30,
+      prevenanceMinutes: 180,
     });
   });
 });
