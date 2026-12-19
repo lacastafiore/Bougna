@@ -129,6 +129,11 @@ export class KycService {
         throw conflit('IDENTITE_EXPIREE', "Validez d'abord une pièce d'identité en cours.");
       }
       await this.changerStatut(tx, dossier, StatutKyc.VALIDE, agent, motif);
+      // Les annulations déjà sanctionnées ne comptent plus (10.4).
+      await tx.loueurProfil.updateMany({
+        where: { utilisateurId: id },
+        data: { nbAnnulations: 0 },
+      });
     });
     await this.notifications.notifier(id, 'KYC_RETABLI');
   }

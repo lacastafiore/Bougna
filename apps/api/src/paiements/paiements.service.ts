@@ -39,8 +39,8 @@ const INTERVALLE_EXPIRES_MINUTES = 60;
 /** Ce qui reste à faire une fois la transaction validée. */
 interface Suites {
   remboursementId?: string;
-  /** Débit inattendu, à signaler à la finance. */
-  anomalie?: boolean;
+  /** Référence de la réservation dont le débit est à signaler à la finance. */
+  anomalie?: string;
   messages: Message[];
 }
 
@@ -260,7 +260,7 @@ export class PaiementsService {
     if (suites.anomalie) {
       await this.notifications.alerterFinance({
         operation: 'Un débit qui ne correspond pas à la réservation',
-        identifiant: paiementId,
+        identifiant: suites.anomalie,
       });
     }
   }
@@ -293,8 +293,8 @@ export class PaiementsService {
         paiement.referenceExterne !== referenceExterne);
     // Un paiement annoncé échoué, puis réussi, est lui aussi à examiner.
     if (incoherent || paiement.statut === StatutPaiement.ECHOUE) {
-      const anomalie = await this.noterAnomalie(tx, paiement, resultat);
-      return { anomalie, messages: [] };
+      const nouvelle = await this.noterAnomalie(tx, paiement, resultat);
+      return { anomalie: nouvelle ? reservation.reference : undefined, messages: [] };
     }
     const attendu =
       PAIEMENT_EN_COURS.includes(paiement.statut) || paiement.statut === StatutPaiement.EXPIRE;

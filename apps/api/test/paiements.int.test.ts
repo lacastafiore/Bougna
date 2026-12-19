@@ -91,6 +91,11 @@ describe('paiement', () => {
     });
     expect(alerte).toBe(1);
     expect(await p.evenements(finance.id)).toEqual(['ALERTE_FINANCE']);
+    const { reference } = await c.prisma.reservation.findUniqueOrThrow({
+      where: { id: reservationId },
+    });
+    const message = c.messager.messages.findLast((m) => m.destinataire === finance.email);
+    expect(message?.contenu).toContain(reference);
   });
 
   it("n'envoie qu'une demande, même après un double clic", async () => {

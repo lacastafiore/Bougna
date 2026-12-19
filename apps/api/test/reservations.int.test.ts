@@ -273,6 +273,24 @@ describe('annulation', () => {
     await annuler(client, id, 9_000).expect(204);
   });
 
+  it('avant le paiement : libère le créneau, et rembourse un débit arrivé après', async () => {
+    const vehicule = await p.creerVehicule((await p.creerLoueur()).id);
+    const client = await p.creerClient();
+    const { id } = (await p.reserver(client, vehicule.id).expect(201)).body;
+    const paiement = (await p.payer(client, id).expect(201)).body;
+    const { body } = await c
+      .appeler('get', `/bookings/${id}/cancellation`, client.jeton)
+      .expect(200);
+    expect(body.montantRembourse).toBe(0);
+    await annuler(client, id, 0).expect(204);
+    expect(await p.statut(id)).toBe('EXPIREE');
+    await p.reserver(await p.creerClient(), vehicule.id).expect(201);
+
+    expect((await p.notifier(paiement.id)).status).toBe(204);
+    expect(await p.statut(id)).toBe('EXPIREE');
+    expect(await remboursements(id)).toMatchObject([{ montant: 90_000, statut: 'EFFECTUE' }]);
+  });
+
   it('par le loueur : tout est remboursé, puis suspension à la troisième', async () => {
     const loueur = await p.creerLoueur();
     for (const attendu of ['VALIDE', 'VALIDE', 'SUSPENDU']) {
@@ -294,6 +312,24 @@ describe('annulation', () => {
       orderBy: { date: 'desc' },
     });
     expect(derniere?.auteurId).not.toBeNull();
+
+    // Rétabli, il repart avec un compteur neuf.
+    await c.prisma.documentKyc.create({
+      data: {
+        utilisateurId: loueur.id,
+        type: 'PIECE_IDENTITE',
+        fichierCle: 'identite.png',
+        statut: 'VALIDE',
+      },
+    });
+    await c
+      .appeler('post', `/admin/kyc/${loueur.id}/reinstate`, admin.jeton)
+      .send({ motif: 'Engagement pris' })
+      .expect(204);
+    const profil = await c.prisma.loueurProfil.findUniqueOrThrow({
+      where: { utilisateurId: loueur.id },
+    });
+    expect(profil.nbAnnulations).toBe(0);
   });
 
   it("par l'administrateur, avec la part remboursée choisie", async () => {

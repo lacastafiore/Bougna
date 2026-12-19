@@ -134,6 +134,8 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Annulation exceptionnelle par l'administrateur : statut ANNULEE_ADMIN (ajouté à la section 11), sans pénalité pour le loueur. L'administrateur choisit la part remboursée (100 % par défaut, motif obligatoire) ; le reste est réparti selon la commission. Tant que le loueur n'a pas accepté, le remboursement est de 100 %.
 - Absence du client : constatée par l'administrateur, qui annule avec 0 % remboursé.
 - Demande payée mais pas encore acceptée : le client qui annule est toujours remboursé à 100 %.
+- Le client peut renoncer à une réservation non payée : elle passe EXPIREE et le créneau est libéré aussitôt.
+- Rétablir un loueur suspendu remet son compteur d'annulations à zéro.
 - Le délai de réponse du loueur s'arrête au plus tard au début de la location.
 - L'ÉTAPE 4 est livrée en trois lots : comptes et KYC ; véhicules et recherche ; réservations, paiements, versements et notifications.
 

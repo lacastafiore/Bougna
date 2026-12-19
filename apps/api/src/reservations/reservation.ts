@@ -63,10 +63,11 @@ export async function changerStatutReservation(
 export async function expirerImpayee(
   tx: Prisma.TransactionClient,
   reservation: { id: string; statut: StatutReservation },
-): Promise<void> {
-  await changerStatutReservation(tx, reservation, StatutReservation.EXPIREE, {
+  decision: { auteurId?: string; commentaire: string } = {
     commentaire: 'Délai de paiement dépassé',
-  });
+  },
+): Promise<void> {
+  await changerStatutReservation(tx, reservation, StatutReservation.EXPIREE, decision);
   const paiements = await tx.paiement.findMany({
     where: { reservationId: reservation.id, statut: { in: [...PAIEMENT_EN_COURS] } },
   });

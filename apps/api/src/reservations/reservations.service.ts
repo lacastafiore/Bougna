@@ -224,13 +224,26 @@ export class ReservationsService {
   /** US-CLI-07 : montant affiché avant que le client confirme son annulation. */
   async estimerAnnulation(clientId: string, id: string): Promise<ReponseDecompte> {
     const reservation = await trouverReservation(this.prisma, id, { clientId });
+    if (reservation.statut === S.EN_ATTENTE_PAIEMENT) {
+      return { remboursementPct: 100, montantRembourse: 0 };
+    }
     verifierTransition(TRANSITIONS_RESERVATION, reservation.statut, S.ANNULEE_CLIENT);
     const { remboursementPct, montantRembourse } = this.decompterClient(reservation);
     return { remboursementPct, montantRembourse };
   }
 
+  /**
+   * Avant le paiement, renoncer libère le créneau sans attendre 15 min : la
+   * réservation passe EXPIREE, seule issue prévue par la section 11. Un paiement
+   * confirmé ensuite est remboursé.
+   */
   async annulerParClient(clientId: string, id: string, saisie: Annulation): Promise<void> {
     await this.agir(id, { clientId }, async (tx, reservation) => {
+      if (reservation.statut === S.EN_ATTENTE_PAIEMENT) {
+        const commentaire = 'Abandonnée par le client avant paiement';
+        await expirerImpayee(tx, reservation, { auteurId: clientId, commentaire });
+        return { messages: [] };
+      }
       verifierTransition(TRANSITIONS_RESERVATION, reservation.statut, S.ANNULEE_CLIENT);
       const decompte = this.decompterClient(reservation);
       if (decompte.montantRembourse !== saisie.montantRembourseAttendu) {
