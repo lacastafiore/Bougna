@@ -9,20 +9,14 @@ import {
   StatutKyc,
   TypeDocument,
 } from '@bougna/shared';
-import { versJour } from '../commun/dates';
 import { conflit, interdit, introuvable } from '../commun/erreurs';
+import type { Agent } from '../commun/requete';
 import { historiserStatut, journaliser, verrouillerUtilisateur } from '../commun/tracabilite';
-import { jourLocal } from '../domaine/temps';
 import { TRANSITIONS_KYC, verifierTransition } from '../domaine/transitions';
 import type { Prisma } from '../generated/prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsService } from '../utilisateurs/documents.service';
-
-export interface Agent {
-  id: string;
-  ip: string;
-}
 
 const pieceIdentite = {
   where: { type: TypeDocument.PIECE_IDENTITE, deletedAt: null },
@@ -186,7 +180,7 @@ export class KycService {
     tx: Prisma.TransactionClient,
     dossier: Dossier,
     documentId: string,
-    statut: StatutDocument,
+    statut: 'VALIDE' | 'REJETE',
     agent: Agent,
     motif?: string,
   ): Promise<void> {
@@ -194,40 +188,7 @@ export class KycService {
     if (!document || document.id !== documentId) {
       throw conflit('DOCUMENT_REMPLACE', 'Le document a été remplacé. Rouvrez le dossier.');
     }
-    if (document.statut !== StatutDocument.EN_ATTENTE) {
-      throw conflit('DOSSIER_DEJA_TRAITE', 'Ce document a déjà été traité.');
-    }
-    const expiration = versJour(document.dateExpiration);
-    if (statut === StatutDocument.VALIDE) {
-      if (expiration && expiration < jourLocal(new Date())) {
-        throw conflit('DOCUMENT_EXPIRE', 'Ce document est expiré : il ne peut pas être validé.');
-      }
-      // La nouvelle pièce remplace maintenant l'ancienne.
-      await tx.documentKyc.updateMany({
-        where: { ...pieceIdentite.where, utilisateurId: dossier.id, id: { not: documentId } },
-        data: { deletedAt: new Date() },
-      });
-    }
-    await tx.documentKyc.update({
-      where: { id: documentId },
-      data: { statut, motifRejet: motif ?? null, valideParId: agent.id, valideLe: new Date() },
-    });
-    await historiserStatut(tx, {
-      entite: 'DOCUMENT_KYC',
-      entiteId: documentId,
-      ancienStatut: document.statut,
-      nouveauStatut: statut,
-      auteurId: agent.id,
-      commentaire: motif,
-    });
-    await journaliser(tx, {
-      acteurId: agent.id,
-      action: `PIECE_IDENTITE_${statut}`,
-      entite: 'document_kyc',
-      entiteId: documentId,
-      apres: { statut, ...(motif ? { motif } : {}) },
-      ip: agent.ip,
-    });
+    await this.documents.decider(tx, document, statut, agent, motif);
   }
 
   /** Une suspension sans auteur vient du contrôle automatique des échéances. */

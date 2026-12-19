@@ -86,6 +86,13 @@ enum StatutAnnonce {
   ARCHIVEE
 }
 
+/// Qui a suspendu l'annonce : détermine qui peut la republier.
+enum OrigineSuspension {
+  LOUEUR
+  SYSTEME
+  BOUGNA
+}
+
 enum TypeTarif {
   BASE
   SAISON
@@ -321,37 +328,40 @@ model Categorie {
 }
 
 model Vehicule {
-  id                    String          @id @default(uuid(7)) @db.Uuid
-  loueurId              String          @map("loueur_id") @db.Uuid
-  categorieId           String          @map("categorie_id") @db.Uuid
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  loueurId              String             @map("loueur_id") @db.Uuid
+  categorieId           String             @map("categorie_id") @db.Uuid
   marque                String
   modele                String
   annee                 Int
-  immatriculation       String          @unique
+  /// Unique parmi les annonces en modération, publiées ou suspendues (index SQL).
+  immatriculation       String
   description           String?
   boite                 Boite
   carburant             Carburant
-  nbPlaces              Int             @map("nb_places")
-  nbPortes              Int             @map("nb_portes")
-  climatisation         Boolean         @default(true)
-  kilometrageInclusJour Int?            @map("kilometrage_inclus_jour")
-  prixKmSupp            Int?            @map("prix_km_supp")
+  nbPlaces              Int                @map("nb_places")
+  nbPortes              Int                @map("nb_portes")
+  climatisation         Boolean            @default(true)
+  kilometrageInclusJour Int?               @map("kilometrage_inclus_jour")
+  prixKmSupp            Int?               @map("prix_km_supp")
   /// Âge minimum du conducteur ; null = valeur du paramètre conducteur.age_min
-  ageMin                Int?            @map("age_min")
+  ageMin                Int?               @map("age_min")
   /// Affichée séparément, hors commission (10.2)
-  caution               Int             @default(0)
-  modeReservation       ModeReservation @default(INSTANTANEE) @map("mode_reservation")
-  statut                StatutAnnonce   @default(BROUILLON)
-  motifRefus            String?         @map("motif_refus")
-  villeId               String          @map("ville_id") @db.Uuid
-  zoneId                String?         @map("zone_id") @db.Uuid
+  caution               Int                @default(0)
+  modeReservation       ModeReservation    @default(INSTANTANEE) @map("mode_reservation")
+  statut                StatutAnnonce      @default(BROUILLON)
+  motifRefus            String?            @map("motif_refus")
+  /// Renseignée si et seulement si le statut est SUSPENDUE
+  origineSuspension     OrigineSuspension? @map("origine_suspension")
+  villeId               String             @map("ville_id") @db.Uuid
+  zoneId                String?            @map("zone_id") @db.Uuid
   adresse               String?
   latitude              Float
   longitude             Float
-  noteMoyenne           Decimal?        @map("note_moyenne") @db.Decimal(3, 2)
-  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt             DateTime?       @map("deleted_at") @db.Timestamptz
+  noteMoyenne           Decimal?           @map("note_moyenne") @db.Decimal(3, 2)
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt             DateTime?          @map("deleted_at") @db.Timestamptz
 
   loueur           Utilisateur          @relation(fields: [loueurId], references: [id])
   categorie        Categorie            @relation(fields: [categorieId], references: [id])

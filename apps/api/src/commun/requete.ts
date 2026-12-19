@@ -10,6 +10,12 @@ export interface UtilisateurConnecte {
   statutKyc: StatutKyc;
 }
 
+/** Agent du back-office qui prend une décision. */
+export interface Agent {
+  id: string;
+  ip: string;
+}
+
 declare global {
   // Seul moyen d'étendre la requête d'Express.
   // eslint-disable-next-line @typescript-eslint/no-namespace

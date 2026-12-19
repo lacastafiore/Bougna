@@ -161,6 +161,6 @@ export const parametres: {
     cle: 'document.taille_max_mo',
     valeur: '10',
     type: TypeParametre.ENTIER,
-    description: "Taille maximale d'un document déposé, en Mo (US-LOU-01, 20 au plus)",
+    description: "Taille maximale d'un document ou d'une photo, en Mo (20 au plus)",
   },
 ];

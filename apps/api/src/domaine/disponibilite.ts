@@ -73,6 +73,23 @@ export function estDisponible(entree: {
   return !reservee && !blocages.some((blocage) => seChevauchent(periode, blocage));
 }
 
+/**
+ * Réunit les périodes qui se chevauchent ou se touchent. Le calendrier public ne
+ * révèle ainsi ni le nombre de réservations, ni ce qui est un blocage.
+ */
+export function fusionnerPeriodes(periodes: readonly Periode[]): Periode[] {
+  const fusion: Periode[] = [];
+  for (const { debut, fin } of [...periodes].sort((a, b) => +a.debut - +b.debut)) {
+    const derniere = fusion.at(-1);
+    if (derniere && debut <= derniere.fin) {
+      if (fin > derniere.fin) derniere.fin = fin;
+    } else {
+      fusion.push({ debut, fin });
+    }
+  }
+  return fusion;
+}
+
 /** RG-03 : liste des règles non respectées, vide si la période est valide. */
 export function controlerPeriode(
   periode: Periode,

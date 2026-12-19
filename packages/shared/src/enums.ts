@@ -225,3 +225,11 @@ export const ObjetOtp = {
 } as const;
 
 export type ObjetOtp = (typeof ObjetOtp)[keyof typeof ObjetOtp];
+
+export const OrigineSuspension = {
+  LOUEUR: 'LOUEUR',
+  SYSTEME: 'SYSTEME',
+  BOUGNA: 'BOUGNA',
+} as const;
+
+export type OrigineSuspension = (typeof OrigineSuspension)[keyof typeof OrigineSuspension];

@@ -3,6 +3,7 @@ import {
   controlerAnnonce,
   controlerConducteur,
   controlerEcheance,
+  documentsEnRegle,
   type DocumentVehicule,
   estVisible,
 } from './eligibilite';
@@ -76,6 +77,13 @@ describe("soumission d'une annonce (US-LOU-02)", () => {
   it('exige un tarif et tous les documents', () => {
     expect(controler({ tarifBasePresent: false }).peutEtreSoumise).toBe(false);
     expect(controler({ documents: [] }).documentsManquants).toHaveLength(4);
+  });
+  it("n'est en règle qu'avec quatre documents validés et en cours", () => {
+    const valides = documents.map((d) => ({ ...d, statut: 'VALIDE' as const }));
+    expect(documentsEnRegle(valides, MAINTENANT)).toBe(true);
+    expect(documentsEnRegle(documents, MAINTENANT)).toBe(false);
+    expect(documentsEnRegle(valides.slice(1), MAINTENANT)).toBe(false);
+    expect(documentsEnRegle(valides, new Date('2027-01-11T09:00:00Z'))).toBe(false);
   });
   it('écarte un document expiré, rejeté ou sans date', () => {
     expect(avecAssurance({ dateExpiration: '2027-01-09' })).toEqual(['ASSURANCE']);

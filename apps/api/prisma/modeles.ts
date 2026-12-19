@@ -47,6 +47,57 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
       "Bonjour {prenom}, votre pièce d'identité a expiré : vos annonces ne sont plus " +
       'visibles. Déposez la nouvelle depuis votre profil pour les rétablir.',
   },
+  {
+    evenement: 'ANNONCE_PUBLIEE',
+    titre: 'Votre annonce est publiée',
+    contenu:
+      'Bonjour {prenom}, votre annonce {vehicule} est acceptée et ses documents sont validés.',
+  },
+  {
+    evenement: 'ANNONCE_REFUSEE',
+    titre: 'Votre annonce est à corriger',
+    contenu:
+      "Bonjour {prenom}, votre annonce {vehicule} n'a pas été acceptée. Motif : {motif}. " +
+      'Corrigez-la, puis envoyez-la à nouveau.',
+  },
+  {
+    evenement: 'ANNONCE_SUSPENDUE',
+    titre: 'Votre annonce est suspendue',
+    contenu:
+      "Bonjour {prenom}, votre annonce {vehicule} est suspendue et n'est plus visible. " +
+      'Motif : {motif}.',
+  },
+  {
+    evenement: 'ANNONCE_RETABLIE',
+    titre: 'Votre annonce est rétablie',
+    contenu: 'Bonjour {prenom}, votre annonce {vehicule} est de nouveau publiée.',
+  },
+  {
+    evenement: 'DOCUMENT_VEHICULE_VALIDE',
+    titre: 'Votre document est accepté',
+    contenu: 'Bonjour {prenom}, le nouveau document de votre {vehicule} a été accepté.',
+  },
+  {
+    evenement: 'DOCUMENT_VEHICULE_REJETE',
+    titre: 'Un document est à remplacer',
+    contenu:
+      "Bonjour {prenom}, un document de votre {vehicule} n'a pas été accepté. " +
+      "Motif : {motif}. Déposez-en un nouveau depuis l'annonce.",
+  },
+  {
+    evenement: 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE',
+    titre: 'Un document expire bientôt',
+    contenu:
+      'Bonjour {prenom}, {document} de votre {vehicule} expire dans {jours} jours. Déposez ' +
+      'le nouveau document pour que votre annonce reste visible.',
+  },
+  {
+    evenement: 'DOCUMENT_VEHICULE_EXPIRE',
+    titre: 'Votre annonce est suspendue',
+    contenu:
+      "Bonjour {prenom}, {document} de votre {vehicule} a expiré : l'annonce n'est plus " +
+      'visible. Déposez le nouveau document pour la rétablir.',
+  },
 ];
 
 export const modelesNotification = messages.flatMap((message) =>

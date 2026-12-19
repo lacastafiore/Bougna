@@ -1,0 +1,330 @@
+import { Injectable } from '@nestjs/common';
+import {
+  type Devis,
+  type PeriodeCalendrier,
+  type Recherche,
+  type ReponseDevis,
+  type ReponseFiche,
+  type ReponsePaginee,
+  type ReponsePeriodes,
+  type ReponseReferentiels,
+  type ReponseResultat,
+  StatutAnnonce,
+  StatutKyc,
+  TypeLoueur,
+} from '@bougna/shared';
+import { versJour } from '../commun/dates';
+import { conflit, introuvable, invalide } from '../commun/erreurs';
+import {
+  calculerFinBloquee,
+  controlerPeriode,
+  estDisponible,
+  fusionnerPeriodes,
+  STATUTS_BLOQUANTS,
+} from '../domaine/disponibilite';
+import { positionApproximative } from '../domaine/position';
+import { calculerPrix } from '../domaine/prix';
+import type { Periode } from '../domaine/temps';
+import { Prisma } from '../generated/prisma/client';
+import { ParametresService } from '../parametres/parametres.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { type Annonce, inclusAnnonce, reservationsActives } from './annonce';
+import { PresentationService } from './presentation.service';
+
+const { sql } = Prisma;
+
+/** Écart maximal entre un point et son arrondi à 0,01° (voir domaine/position.ts). */
+const MARGE_POSITION_METRES = 800;
+
+const geographie = (longitude: Prisma.Sql, latitude: Prisma.Sql) =>
+  sql`ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geography`;
+
+/** Doit rester identique à l'expression de l'index vehicule_position_idx. */
+const POSITION = geographie(sql`v.longitude`, sql`v.latitude`);
+const POSITION_APPROXIMATIVE = geographie(
+  sql`round(v.longitude::numeric, 2)::float8`,
+  sql`round(v.latitude::numeric, 2)::float8`,
+);
+
+/**
+ * Statuts écrits en clair, et non en paramètre : PostgreSQL ne peut sinon pas
+ * utiliser l'index partiel de reservation_sans_chevauchement.
+ */
+const LISTE_BLOQUANTS = Prisma.raw(STATUTS_BLOQUANTS.map((statut) => `'${statut}'`).join(', '));
+
+const VISIBLE = {
+  deletedAt: null,
+  statut: StatutAnnonce.PUBLIEE,
+  loueur: { statutKyc: StatutKyc.VALIDE, deletedAt: null },
+} satisfies Prisma.VehiculeWhereInput;
+
+/** US-CLI-01 à 03 : ce que voit un visiteur, connecté ou non. */
+@Injectable()
+export class RechercheService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly parametres: ParametresService,
+    private readonly presentation: PresentationService,
+  ) {}
+
+  async referentiels(): Promise<ReponseReferentiels> {
+    const where = { actif: true, deletedAt: null };
+    const [villes, categories, equipements] = await Promise.all([
+      this.prisma.ville.findMany({
+        where,
+        select: {
+          id: true,
+          nom: true,
+          zones: { where, select: { id: true, nom: true }, orderBy: { nom: 'asc' } },
+        },
+        orderBy: { nom: 'asc' },
+      }),
+      this.prisma.categorie.findMany({
+        where,
+        select: { id: true, code: true, libelle: true },
+        orderBy: { ordre: 'asc' },
+      }),
+      this.prisma.equipement.findMany({
+        where,
+        select: { id: true, libelle: true, icone: true },
+        orderBy: { libelle: 'asc' },
+      }),
+    ]);
+    return { villes, categories, equipements };
+  }
+
+  /** RG-01 à RG-04. */
+  async chercher(recherche: Recherche): Promise<ReponsePaginee<ReponseResultat>> {
+    const { debut, fin, page, limit } = recherche;
+    const maintenant = new Date();
+    const regles = await this.parametres.lire();
+    this.exigerPeriodeValide({ debut, fin }, maintenant, regles);
+    const finBloquee = calculerFinBloquee(fin, regles['reservation.tampon_minutes']);
+
+    const filtres = [
+      sql`v.statut = 'PUBLIEE' AND v.deleted_at IS NULL`,
+      sql`l.statut_kyc = 'VALIDE' AND l.deleted_at IS NULL`,
+      sql`NOT EXISTS (
+        SELECT 1 FROM reservation r
+        WHERE r.vehicule_id = v.id AND r.deleted_at IS NULL
+          AND r.statut IN (${LISTE_BLOQUANTS})
+          AND NOT (r.statut = 'EN_ATTENTE_PAIEMENT' AND r.expire_le IS NOT NULL
+                   AND r.expire_le <= ${maintenant})
+          AND tstzrange(r.date_debut, r.fin_bloquee) && tstzrange(${debut}, ${finBloquee}))`,
+      sql`NOT EXISTS (
+        SELECT 1 FROM indisponibilite i
+        WHERE i.vehicule_id = v.id AND i.deleted_at IS NULL
+          AND i.date_debut < ${fin} AND i.date_fin > ${debut})`,
+    ];
+    const egal = (colonne: Prisma.Sql, valeur: Prisma.Sql | undefined) => {
+      if (valeur) filtres.push(sql`${colonne} = ${valeur}`);
+    };
+    const uuid = (id: string | undefined) => (id ? sql`${id}::uuid` : undefined);
+    egal(sql`v.ville_id`, uuid(recherche.villeId));
+    egal(sql`v.zone_id`, uuid(recherche.zoneId));
+    egal(sql`v.categorie_id`, uuid(recherche.categorieId));
+    egal(sql`v.boite`, recherche.boite && sql`${recherche.boite}::"Boite"`);
+    egal(sql`v.carburant`, recherche.carburant && sql`${recherche.carburant}::"Carburant"`);
+    if (recherche.places) filtres.push(sql`v.nb_places >= ${recherche.places}`);
+    if (recherche.prixMin !== undefined) filtres.push(sql`t.prix_jour >= ${recherche.prixMin}`);
+    if (recherche.prixMax !== undefined) filtres.push(sql`t.prix_jour <= ${recherche.prixMax}`);
+
+    let distance = sql`NULL::float8`;
+    if (recherche.lat !== undefined && recherche.lng !== undefined) {
+      const centre = geographie(sql`${recherche.lng}::float8`, sql`${recherche.lat}::float8`);
+      const rayon = (recherche.rayon ?? regles['recherche.rayon_km']) * 1000;
+      distance = sql`ST_Distance(${POSITION_APPROXIMATIVE}, ${centre})`;
+      filtres.push(
+        // Le premier filtre utilise l'index ; le second fixe le résultat, sur la
+        // seule position que le visiteur a le droit de connaître.
+        sql`ST_DWithin(${POSITION}, ${centre}, ${rayon + MARGE_POSITION_METRES}::float8)`,
+        sql`ST_DWithin(${POSITION_APPROXIMATIVE}, ${centre}, ${rayon}::float8)`,
+      );
+    }
+
+    const source = sql`
+      FROM vehicule v
+      JOIN utilisateur l ON l.id = v.loueur_id
+      JOIN tarif t ON t.vehicule_id = v.id AND t.type = 'BASE' AND t.deleted_at IS NULL
+      WHERE ${Prisma.join(filtres, ' AND ')}`;
+    const note = sql`v.note_moyenne DESC NULLS LAST`;
+    const tri = {
+      pertinence: sql`distance ASC, ${note}`,
+      prix_asc: sql`t.prix_jour ASC, ${note}`,
+      prix_desc: sql`t.prix_jour DESC, ${note}`,
+      note: sql`${note}, distance ASC`,
+    }[recherche.tri];
+
+    const [lignes, [compte]] = await Promise.all([
+      this.prisma.$queryRaw<{ id: string; distance: number | null }[]>`
+        SELECT v.id, ${distance} AS distance ${source}
+        ORDER BY ${tri}, v.id LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
+      this.prisma.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total ${source}`,
+    ]);
+    const annonces = await this.prisma.vehicule.findMany({
+      where: { id: { in: lignes.map(({ id }) => id) } },
+      include: inclusAnnonce,
+    });
+    const parId = new Map(annonces.map((annonce) => [annonce.id, annonce]));
+    const data = lignes.flatMap(({ id, distance: metres }): ReponseResultat[] => {
+      const annonce = parId.get(id);
+      if (!annonce) return [];
+      const { nbJours, montantTotal } = this.calculer(annonce, { debut, fin });
+      return [
+        {
+          ...this.presentation.vehicule(annonce),
+          miniature: this.presentation.miniature(annonce),
+          distanceKm: metres === null ? null : Math.round(metres / 100) / 10,
+          nbJours,
+          montantTotal,
+        },
+      ];
+    });
+    return { data, meta: { page, limit, total: compte?.total ?? 0 } };
+  }
+
+  /** Sans adresse, ni immatriculation, ni position exacte (arbitrage ÉTAPE 4). */
+  async consulter(id: string): Promise<ReponseFiche> {
+    const annonce = await this.prisma.vehicule.findFirst({
+      where: { id, ...VISIBLE },
+      include: { ...inclusAnnonce, loueur: { include: { loueurProfil: true } } },
+    });
+    if (!annonce) throw introuvable('Véhicule introuvable.');
+    const regles = await this.parametres.lire();
+    const { prenom, nom, loueurProfil: profil } = annonce.loueur;
+    return {
+      ...this.presentation.vehicule(annonce),
+      ...this.presentation.details(annonce),
+      equipements: annonce.equipements.map(({ equipement: { libelle, icone } }) => ({
+        libelle,
+        icone,
+      })),
+      ageMin: annonce.ageMin ?? regles['conducteur.age_min'],
+      anciennetePermisAns: regles['conducteur.anciennete_permis_ans'],
+      positionApproximative: positionApproximative(annonce),
+      loueur: {
+        nom: profil?.raisonSociale ?? `${prenom} ${nom}`,
+        professionnel: profil?.type === TypeLoueur.PROFESSIONNEL,
+        note: profil?.noteMoyenne?.toNumber() ?? null,
+      },
+    };
+  }
+
+  /** Périodes occupées, préparation du véhicule comprise. */
+  async disponibilites(id: string, { debut, fin }: PeriodeCalendrier): Promise<ReponsePeriodes> {
+    await this.trouver(id);
+    const occupees = await this.occupations(id, { debut, fin }, new Date());
+    const periodes = [
+      ...occupees.reservations.map((r) => ({ debut: r.dateDebut, fin: r.finBloquee })),
+      ...occupees.blocages.map((b) => ({ debut: b.dateDebut, fin: b.dateFin })),
+    ];
+    return fusionnerPeriodes(periodes).map((periode) => ({
+      debut: periode.debut.toISOString(),
+      fin: periode.fin.toISOString(),
+    }));
+  }
+
+  /** Détail du prix, toujours calculé ici (10.2). Ne réserve rien. */
+  async etablirDevis(id: string, periode: Devis): Promise<ReponseDevis> {
+    const maintenant = new Date();
+    const regles = await this.parametres.lire();
+    const annonce = await this.trouver(id);
+    this.exigerPeriodeValide(periode, maintenant, regles);
+
+    const tamponMinutes = regles['reservation.tampon_minutes'];
+    const { reservations, blocages } = await this.occupations(
+      id,
+      { debut: periode.debut, fin: calculerFinBloquee(periode.fin, tamponMinutes) },
+      maintenant,
+    );
+    const disponible = estDisponible({
+      periode,
+      tamponMinutes,
+      reservations: reservations.map(({ statut, dateDebut, finBloquee, expireLe }) => ({
+        statut,
+        debut: dateDebut,
+        finBloquee,
+        expireLe,
+      })),
+      blocages: blocages.map((b) => ({ debut: b.dateDebut, fin: b.dateFin })),
+      maintenant,
+    });
+    if (!disponible) {
+      throw conflit('VEHICULE_INDISPONIBLE', "Ce véhicule n'est plus disponible à ces dates.");
+    }
+    const { nbJours, detail, montantLocation, montantOptions, montantTotal } = this.calculer(
+      annonce,
+      periode,
+    );
+    return {
+      nbJours,
+      detail,
+      montantLocation,
+      montantOptions,
+      montantTotal,
+      caution: annonce.caution,
+      politiqueAnnulation: regles['annulation.politique'],
+    };
+  }
+
+  private async trouver(id: string): Promise<Annonce> {
+    const annonce = await this.prisma.vehicule.findFirst({
+      where: { id, ...VISIBLE },
+      include: inclusAnnonce,
+    });
+    if (!annonce) throw introuvable('Véhicule introuvable.');
+    return annonce;
+  }
+
+  private async occupations(vehiculeId: string, { debut, fin }: Periode, maintenant: Date) {
+    const [reservations, blocages] = await Promise.all([
+      this.prisma.reservation.findMany({
+        where: {
+          ...reservationsActives(maintenant),
+          vehiculeId,
+          dateDebut: { lt: fin },
+          finBloquee: { gt: debut },
+        },
+        select: { statut: true, dateDebut: true, finBloquee: true, expireLe: true },
+      }),
+      this.prisma.indisponibilite.findMany({
+        where: { vehiculeId, deletedAt: null, dateDebut: { lt: fin }, dateFin: { gt: debut } },
+        select: { dateDebut: true, dateFin: true },
+      }),
+    ]);
+    return { reservations, blocages };
+  }
+
+  /** Le taux de commission n'influe pas sur le prix du client : il reste interne. */
+  private calculer(annonce: Annonce, periode: Periode) {
+    return calculerPrix({
+      periode,
+      tauxCommission: 0,
+      tarifs: annonce.tarifs.map(({ type, prixJour, dateDebut, dateFin }) => ({
+        type,
+        prixJour,
+        dateDebut: versJour(dateDebut),
+        dateFin: versJour(dateFin),
+      })),
+    });
+  }
+
+  private exigerPeriodeValide(
+    periode: Periode,
+    maintenant: Date,
+    regles: Awaited<ReturnType<ParametresService['lire']>>,
+  ): void {
+    const limites = {
+      dureeMinHeures: regles['reservation.duree_min_heures'],
+      dureeMaxJours: regles['reservation.duree_max_jours'],
+      prevenanceMinutes: regles['reservation.prevenance_minutes'],
+    };
+    const motifs = controlerPeriode(periode, maintenant, limites);
+    if (motifs.length > 0) {
+      throw invalide('PERIODE_INVALIDE', 'Ces dates ne permettent pas une location.', {
+        motifs,
+        ...limites,
+      });
+    }
+  }
+}

@@ -107,8 +107,7 @@ describe('véhicules', () => {
     caution: 150_000,
     modeReservation: 'INSTANTANEE',
     villeId: ID,
-    latitude: 0.4087,
-    longitude: 9.4419,
+    position: { latitude: 0.4087, longitude: 9.4419 },
     prixJour: 45_000,
   };
   it('normalise une annonce valide', () => {
