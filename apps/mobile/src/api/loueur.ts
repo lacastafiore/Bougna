@@ -25,6 +25,7 @@ import { decalerMois, versInstant } from '@/outils/dates';
 import { ajouterFichier, type FichierChoisi } from '@/outils/fichiers';
 import { api } from './index';
 import { CLE_RESERVATIONS, pageSuivante } from './location';
+import { CLE_MOI } from './session';
 
 const CLE_ANNONCES = ['annonces'];
 const CLE_CALENDRIER = ['calendrier'];
@@ -38,7 +39,8 @@ export function useLoueurAJour(): void {
   const requetes = useQueryClient();
   useFocusEffect(
     useCallback(() => {
-      for (const queryKey of [CLE_ANNONCES, CLE_CALENDRIER, CLE_REVENUS]) {
+      // Le compte aussi : un agent a pu valider ou suspendre le loueur.
+      for (const queryKey of [CLE_ANNONCES, CLE_CALENDRIER, CLE_REVENUS, CLE_MOI]) {
         void requetes.refetchQueries({ queryKey, type: 'active', stale: true });
       }
     }, [requetes]),
@@ -237,9 +239,10 @@ export function useAgirReservation(id: string) {
           });
       }
     },
+    // Trop d'annulations suspendent le compte.
     onSettled: () =>
       Promise.all(
-        [CLE_RESERVATIONS, CLE_CALENDRIER, CLE_REVENUS].map((queryKey) =>
+        [CLE_RESERVATIONS, CLE_CALENDRIER, CLE_REVENUS, CLE_MOI].map((queryKey) =>
           requetes.invalidateQueries({ queryKey }),
         ),
       ),

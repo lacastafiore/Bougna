@@ -241,6 +241,9 @@ export function FormulaireAnnonce({
           maxLength={200}
         />
         <PositionExacte
+          aide={t(
+            annonce ? 'formulaireAnnonce.positionAideModifier' : 'formulaireAnnonce.positionAide',
+          )}
           prise={valeurs.position !== undefined}
           onChange={(position) => changer('position', position)}
         />
@@ -303,11 +306,13 @@ export function FormulaireAnnonce({
   );
 }
 
-/** Facultative : sans elle, l'API place l'annonce au centre du quartier. */
+/** Facultative : sans elle, l'API garde la position connue, ou prend le centre du quartier. */
 function PositionExacte({
+  aide,
   prise,
   onChange,
 }: {
+  aide: string;
   prise: boolean;
   onChange: (position: Position | undefined) => void;
 }) {
@@ -350,7 +355,7 @@ function PositionExacte({
           )}
         </Bandeau>
       ) : (
-        <Texte variante="petit">{t('formulaireAnnonce.positionAide')}</Texte>
+        <Texte variante="petit">{aide}</Texte>
       )}
     </>
   );

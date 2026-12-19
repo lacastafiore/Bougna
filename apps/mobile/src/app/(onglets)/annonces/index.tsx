@@ -19,7 +19,8 @@ export default function MesAnnonces() {
   const nouvelle = () => router.push('/annonces/nouvelle');
   const vide = requete.data?.pages[0]?.meta.total === 0;
   const suspendu = moi?.statutKyc === 'SUSPENDU';
-  const aDeposer = moi?.statutKyc === 'NON_SOUMIS' || moi?.statutKyc === 'REJETE';
+  // Suspendu aussi : une nouvelle pièce lève une suspension pour expiration.
+  const aDeposer = moi !== undefined && moi.statutKyc !== 'EN_ATTENTE';
   return (
     <EcranListe
       requete={requete}

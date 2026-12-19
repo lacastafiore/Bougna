@@ -35,7 +35,6 @@ const inclusDetail = {
   versement: { include: { versement: true } },
 } satisfies Prisma.ReservationInclude;
 
-/** Date lisible par un tableur, à l'heure de Libreville. */
 /** US-ADM-03 : suivi, export et annulation exceptionnelle. */
 @Injectable()
 export class AdminReservationsService {

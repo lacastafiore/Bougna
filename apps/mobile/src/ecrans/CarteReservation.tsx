@@ -65,7 +65,9 @@ export function CarteReservation({
             <Texte variante="fort" style={{ flexShrink: 1 }}>
               {recue
                 ? !estSansSuite(r.statut) &&
-                  t('recues.recevrez', { montant: formaterMontant(r.montantLoueur ?? 0) })
+                  t(r.statut === 'TERMINEE' ? 'recues.revenuNet' : 'recues.recevrez', {
+                    montant: formaterMontant(r.montantLoueur ?? 0),
+                  })
                 : formaterMontant(r.montantTotal)}
             </Texte>
             <Texte variante="fort" couleur="bleu600">

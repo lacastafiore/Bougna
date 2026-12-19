@@ -63,10 +63,10 @@ describe('calendrier du loueur', () => {
 
   it('marque chaque jour touché, même en partie', () => {
     const occupes = ['09', '10', '11', '12', '13', '19', '20', '21', '22'].filter(
-      (jour) => !estLibre(`2027-03-${jour}`, calendrier),
+      (jour) => !estLibre(`2027-03-${jour}`, calendrier, '2027-03-01'),
     );
     expect(occupes).toEqual(['10', '11', '12', '20', '21']);
-    expect(lireJour('2027-03-12', calendrier)).toMatchObject({
+    expect(lireJour('2027-03-12', calendrier, '2027-03-01')).toMatchObject({
       reservations: [{ id: 'r' }],
       blocages: [],
     });
@@ -75,7 +75,12 @@ describe('calendrier du loueur', () => {
   it('étend le choix au deuxième toucher, sans traverser un jour pris', () => {
     const seul = (jour: string) => ({ premier: jour, dernier: jour });
     const choisir = (premier: string, second: string) =>
-      choisirJour(choisirJour(null, premier, calendrier), second, calendrier);
+      choisirJour(
+        choisirJour(null, premier, calendrier, '2027-03-01'),
+        second,
+        calendrier,
+        '2027-03-01',
+      );
     expect(choisir('2027-03-14', '2027-03-17')).toEqual({
       premier: '2027-03-14',
       dernier: '2027-03-17',
@@ -87,7 +92,39 @@ describe('calendrier du loueur', () => {
     expect(choisir('2027-03-08', '2027-03-14')).toEqual(seul('2027-03-14'));
     expect(choisir('2027-03-14', '2027-03-20')).toEqual(seul('2027-03-20'));
     const plage = choisir('2027-03-14', '2027-03-17');
-    expect(choisirJour(plage, '2027-03-15', calendrier)).toEqual(seul('2027-03-15'));
+    expect(choisirJour(plage, '2027-03-15', calendrier, '2027-03-01')).toEqual(seul('2027-03-15'));
+  });
+});
+
+describe('calendrier : cas limites', () => {
+  const vide: ReponseCalendrier = { reservations: [], blocages: [] };
+
+  it('libère les jours restants après un retour en avance', () => {
+    const rendu = {
+      reservations: [
+        {
+          statut: 'TERMINEE',
+          debut: '2027-03-10T08:00:00.000Z',
+          fin: '2027-03-14T08:00:00.000Z',
+        },
+      ],
+      blocages: [],
+    } as unknown as ReponseCalendrier;
+    const libres = ['10', '11', '12', '13', '14'].filter((jour) =>
+      estLibre(`2027-03-${jour}`, rendu, '2027-03-12'),
+    );
+    expect(libres).toEqual(['12', '13', '14']);
+  });
+
+  it('étend une période sur deux mois, mais pas depuis un jour passé', () => {
+    const choisir = (premier: string, dernier: string) =>
+      choisirJour({ premier, dernier: premier }, dernier, vide, '2027-03-15');
+    expect(choisir('2027-03-30', '2027-04-02')).toEqual({
+      premier: '2027-03-30',
+      dernier: '2027-04-02',
+    });
+    expect(choisir('2027-03-14', '2027-03-16').premier).toBe('2027-03-16');
+    expect(choisir('2027-03-16', '2027-03-14').dernier).toBe('2027-03-14');
   });
 });
 

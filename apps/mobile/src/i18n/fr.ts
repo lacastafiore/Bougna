@@ -400,6 +400,8 @@ export const fr = {
       BLOQUEE: 'Bougna a suspendu cette annonce. Seul un agent peut la rétablir.',
       ARCHIVEE: 'Cette annonce est archivée et ne peut plus être modifiée.',
     },
+    invisible:
+      'Annonce prête, mais invisible pour les clients tant que votre compte loueur n’est pas validé.',
     motif: 'Motif : {{motif}}',
     reste: 'Avant d’envoyer l’annonce',
     restePhotos: 'Ajoutez des photos : {{minimum}} au minimum, {{nombre}} pour l’instant.',
@@ -475,11 +477,12 @@ export const fr = {
     adresseAide: 'Donnée au client une fois la réservation confirmée.',
     position: 'Utiliser ma position actuelle',
     positionAide: 'À utiliser près du véhicule. Sinon, l’annonce est placée au centre du quartier.',
+    positionAideModifier:
+      'À utiliser près du véhicule. Sinon, la position actuelle est gardée, sauf si vous changez de quartier.',
     positionPrise:
       'Position enregistrée avec l’annonce. Avant réservation, les clients ne la voient qu’à 1 km près.',
     positionRetirer: 'Ne pas utiliser cette position',
-    positionRefusee:
-      'Autorisez la localisation dans les réglages. Sans elle, l’annonce est placée au centre du quartier.',
+    positionRefusee: 'Autorisez la localisation dans les réglages, ou continuez sans elle.',
     positionIndisponible: 'Position introuvable. Réessayez, ou continuez sans elle.',
     conditions: 'Prix et conditions',
     prixJour: 'Prix par jour, en FCFA',
@@ -508,8 +511,7 @@ export const fr = {
     reserve: 'Réservé',
     bloque: 'Bloqué',
     passe: 'passé',
-    aide: 'Touchez un jour, ou deux pour choisir toute une période.',
-    unJour: '{{jour}}',
+    aide: 'Touchez un jour, ou deux pour choisir toute une période, même sur deux mois.',
     plusieurs: 'Du {{debut}} au {{fin}}',
     motif: 'Raison',
     motifs: { BLOCAGE_LOUEUR: 'Indisponible', ENTRETIEN: 'Entretien' },
@@ -541,6 +543,7 @@ export const fr = {
     },
     nombre: '{{nombre}} à traiter',
     recevrez: 'Vous recevrez {{montant}}',
+    revenuNet: 'Revenu net : {{montant}}',
     avant: 'Répondez avant {{date}} (il reste {{duree}})',
     delaiFini: 'Le délai de réponse est terminé.',
     statuts: {

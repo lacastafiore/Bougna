@@ -98,7 +98,8 @@ function CalendrierVehicule({ vehiculeId, nom }: { vehiculeId: string; nom: stri
             premier={aujourdhui.slice(0, 7)}
             onChanger={(nouveau) => {
               setMois(nouveau);
-              setJours(null);
+              // Un jour libre reste choisi : la période peut finir le mois suivant.
+              if (!jours || !data || !estLibre(jours.premier, data, aujourdhui)) setJours(null);
             }}
           />
           {data ? (
@@ -109,10 +110,10 @@ function CalendrierVehicule({ vehiculeId, nom }: { vehiculeId: string; nom: stri
                 rendre={(jour) => (
                   <Jour
                     jour={jour}
-                    passe={jour < aujourdhui}
+                    aujourdhui={aujourdhui}
                     calendrier={data}
                     choisi={jours !== null && jours.premier <= jour && jour <= jours.dernier}
-                    onPress={() => setJours(choisirJour(jours, jour, data))}
+                    onPress={() => setJours(choisirJour(jours, jour, data, aujourdhui))}
                   />
                 )}
               />
@@ -140,7 +141,7 @@ function CalendrierVehicule({ vehiculeId, nom }: { vehiculeId: string; nom: stri
                 key={`${jours.premier}${jours.dernier}`}
                 vehiculeId={vehiculeId}
                 jours={jours}
-                passe={jours.dernier < aujourdhui}
+                aujourdhui={aujourdhui}
                 calendrier={data}
                 onFait={() => setJours(null)}
               />
@@ -156,19 +157,20 @@ function CalendrierVehicule({ vehiculeId, nom }: { vehiculeId: string; nom: stri
 
 function Jour({
   jour,
-  passe,
+  aujourdhui,
   calendrier,
   choisi,
   onPress,
 }: {
   jour: string;
-  passe: boolean;
+  aujourdhui: string;
   calendrier: ReponseCalendrier;
   choisi: boolean;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
-  const { reservations, blocages } = lireJour(jour, calendrier);
+  const { reservations, blocages } = lireJour(jour, calendrier, aujourdhui);
+  const passe = jour < aujourdhui;
   const etat = reservations.length > 0 ? 'reserve' : blocages.length > 0 ? 'bloque' : 'libre';
   return (
     <Pressable
@@ -206,13 +208,13 @@ function Jour({
 function Panneau({
   vehiculeId,
   jours,
-  passe,
+  aujourdhui,
   calendrier,
   onFait,
 }: {
   vehiculeId: string;
   jours: JoursChoisis;
-  passe: boolean;
+  aujourdhui: string;
   calendrier: ReponseCalendrier;
   onFait: () => void;
 }) {
@@ -229,8 +231,9 @@ function Panneau({
           fin: formaterJourComplet(dernier),
         });
   // Une plage ne contient que des jours libres : seul un jour isolé peut être occupé.
-  const { reservations, blocages } = lireJour(jours.premier, calendrier);
-  const libre = estLibre(jours.premier, calendrier);
+  const { reservations, blocages } = lireJour(jours.premier, calendrier, aujourdhui);
+  const libre = reservations.length === 0 && blocages.length === 0;
+  const passe = jours.dernier < aujourdhui;
   return (
     <>
       <Texte variante="sousTitre" style={styles.titre}>

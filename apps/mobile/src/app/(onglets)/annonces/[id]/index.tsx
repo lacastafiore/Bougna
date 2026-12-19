@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAgirAnnonce, useAnnonce, useLoueurAJour } from '@/api/loueur';
-import { useConfig } from '@/api/requetes';
+import { useConfig, useMoi } from '@/api/requetes';
 import { Badge } from '@/composants/Badge';
 import { BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
@@ -52,14 +52,17 @@ export default function PageAnnonce() {
 function Detail({ annonce: a, regles }: { annonce: ReponseAnnonce; regles: ReponseConfig }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const { data: moi } = useMoi();
   const [archiver, setArchiver] = useState(false);
   const etat = etatAnnonce(a);
   const { id } = a;
+  // La recherche ne montre que les annonces des loueurs vérifiés.
+  const invisible = etat === 'PUBLIEE' && moi !== undefined && moi.statutKyc !== 'VALIDE';
   return (
     <>
       <Carte titre={`${a.marque} ${a.modele} ${a.annee}`}>
         <Badge ton={TONS_ANNONCE[etat]} texte={t(`annonces.etats.${etat}`)} />
-        <Texte>{t(`annonce.explications.${etat}`)}</Texte>
+        <Texte>{t(invisible ? 'annonce.invisible' : `annonce.explications.${etat}`)}</Texte>
         {a.motifRefus !== null && (etat === 'REFUSEE' || etat === 'BLOQUEE') && (
           <Texte couleur="rouge700">{t('annonce.motif', { motif: a.motifRefus })}</Texte>
         )}
