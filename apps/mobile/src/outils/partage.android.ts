@@ -1,4 +1,4 @@
-import { File, Paths } from 'expo-file-system';
+import { File, FileMode, Paths } from 'expo-file-system';
 import { ResultCode, startActivityAsync } from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
 import type { ActionExport, ResultatExport } from './partage.types';
@@ -30,8 +30,41 @@ async function enregistrer(nom: string, contenu: string): Promise<ResultatExport
     extra: { 'android.intent.extra.TITLE': nom },
   });
   if (resultCode !== ResultCode.Success || !data) return 'annule';
-  await new File(data).write(contenu);
+  await remplir(new File(data), contenu);
   return 'fait';
+}
+
+/**
+ * Android vient de créer le fichier, vide. On écrit directement dedans : File.write vérifie
+ * d'abord qu'il existe et, si le fournisseur de documents répond mal, refuse d'écrire.
+ */
+async function remplir(fichier: File, contenu: string): Promise<void> {
+  try {
+    const acces = fichier.open(FileMode.Truncate);
+    try {
+      await acces.writeBytes(new TextEncoder().encode(contenu));
+    } finally {
+      acces.close();
+    }
+  } catch (directe) {
+    try {
+      await fichier.write(contenu);
+    } catch (simple) {
+      // L'écran n'affiche qu'un message général : la cause est dans la console.
+      console.warn('Export CSV, écriture impossible :', String(directe), '/', String(simple));
+      supprimer(fichier);
+      throw simple;
+    }
+  }
+}
+
+/** Ne laisse pas de fichier vide derrière un échec. */
+function supprimer(fichier: File): void {
+  try {
+    fichier.delete();
+  } catch {
+    // Rien de plus à faire : l'utilisateur voit déjà l'erreur d'écriture.
+  }
 }
 
 async function ouvrir(fichier: File): Promise<ResultatExport> {
