@@ -140,6 +140,8 @@ export class ReservationsService {
         if (loueurId === clientId) {
           throw interdit('PROPRE_VEHICULE', 'Vous ne pouvez pas louer votre propre véhicule.');
         }
+        // Le compte ne peut pas être supprimé pendant la création.
+        await verrouillerUtilisateur(tx, clientId);
         await this.exigerConducteur(tx, clientId, debut, {
           ageMin: annonce.ageMin ?? regles['conducteur.age_min'],
           anciennetePermisAns: regles['conducteur.anciennete_permis_ans'],

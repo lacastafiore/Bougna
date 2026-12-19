@@ -66,6 +66,18 @@ const du = (r: {
 
 const somme = (montants: number[]) => montants.reduce((total, montant) => total + montant, 0);
 
+/** Vrai si de l'argent doit encore être versé à ce loueur. */
+export async function attendVersement(
+  tx: Prisma.TransactionClient,
+  loueurId: string,
+): Promise<boolean> {
+  const dus = await tx.reservation.count({ where: { ...A_VERSER, loueurId } });
+  const enCours = await tx.versement.count({
+    where: { loueurId, deletedAt: null, statut: { not: StatutVersement.EFFECTUE } },
+  });
+  return dus + enCours > 0;
+}
+
 /** 10.5 et US-ADM-04 : versements déclenchés par la finance, un par loueur. */
 @Injectable()
 export class VersementsService {

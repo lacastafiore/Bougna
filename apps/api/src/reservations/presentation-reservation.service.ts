@@ -51,7 +51,7 @@ export class PresentationReservationService {
       vuePar,
       contact: {
         nom: vuePar === 'client' ? this.nomLoueur(reservation) : `${client.prenom} ${client.nom}`,
-        telephone: confirmee ? autre.telephone : null,
+        telephone: confirmee && !autre.deletedAt ? autre.telephone : null,
       },
       montantLoueur: vuePar === 'loueur' ? montantLoueur : null,
     };

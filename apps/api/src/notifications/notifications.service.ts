@@ -80,10 +80,11 @@ export class NotificationsService {
     variables: Record<string, string> = {},
   ): Promise<void> {
     try {
-      const utilisateur = await this.prisma.utilisateur.findUniqueOrThrow({
-        where: { id: utilisateurId },
+      const utilisateur = await this.prisma.utilisateur.findFirst({
+        where: { id: utilisateurId, deletedAt: null },
         include: { appareils: { where: { deletedAt: null } } },
       });
+      if (!utilisateur) return;
       const modeles = await this.prisma.modeleNotification.findMany({
         where: { evenement, langue: utilisateur.langue, actif: true, deletedAt: null },
       });

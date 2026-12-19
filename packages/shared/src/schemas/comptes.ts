@@ -64,6 +64,15 @@ export const schemaModificationProfil = z
     error: 'Aucune modification demandée',
   });
 
+/** Section 20. Le mot de passe est redemandé : l'opération est irréversible. */
+export const schemaSuppressionCompte = z.object({
+  motDePasse: z.string().min(1, 'Le mot de passe est obligatoire').max(128),
+});
+
+/** Détail de l'erreur SUPPRESSION_IMPOSSIBLE. */
+export type MotifRefusSuppression =
+  'RESERVATION_EN_COURS' | 'REMBOURSEMENT_EN_COURS' | 'VERSEMENT_EN_COURS';
+
 export const schemaAppareil = z.object({
   plateforme: z.enum(Plateforme),
   pushToken: z.string().trim().min(1).max(500),
@@ -127,5 +136,6 @@ export type ReinitialisationMotDePasse = z.output<typeof schemaReinitialisationM
 export type Rafraichissement = z.output<typeof schemaRafraichissement>;
 export type AjoutRole = z.output<typeof schemaAjoutRole>;
 export type ModificationProfil = z.output<typeof schemaModificationProfil>;
+export type SuppressionCompte = z.output<typeof schemaSuppressionCompte>;
 export type AppareilSaisi = z.output<typeof schemaAppareil>;
 export type DepotDocument = z.output<typeof schemaDepotDocument>;
