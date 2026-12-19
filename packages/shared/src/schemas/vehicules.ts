@@ -10,33 +10,42 @@ import {
   schemaPagination,
 } from './communs';
 
-const schemaPrixJour = z.int().positive('Le tarif journalier doit être supérieur à 0');
+const TARIF_INVALIDE = 'Le tarif journalier doit être supérieur à 0';
+const schemaPrixJour = z.int(TARIF_INVALIDE).positive(TARIF_INVALIDE);
+
+const texteCourt = (message: string) =>
+  z.string().trim().min(1, message).max(60, 'Texte trop long');
+
+const entier = (min: number, max: number) => {
+  const message = `Indiquez un nombre entre ${min} et ${max}`;
+  return z.int(message).min(min, message).max(max, message);
+};
 
 const schemaAnnonce = z.object({
-  categorieId: schemaId,
-  marque: z.string().trim().min(1).max(60),
-  modele: z.string().trim().min(1).max(60),
+  categorieId: z.uuid('Choisissez une catégorie'),
+  marque: texteCourt('Indiquez la marque'),
+  modele: texteCourt('Indiquez le modèle'),
   annee: z
-    .int()
-    .min(1980)
+    .int('Année invalide')
+    .min(1980, 'Année invalide')
     .refine((annee) => annee <= new Date().getUTCFullYear() + 1, 'Année invalide'),
   immatriculation: z
     .string()
     .trim()
     .toUpperCase()
     .regex(/^[A-Z0-9][A-Z0-9 -]{2,13}[A-Z0-9]$/, 'Immatriculation invalide'),
-  description: z.string().trim().max(2000).nullish(),
-  boite: z.enum(Boite),
-  carburant: z.enum(Carburant),
-  nbPlaces: z.int().min(1).max(60),
-  nbPortes: z.int().min(1).max(6),
+  description: z.string().trim().max(2000, 'Texte trop long').nullish(),
+  boite: z.enum(Boite, 'Choisissez une boîte'),
+  carburant: z.enum(Carburant, 'Choisissez un carburant'),
+  nbPlaces: entier(1, 60),
+  nbPortes: entier(1, 6),
   climatisation: z.boolean(),
-  kilometrageInclusJour: z.int().positive().nullish(),
+  kilometrageInclusJour: entier(1, 5000).nullish(),
   prixKmSupp: schemaMontant.nullish(),
-  ageMin: z.int().min(18).max(99).nullish(),
+  ageMin: entier(18, 99).nullish(),
   caution: schemaMontant,
-  modeReservation: z.enum(ModeReservation),
-  villeId: schemaId,
+  modeReservation: z.enum(ModeReservation, 'Choisissez un mode de réservation'),
+  villeId: z.uuid('Choisissez une ville'),
   zoneId: schemaId.nullish(),
   adresse: z.string().trim().max(200).nullish(),
   /** Sans position précise, celle de la zone, sinon de la ville, est utilisée. */

@@ -335,6 +335,16 @@ describe('versement', () => {
     const { body } = await c.appeler('get', '/owner/payouts', loueur.jeton).expect(200);
     expect(body).toMatchObject({ meta: { total: 1 }, data: [{ statut: 'EFFECTUE' }] });
     expect(body.data[0].loueur).toBeUndefined();
+
+    const exporter = (compte: Compte) =>
+      c.appeler('get', '/owner/payouts/export', compte.jeton).expect(200);
+    const releve = await exporter(loueur);
+    expect(releve.headers['content-type']).toBe('text/csv; charset=utf-8');
+    const [entetes, ligne, ...reste] = releve.text.trim().split('\r\n');
+    expect(entetes).toContain('"Montant net (XAF)"');
+    expect(ligne).toMatch(/"Effectué";"AIRTEL";"•••• 3456".*;76500$/);
+    expect(reste).toEqual([]);
+    expect((await exporter(await p.creerLoueur())).text.trim().split('\r\n')).toHaveLength(1);
     expect(await p.statut(aVenir.id)).toBe('CONFIRMEE');
   });
 

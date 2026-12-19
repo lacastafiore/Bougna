@@ -1,5 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiNoContentResponse, ApiProduces, ApiTags } from '@nestjs/swagger';
 import {
   type DeclenchementVersement,
   type FiltreRemboursements,
@@ -61,6 +71,16 @@ export class RevenusController {
     @Query(new ValidationZod(schemaPagination)) pagination: Pagination,
   ): Promise<ReponsePaginee<ReponseVersement>> {
     return this.versements.listerPourLoueur(id, pagination);
+  }
+
+  /** Relevé des versements, une ligne par réservation. */
+  @Get('payouts/export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="versements.csv"')
+  @Header('Cache-Control', 'no-store')
+  @ApiProduces('text/csv')
+  exporterVersements(@Connecte() { id }: UtilisateurConnecte): Promise<string> {
+    return this.versements.exporterPourLoueur(id);
   }
 
   @Get('payout-methods')

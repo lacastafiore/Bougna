@@ -24,6 +24,10 @@ export class ConfigController {
       dureeMinHeures: parametres['reservation.duree_min_heures'],
       dureeMaxJours: parametres['reservation.duree_max_jours'],
       prevenanceMinutes: parametres['reservation.prevenance_minutes'],
+      photosMin: parametres['annonce.photos_min'],
+      photosMax: parametres['annonce.photos_max'],
+      conducteurAgeMin: parametres['conducteur.age_min'],
+      annulationsAvantSuspension: parametres['loueur.annulations_avant_suspension'],
     };
   }
 }

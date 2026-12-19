@@ -4,7 +4,9 @@ import { PAGINATION_LIMITE_MAX } from '../constantes';
 export const schemaId = z.uuid({ error: 'Identifiant invalide' });
 
 /** Montant en francs CFA : entier, jamais négatif (10.2). */
-export const schemaMontant = z.int({ error: 'Le montant doit être un entier' }).nonnegative();
+export const schemaMontant = z
+  .int({ error: 'Le montant doit être un nombre entier' })
+  .nonnegative('Le montant ne peut pas être négatif');
 
 /** Instant ISO 8601 avec fuseau (Z ou décalage), converti en Date UTC. */
 export const schemaInstant = z.iso

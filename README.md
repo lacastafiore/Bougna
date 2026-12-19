@@ -57,6 +57,11 @@ migrations dans `apps/api/prisma/migrations/`.
 | `pnpm db:reset`   | Vide la base et rejoue toutes les migrations (puis relancer le seed et la démonstration)     |
 | `pnpm db:studio`  | Ouvre Prisma Studio pour explorer les données                                                |
 
+Le back-office n'existe pas encore (ÉTAPE 6). Pour tester le parcours loueur, `pnpm dev:valider` le
+remplace, avec l'API démarrée : la commande valide les pièces d'identité et les annonces en attente,
+puis verse ce qui est dû aux loueurs. Elle ne s'adresse qu'à l'API de cet ordinateur et refuse
+`NODE_ENV=production`.
+
 Comptes de test créés par le seed, tous avec le mot de passe `SEED_MOT_DE_PASSE` du `.env` :
 
 | Email                    | Rôle(s)                       |

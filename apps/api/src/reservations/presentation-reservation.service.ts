@@ -75,6 +75,8 @@ export class PresentationReservationService {
       politiqueAnnulation: schemaPolitiqueAnnulation.parse(reservation.politiqueAnnulation),
       motifAnnulation: reservation.motifAnnulation,
       montantRembourse: reservation.montantRembourse,
+      montantCommission: vuePar === 'loueur' ? reservation.montantCommission : null,
+      partLoueurAnnulation: vuePar === 'loueur' ? reservation.partLoueurAnnulation : null,
       etatsDesLieux: etatsDesLieux.map((etat) => ({
         type: etat.type,
         kilometrage: etat.kilometrage,

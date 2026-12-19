@@ -3,14 +3,13 @@ import {
   type AnnulationAdmin,
   type CriteresReservations,
   type FiltreReservationsAdmin,
-  FUSEAU_HORAIRE,
   type ReponseDetailReservationAdmin,
   type ReponsePaginee,
   type ReponseReservationAdmin,
   StatutReservation,
 } from '@bougna/shared';
 import { interdit, introuvable, invalide } from '../commun/erreurs';
-import { versCsv } from '../commun/format';
+import { dateTableur, EXPORT_MAX, versCsv } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { journaliser } from '../commun/tracabilite';
 import { annulationAdmin } from '../domaine/annulation';
@@ -21,8 +20,6 @@ import { nomVehicule } from '../vehicules/annonce';
 import { PresentationReservationService } from './presentation-reservation.service';
 import { inclusReservation, type Reservation } from './reservation';
 import { ReservationsService } from './reservations.service';
-
-const EXPORT_MAX = 10_000;
 
 const inclusDetail = {
   ...inclusReservation,
@@ -39,12 +36,6 @@ const inclusDetail = {
 } satisfies Prisma.ReservationInclude;
 
 /** Date lisible par un tableur, à l'heure de Libreville. */
-const dateTableur = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: FUSEAU_HORAIRE,
-  dateStyle: 'short',
-  timeStyle: 'short',
-});
-
 /** US-ADM-03 : suivi, export et annulation exceptionnelle. */
 @Injectable()
 export class AdminReservationsService {

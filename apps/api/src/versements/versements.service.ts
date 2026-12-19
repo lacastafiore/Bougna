@@ -12,8 +12,8 @@ import {
   StatutVersement,
 } from '@bougna/shared';
 import { ChiffrementService } from '../commun/chiffrement';
-import { conflit, interdit, introuvable } from '../commun/erreurs';
-import { formaterMontant } from '../commun/format';
+import { conflit, interdit, introuvable, invalide } from '../commun/erreurs';
+import { dateTableur, EXPORT_MAX, formaterMontant, versCsv } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { historiserStatut, journaliser, verrouillerUtilisateur } from '../commun/tracabilite';
 import { montantAVerser } from '../domaine/annulation';
@@ -40,6 +40,14 @@ const A_VERSER = {
     },
   ],
 } satisfies Prisma.ReservationWhereInput;
+
+const LIBELLES_STATUT: Record<StatutVersement, string> = {
+  PLANIFIE: 'Prévu',
+  BLOQUE: 'Bloqué',
+  EN_COURS: 'En cours',
+  EFFECTUE: 'Effectué',
+  ECHOUE: 'Échoué',
+};
 
 const inclusVersement = {
   moyenEncaissement: true,
@@ -359,6 +367,52 @@ export class VersementsService {
     if (loueurId === agent.id) {
       throw interdit('PROPRE_DOSSIER', 'Un agent ne peut pas déclencher son propre versement.');
     }
+  }
+
+  /** LOU-05 : relevé pour le tableur du loueur, une ligne par réservation versée. */
+  async exporterPourLoueur(loueurId: string): Promise<string> {
+    const where = { versement: { loueurId, deletedAt: null } };
+    const total = await this.prisma.versementReservation.count({ where });
+    if (total > EXPORT_MAX) {
+      throw invalide('EXPORT_TROP_VOLUMINEUX', 'Le relevé est trop long pour être exporté.', {
+        total,
+        maximum: EXPORT_MAX,
+      });
+    }
+    const details = await this.prisma.versementReservation.findMany({
+      where,
+      include: {
+        versement: { include: { moyenEncaissement: true } },
+        reservation: { include: { vehicule: true } },
+      },
+      orderBy: [{ versement: { createdAt: 'desc' } }, { reservation: { dateDebut: 'asc' } }],
+    });
+    const entetes = [
+      'Versé le',
+      'Statut',
+      'Moyen',
+      'Numéro',
+      'Réservation',
+      'Véhicule',
+      'Début',
+      'Fin',
+      'Montant net (XAF)',
+    ];
+    const lignes = details.map(({ versement, reservation, montant }) => {
+      const { type, numeroMasque } = presenterMoyen(versement.moyenEncaissement);
+      return [
+        versement.dateEffective && dateTableur.format(versement.dateEffective),
+        LIBELLES_STATUT[versement.statut],
+        type,
+        numeroMasque,
+        reservation.reference,
+        nomVehicule(reservation.vehicule),
+        dateTableur.format(reservation.dateDebut),
+        dateTableur.format(reservation.dateFin),
+        montant,
+      ];
+    });
+    return versCsv([entetes, ...lignes]);
   }
 
   private async lire(id: string): Promise<ReponseVersementAdmin> {

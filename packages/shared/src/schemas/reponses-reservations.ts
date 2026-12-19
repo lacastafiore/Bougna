@@ -72,6 +72,9 @@ export const schemaReponseReservation = schemaReponseResumeReservation.extend({
   politiqueAnnulation: z.array(palier),
   motifAnnulation: z.string().nullable(),
   montantRembourse: z.number().nullable(),
+  /** Donnés au loueur seulement. La part est ce qui lui revient après une annulation. */
+  montantCommission: z.number().nullable(),
+  partLoueurAnnulation: z.number().nullable(),
   etatsDesLieux: z.array(etatDesLieux),
   paiement: z.object({ id: schemaId, statut: z.enum(StatutPaiement) }).nullable(),
 });
