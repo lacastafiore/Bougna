@@ -1,23 +1,20 @@
 import type { ReponseVersement, StatutVersement } from '@bougna/shared';
 import { couleurs, espaces, rayons } from '@bougna/ui';
-import { useMutation } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { lireReleve, useLoueurAJour, useRevenus, useVersements } from '@/api/loueur';
+import { useLoueurAJour, useRevenus, useVersements } from '@/api/loueur';
 import { useSession } from '@/api/session';
 import { Badge } from '@/composants/Badge';
-import { BandeauErreur } from '@/composants/Bandeau';
-import { Bouton } from '@/composants/Bouton';
 import { Carte } from '@/composants/Carte';
 import { EcranListe } from '@/composants/EcranListe';
 import { EtatErreur, EtatVide, Squelette } from '@/composants/Etats';
 import { Texte } from '@/composants/Texte';
+import { ExportVersements } from '@/ecrans/ExportVersements';
 import { MoyensEncaissement } from '@/ecrans/MoyensEncaissement';
 import { formaterJour, formaterPeriode } from '@/outils/dates';
 import { useFormat } from '@/outils/ecran';
 import { formaterMontant } from '@/outils/montants';
-import { partagerCsv } from '@/outils/partage';
 import { estSansSuite, type TonStatut } from '@/outils/reservation';
 
 const TONS: Record<StatutVersement, TonStatut> = {
@@ -36,9 +33,6 @@ export default function PageRevenus() {
   useLoueurAJour();
   const revenus = useRevenus(actif);
   const versements = useVersements(actif);
-  const export_ = useMutation({
-    mutationFn: async () => partagerCsv('versements-bougna.csv', await lireReleve()),
-  });
   if (!actif) return <Redirect href="/" />;
   const aucun = versements.data?.pages[0]?.meta.total === 0;
   return (
@@ -60,18 +54,7 @@ export default function PageRevenus() {
           )}
           <MoyensEncaissement />
           <Texte variante="sousTitre">{t('revenus.versements')}</Texte>
-          {versements.data && !aucun && (
-            <>
-              <Bouton
-                genre="secondaire"
-                icone="telecharger"
-                titre={t('revenus.exporter')}
-                enCours={export_.isPending}
-                onPress={() => export_.mutate()}
-              />
-              <BandeauErreur erreur={export_.error} />
-            </>
-          )}
+          {versements.data && !aucun && <ExportVersements />}
         </>
       }
       vide={<EtatVide icone="revenus" titre={t('revenus.aucun')} texte={t('revenus.aucunTexte')} />}

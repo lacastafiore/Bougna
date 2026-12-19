@@ -653,6 +653,16 @@ export const fr = {
     annulationTexte:
       'Client remboursé à {{pct}} %. Votre part, au lieu de {{montant}} pour la location complète.',
     exporter: 'Exporter (CSV)',
+    exportTitre: 'Exporter vos versements',
+    exportTexte: 'Le fichier CSV se lit dans un tableur, comme Excel ou Google Sheets.',
+    exportActions: {
+      enregistrer: 'Enregistrer sur le téléphone',
+      ouvrir: 'Ouvrir dans un tableur',
+      partager: 'Envoyer à une application',
+    },
+    exportEnregistre: 'Fichier enregistré.',
+    exportSansApplication:
+      'Aucune application n’a pu ouvrir ce fichier. Enregistrez-le, puis ouvrez-le depuis votre tableur.',
     aucun: 'Aucun versement pour l’instant',
     aucunTexte:
       'Un revenu devient dû quand le client et vous avez confirmé la remise du véhicule. Bougna vous le verse ensuite.',
