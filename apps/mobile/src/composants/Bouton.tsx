@@ -12,6 +12,7 @@ const COULEURS_TEXTE = {
 
 export function Bouton({
   titre,
+  libelle,
   onPress,
   genre = 'principal',
   icone,
@@ -19,6 +20,8 @@ export function Bouton({
   desactive = false,
 }: {
   titre: string;
+  /** Pour les lecteurs d'écran, quand le titre seul ne dit pas de quoi il s'agit. */
+  libelle?: string;
   onPress: () => void;
   genre?: keyof typeof COULEURS_TEXTE;
   icone?: NomIcone;
@@ -31,6 +34,7 @@ export function Bouton({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={libelle}
       accessibilityState={{ disabled: inactif, busy: enCours }}
       disabled={inactif}
       onPress={onPress}

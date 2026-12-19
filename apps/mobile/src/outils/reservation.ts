@@ -33,15 +33,31 @@ export const estSansSuite = (statut: StatutReservation): boolean =>
 export const estAnnulable = (statut: StatutReservation): boolean =>
   ['EN_ATTENTE_PAIEMENT', 'EN_ATTENTE_LOUEUR', 'CONFIRMEE'].includes(statut);
 
-/** US-LOU-05 : le client confirme la remise du véhicule à partir du jour du départ. */
+/** US-LOU-05 : chacun confirme la remise du véhicule, à partir du jour du départ. */
 export function remise(
-  { statut, debut, etatsDesLieux }: ReponseReservation,
+  { statut, debut, etatsDesLieux, vuePar }: ReponseReservation,
   maintenant: Date,
 ): 'non' | 'a_confirmer' | 'confirmee' {
   if (statut !== 'CONFIRMEE' || jourLocal(maintenant) < jourLocal(debut)) return 'non';
   const depart = etatsDesLieux.find(({ type }) => type === 'DEPART');
-  return depart?.confirmeClientLe ? 'confirmee' : 'a_confirmer';
+  const faite = vuePar === 'client' ? depart?.confirmeClientLe : depart?.confirmeLoueurLe;
+  return faite ? 'confirmee' : 'a_confirmer';
 }
+
+/** Temps restant pour répondre à une demande : « 3 h » ou « 12 min » ; null s'il est écoulé. */
+export function tempsRestant(echeance: string, maintenant: Date): string | null {
+  const minutes = Math.floor((Date.parse(echeance) - maintenant.getTime()) / 60_000);
+  if (minutes < 0) return null;
+  return minutes < 60 ? `${Math.max(1, minutes)} min` : `${Math.floor(minutes / 60)} h`;
+}
+
+/** Net du loueur : le prix moins la commission, ou sa part après une annulation. */
+export const netLoueur = ({
+  statut,
+  montantLoueur,
+  partLoueurAnnulation,
+}: Pick<ReponseReservation, 'statut' | 'montantLoueur' | 'partLoueurAnnulation'>): number =>
+  estSansSuite(statut) ? (partLoueurAnnulation ?? 0) : (montantLoueur ?? 0);
 
 /** Somme rendue au client, et si elle est déjà partie. */
 export function remboursement({
@@ -73,3 +89,12 @@ export function lignesPolitique(politique: PolitiqueAnnulation): LignePolitique[
       : { cas: 'entre', heures: precedent, jusqua: delaiMinHeures, pct };
   });
 }
+
+/** La suite vient d'ailleurs (opérateur, loueur ou client) : l'écran se tient à jour seul. */
+export const attendAutrePartie = ({
+  statut,
+  etatsDesLieux,
+}: Pick<ReponseReservation, 'statut' | 'etatsDesLieux'>): boolean =>
+  statut === 'EN_ATTENTE_PAIEMENT' ||
+  statut === 'EN_ATTENTE_LOUEUR' ||
+  (statut === 'CONFIRMEE' && etatsDesLieux.length > 0);

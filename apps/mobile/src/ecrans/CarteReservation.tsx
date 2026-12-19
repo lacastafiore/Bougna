@@ -8,9 +8,12 @@ import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { formaterInstant, formaterPeriode } from '@/outils/dates';
 import { formaterMontant } from '@/outils/montants';
-import { TONS_RESERVATION } from '@/outils/reservation';
+import { estSansSuite, tempsRestant, TONS_RESERVATION } from '@/outils/reservation';
 
-/** CLI-05 : une réservation de la liste. Impayée, elle ouvre directement le paiement. */
+/**
+ * CLI-05 et LOU-04 : une réservation de la liste. Impayée, elle ouvre directement le
+ * paiement. Le loueur voit le client et son revenu net.
+ */
 export function CarteReservation({
   reservation: r,
   vertical,
@@ -20,6 +23,8 @@ export function CarteReservation({
 }) {
   const { t } = useTranslation();
   const aPayer = r.statut === 'EN_ATTENTE_PAIEMENT';
+  const duree = r.reponseLoueurAvant && tempsRestant(r.reponseLoueurAvant, new Date());
+  const recue = r.vuePar === 'loueur';
   return (
     <Link
       href={{
@@ -34,20 +39,35 @@ export function CarteReservation({
       >
         <Photo adresse={r.vehicule.miniature} style={vertical ? styles.photoHaute : styles.photo} />
         <View style={styles.textes}>
-          <Badge ton={TONS_RESERVATION[r.statut]} texte={t(`reservations.statuts.${r.statut}`)} />
+          <Badge
+            ton={TONS_RESERVATION[r.statut]}
+            texte={t(recue ? `recues.statuts.${r.statut}` : `reservations.statuts.${r.statut}`)}
+          />
           <Texte variante="fort" numberOfLines={1}>
             {`${r.vehicule.marque} ${r.vehicule.modele} ${r.vehicule.annee}`}
           </Texte>
           <Texte variante="petit">
-            {`${formaterPeriode(r.debut, r.fin)} · ${[r.zone, r.ville].filter(Boolean).join(', ')}`}
+            {`${formaterPeriode(r.debut, r.fin)} · ${recue ? r.contact.nom : [r.zone, r.ville].filter(Boolean).join(', ')}`}
           </Texte>
           {aPayer && r.expireLe && (
             <Texte variante="petit" couleur="ambre700">
               {t('reservations.payerAvant', { heure: formaterInstant(r.expireLe) })}
             </Texte>
           )}
+          {recue && r.statut === 'EN_ATTENTE_LOUEUR' && r.reponseLoueurAvant && (
+            <Texte variante="petit" couleur="ambre700">
+              {duree
+                ? t('recues.avant', { date: formaterInstant(r.reponseLoueurAvant), duree })
+                : t('recues.delaiFini')}
+            </Texte>
+          )}
           <View style={styles.bas}>
-            <Texte variante="fort">{formaterMontant(r.montantTotal)}</Texte>
+            <Texte variante="fort" style={{ flexShrink: 1 }}>
+              {recue
+                ? !estSansSuite(r.statut) &&
+                  t('recues.recevrez', { montant: formaterMontant(r.montantLoueur ?? 0) })
+                : formaterMontant(r.montantTotal)}
+            </Texte>
             <Texte variante="fort" couleur="bleu600">
               {t(aPayer ? 'reservations.payer' : 'reservations.voir')}
             </Texte>

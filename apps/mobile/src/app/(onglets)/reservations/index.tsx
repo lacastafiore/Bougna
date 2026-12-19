@@ -1,5 +1,5 @@
 import type { EtatReservation } from '@bougna/shared';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReservations, useReservationsAJour } from '@/api/location';
@@ -11,6 +11,7 @@ import { EtatVide } from '@/composants/Etats';
 import { Puces } from '@/composants/Puces';
 import { Texte } from '@/composants/Texte';
 import { CarteReservation } from '@/ecrans/CarteReservation';
+import { ReservationsRecues } from '@/ecrans/ReservationsRecues';
 import { seConnecter } from '@/outils/memoire';
 
 const ONGLETS = [
@@ -20,19 +21,22 @@ const ONGLETS = [
   'annulees',
 ] as const satisfies EtatReservation[];
 
+/** CLI-05 pour un client, LOU-04 pour un loueur. */
+export default function PageReservations() {
+  const espace = useSession((s) => s.espace);
+  return espace === 'loueur' ? <ReservationsRecues /> : <MesReservations />;
+}
+
 /** CLI-05, US-CLI-07. */
-export default function MesReservations() {
+function MesReservations() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { statut, espace } = useSession();
-  const connecte = statut === 'connecte';
-  const actif = connecte && espace === 'client';
+  const connecte = useSession((s) => s.statut === 'connecte');
   const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>('a_venir');
   useReservationsAJour();
-  const requete = useReservations(onglet, actif);
+  const requete = useReservations(onglet, connecte);
   // À payer tout de suite, sinon le véhicule est libéré : toujours en tête.
-  const aPayer = useReservations('a_traiter', actif);
-  if (espace === 'loueur') return <Redirect href="/annonces" />;
+  const aPayer = useReservations('a_traiter', connecte);
   if (!connecte) {
     return (
       <Ecran>

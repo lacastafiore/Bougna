@@ -16,7 +16,7 @@ export default defineConfig({
     coverage: {
       include: [
         'src/api/{client,erreurs,espace}.ts',
-        'src/outils/{criteres,dates,messages,montants,periode,reservation}.ts',
+        'src/outils/{annonce,calendrier,criteres,dates,messages,montants,periode,reservation}.ts',
       ],
       thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
     },

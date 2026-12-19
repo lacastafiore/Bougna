@@ -25,7 +25,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { decalerMois, versInstant } from '@/outils/dates';
 import type { Periode } from '@/outils/periode';
-import { enAttenteOperateur } from '@/outils/reservation';
+import { attendAutrePartie, enAttenteOperateur } from '@/outils/reservation';
 import { api } from './index';
 
 export const CLE_REFERENTIELS = ['referentiels'];
@@ -34,7 +34,7 @@ export const CLE_RESERVATIONS = ['reservations'];
 const INTERROGATION_PAIEMENT_MS = 2_500;
 const INTERROGATION_RESERVATION_MS = 20_000;
 
-const pageSuivante = ({ meta: { page, limit, total } }: ReponsePaginee<unknown>) =>
+export const pageSuivante = ({ meta: { page, limit, total } }: ReponsePaginee<unknown>) =>
   page * limit < total ? page + 1 : undefined;
 
 export const useReferentiels = () =>
@@ -116,10 +116,10 @@ export const useReservation = (id: string, connecte: boolean) =>
     queryFn: () => api.appeler<ReponseReservation>(`/bookings/${id}`),
     enabled: connecte,
     gcTime: Infinity,
+    // L'autre partie a pu agir depuis : la fiche est relue à chaque ouverture.
+    staleTime: 0,
     refetchInterval: ({ state }) =>
-      state.data?.statut === 'EN_ATTENTE_PAIEMENT' || state.data?.statut === 'EN_ATTENTE_LOUEUR'
-        ? INTERROGATION_RESERVATION_MS
-        : false,
+      state.data && attendAutrePartie(state.data) ? INTERROGATION_RESERVATION_MS : false,
   });
 
 /**
