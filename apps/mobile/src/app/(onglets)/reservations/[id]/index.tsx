@@ -3,7 +3,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking } from 'react-native';
-import { useConfirmerDepart, useReservation } from '@/api/location';
+import { useConfirmerDepart, useReservation, useReservationsAJour } from '@/api/location';
 import { useSession } from '@/api/session';
 import { Badge } from '@/composants/Badge';
 import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
@@ -35,6 +35,7 @@ export default function PageReservation() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { statut, espace } = useSession();
   const connecte = statut === 'connecte';
+  useReservationsAJour();
   const { data, error, refetch } = useReservation(id, connecte);
   if (!connecte || espace === 'loueur') return <Redirect href="/reservations" />;
   return (
@@ -133,7 +134,17 @@ function Detail({ reservation: r }: { reservation: ReponseReservation }) {
           </Carte>
           {estAnnulable(r.statut) && (
             <Carte titre={t('prix.annulation')}>
-              <Politique politique={r.politiqueAnnulation} />
+              {r.statut === 'CONFIRMEE' ? (
+                <Politique politique={r.politiqueAnnulation} />
+              ) : (
+                <Texte>
+                  {t(
+                    r.statut === 'EN_ATTENTE_LOUEUR'
+                      ? 'reservation.avantAccord'
+                      : 'reservation.avantPaiement',
+                  )}
+                </Texte>
+              )}
               <Bouton
                 genre="secondaire"
                 titre={t('reservation.annuler')}

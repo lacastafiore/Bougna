@@ -264,6 +264,8 @@ export const fr = {
     attente: 'Validez le paiement sur votre téléphone',
     attenteTexte:
       'Saisissez votre code {{moyen}} pour payer {{montant}}. Cette page se met à jour toute seule.',
+    attenteAide:
+      'Rien ne s’affiche sur votre téléphone ? Vous pouvez renoncer et réserver à nouveau. Un débit confirmé ensuite serait remboursé.',
     echec: 'Le paiement n’a pas abouti',
     echecTexte: 'Vérifiez votre solde et votre numéro, puis réessayez.',
     confirmee: 'Réservation confirmée',
@@ -350,6 +352,8 @@ export const fr = {
     relouer: 'Louer à nouveau',
     annuler: 'Annuler la réservation',
     annulerTitre: 'Annuler cette réservation ?',
+    avantAccord: 'Tant que le loueur n’a pas accepté, vous êtes remboursé à 100 %.',
+    avantPaiement: 'Rien n’est payé : vous pouvez renoncer sans frais.',
     garder: 'Garder ma réservation',
     rendu: 'Vous serez remboursé de {{montant}}, soit {{pct}} % du total.',
     nonRendu: 'Le départ est trop proche : cette annulation n’est pas remboursée.',

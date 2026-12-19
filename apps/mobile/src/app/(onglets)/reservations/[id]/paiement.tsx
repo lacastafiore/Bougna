@@ -5,6 +5,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
+import { ErreurApi } from '@/api/erreurs';
 import { CLE_RESERVATIONS, usePaiement, usePayer, useReservation } from '@/api/location';
 import { useMoi } from '@/api/requetes';
 import { useSession } from '@/api/session';
@@ -31,9 +32,15 @@ import { enAttenteOperateur } from '@/outils/reservation';
 export default function PagePaiement() {
   const { t } = useTranslation();
   const router = useRouter();
+  const [renoncer, setRenoncer] = useState(false);
   const { id } = useLocalSearchParams<{ id: string }>();
   const connecte = useSession((s) => s.statut === 'connecte');
   const { data: reservation, error, refetch } = useReservation(id, connecte);
+  const paiementEnvoye = usePayer();
+  // Le serveur clôt la réservation dans la minute ; son refus suffit à le dire.
+  const depassee =
+    paiementEnvoye.error instanceof ErreurApi &&
+    paiementEnvoye.error.code === 'RESERVATION_EXPIREE';
   if (!connecte) return <Redirect href="/reservations" />;
   const page = {
     titre: t('paiement.titre'),
@@ -51,10 +58,10 @@ export default function PagePaiement() {
     );
   }
   const { statut, paiement } = reservation;
-  if (statut !== 'EN_ATTENTE_PAIEMENT') {
+  if (statut !== 'EN_ATTENTE_PAIEMENT' || depassee) {
     return (
       <Ecran {...page}>
-        <Resultat reservation={reservation} />
+        <Resultat reservation={reservation} depassee={depassee} />
       </Ecran>
     );
   }
@@ -69,7 +76,11 @@ export default function PagePaiement() {
       {paiement && enAttenteOperateur(paiement.statut) ? (
         <Attente paiementId={paiement.id} />
       ) : (
-        <Formulaire reservation={reservation} />
+        <Formulaire reservation={reservation} paiement={paiementEnvoye} />
+      )}
+      <Bouton genre="lien" titre={t('paiement.renoncer')} onPress={() => setRenoncer(true)} />
+      {renoncer && (
+        <AnnulerReservation reservation={reservation} onFermer={() => setRenoncer(false)} />
       )}
     </Ecran>
   );
@@ -94,12 +105,16 @@ function Delai({ echeance }: { echeance: string | null }) {
   );
 }
 
-function Formulaire({ reservation }: { reservation: ReponseReservation }) {
+function Formulaire({
+  reservation,
+  paiement,
+}: {
+  reservation: ReponseReservation;
+  paiement: ReturnType<typeof usePayer>;
+}) {
   const { t } = useTranslation();
   const { data: moi } = useMoi();
-  const paiement = usePayer();
   const cle = useCleIdempotence();
-  const [renoncer, setRenoncer] = useState(false);
   const formulaire = useFormulaire<{ moyen: MoyenPaiement; telephone: string | null }>({
     moyen: 'AIRTEL_MONEY',
     telephone: null,
@@ -148,10 +163,6 @@ function Formulaire({ reservation }: { reservation: ReponseReservation }) {
         enCours={paiement.isPending}
         onPress={payer}
       />
-      <Bouton genre="lien" titre={t('paiement.renoncer')} onPress={() => setRenoncer(true)} />
-      {renoncer && (
-        <AnnulerReservation reservation={reservation} onFermer={() => setRenoncer(false)} />
-      )}
     </>
   );
 }
@@ -181,17 +192,24 @@ function Attente({ paiementId }: { paiementId: string }) {
           </Texte>
         )}
       </View>
+      <Texte variante="petit">{t('paiement.attenteAide')}</Texte>
       <BandeauErreur erreur={error} />
     </Carte>
   );
 }
 
-function Resultat({ reservation }: { reservation: ReponseReservation }) {
+function Resultat({
+  reservation,
+  depassee,
+}: {
+  reservation: ReponseReservation;
+  depassee: boolean;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const { id, statut, reponseLoueurAvant } = reservation;
   const detail = { pathname: '/reservations/[id]', params: { id } } as const;
-  if (statut === 'EXPIREE') {
+  if (statut === 'EXPIREE' || depassee) {
     return (
       <EtatVide icone="attente" titre={t('paiement.expiree')} texte={t('paiement.expireeTexte')}>
         <Bouton

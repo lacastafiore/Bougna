@@ -40,14 +40,16 @@ export function ChoixLieu({
     onChoisir(choix);
     onFermer();
   };
-  const localisation = useMutation({
-    mutationFn: localiser,
-    onSuccess: (position) => {
-      if (typeof position === 'string') return;
-      const rayon = lieu.type === 'position' ? lieu.rayon : rayonParDefaut;
-      choisir({ type: 'position', ...position, rayon });
-    },
-  });
+  const localisation = useMutation({ mutationFn: localiser });
+  // Suite donnée à l'appel, et non à la mutation : feuille fermée, elle est oubliée.
+  const autourDeMoi = () =>
+    localisation.mutate(undefined, {
+      onSuccess: (position) => {
+        if (typeof position === 'string') return;
+        const rayon = lieu.type === 'position' ? lieu.rayon : rayonParDefaut;
+        choisir({ type: 'position', ...position, rayon });
+      },
+    });
   const echec = typeof localisation.data === 'string' ? localisation.data : null;
 
   const cherche = simplifier(texte.trim());
@@ -66,7 +68,7 @@ export function ChoixLieu({
         aide={t('lieu.autourDeMoiAide')}
         choisi={lieu.type === 'position'}
         enCours={localisation.isPending}
-        onPress={() => localisation.mutate()}
+        onPress={autourDeMoi}
       />
       {echec && <Bandeau ton="attente">{t(`lieu.${echec}`)}</Bandeau>}
       {lieu.type === 'position' && (

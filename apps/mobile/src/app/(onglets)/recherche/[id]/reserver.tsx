@@ -1,9 +1,9 @@
 import type { ReponseConfig, ReponseFiche, ReponseMoi } from '@bougna/shared';
 import { espaces } from '@bougna/ui';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { ErreurApi } from '@/api/erreurs';
 import { useDevis, useFiche, useReserver } from '@/api/location';
 import { useAjouterRole, useMoi } from '@/api/requetes';
@@ -21,6 +21,7 @@ import { DatesConducteur, estConducteurPret, PermisConducteur } from '@/ecrans/C
 import { PeriodeVehicule } from '@/ecrans/PeriodeVehicule';
 import { Politique, Prix } from '@/ecrans/Prix';
 import type { Criteres } from '@/outils/criteres';
+import { EST_WEB } from '@/outils/config';
 import { depuisIso } from '@/outils/dates';
 import { useFormat } from '@/outils/ecran';
 import { useCleIdempotence } from '@/outils/idempotence';
@@ -137,7 +138,17 @@ function Tunnel({
     setEtape('conducteur');
   };
   const { error } = reservation;
-  const indisponible = error instanceof ErreurApi && error.code === 'VEHICULE_INDISPONIBLE';
+  const indisponible = [error, devis.error].some(
+    (e) => e instanceof ErreurApi && e.code === 'VEHICULE_INDISPONIBLE',
+  );
+  useEffect(() => {
+    if (EST_WEB || etape === 'resume') return;
+    const abonnement = BackHandler.addEventListener('hardwareBackPress', () => {
+      setEtape('resume');
+      return true;
+    });
+    return () => abonnement.remove();
+  }, [etape]);
   const bouton =
     etape === 'resume' ? (
       <Bouton titre={t('commun.continuer')} onPress={avancer} desactive={!prix} />
@@ -167,6 +178,15 @@ function Tunnel({
       }
     >
       <Etapes actuelle={etape} />
+      {/* En haut : sur mobile, le bas de la page est caché par la barre du prix. */}
+      <BandeauErreur erreur={error ?? devis.error} />
+      {indisponible && (
+        <Bouton
+          genre="secondaire"
+          titre={t('tunnel.autres')}
+          onPress={() => router.dismissTo('/recherche')}
+        />
+      )}
       <DeuxColonnes
         principale={
           etape === 'resume' ? (
@@ -210,18 +230,8 @@ function Tunnel({
           <Carte titre={t('prix.titre')}>
             {prix ? (
               <Prix montants={prix} />
-            ) : devis.error ? (
-              <BandeauErreur erreur={devis.error} />
             ) : (
-              <Squelette hauteurs={[24, 24, 40]} />
-            )}
-            <BandeauErreur erreur={error} />
-            {indisponible && (
-              <Bouton
-                genre="secondaire"
-                titre={t('tunnel.autres')}
-                onPress={() => router.dismissTo('/recherche')}
-              />
+              !devis.error && <Squelette hauteurs={[24, 24, 40]} />
             )}
             {etape === 'conducteur' && <Texte variante="petit">{t('tunnel.blocage')}</Texte>}
             {!mobile && bouton}

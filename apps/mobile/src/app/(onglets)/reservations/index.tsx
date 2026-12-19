@@ -2,7 +2,7 @@ import type { EtatReservation } from '@bougna/shared';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useReservations } from '@/api/location';
+import { useReservations, useReservationsAJour } from '@/api/location';
 import { useSession } from '@/api/session';
 import { Bouton } from '@/composants/Bouton';
 import { Ecran } from '@/composants/Ecran';
@@ -28,6 +28,7 @@ export default function MesReservations() {
   const connecte = statut === 'connecte';
   const actif = connecte && espace === 'client';
   const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>('a_venir');
+  useReservationsAJour();
   const requete = useReservations(onglet, actif);
   // À payer tout de suite, sinon le véhicule est libéré : toujours en tête.
   const aPayer = useReservations('a_traiter', actif);

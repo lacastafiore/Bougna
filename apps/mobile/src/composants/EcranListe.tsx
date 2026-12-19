@@ -1,5 +1,5 @@
 import { couleurs, espaces } from '@bougna/ui';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,9 +17,8 @@ interface RequetePaginee<T> {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   isFetchNextPageError: boolean;
-  isRefetching: boolean;
   fetchNextPage: () => unknown;
-  refetch: () => unknown;
+  refetch: () => Promise<unknown>;
 }
 
 /** Liste chargée page par page, sur 1, 2 ou 3 colonnes selon l'écran. */
@@ -40,6 +39,8 @@ export function EcranListe<T extends { id: string }>({
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
   const colonnes = COLONNES[useFormat()];
+  // Seulement au geste de l'utilisateur : les actualisations de fond sont silencieuses.
+  const [tiree, setTiree] = useState(false);
   const { data, error, hasNextPage, isFetchingNextPage, isFetchNextPageError } = requete;
   const connus = new Set<string>();
   // Une location créée entre deux pages décale la suite : pas de doublon.
@@ -50,6 +51,10 @@ export function EcranListe<T extends { id: string }>({
     if (hasNextPage && !isFetchingNextPage) void requete.fetchNextPage();
   };
   const reessayer = () => void requete.refetch();
+  const actualiser = () => {
+    setTiree(true);
+    void requete.refetch().finally(() => setTiree(false));
+  };
   return (
     <FlatList
       // Le nombre de colonnes ne peut pas changer sans recréer la liste.
@@ -84,11 +89,7 @@ export function EcranListe<T extends { id: string }>({
       onEndReached={isFetchNextPageError ? undefined : suite}
       onEndReachedThreshold={0.5}
       refreshControl={
-        <RefreshControl
-          refreshing={requete.isRefetching && !isFetchingNextPage}
-          onRefresh={reessayer}
-          tintColor={couleurs.bleu600}
-        />
+        <RefreshControl refreshing={tiree} onRefresh={actualiser} tintColor={couleurs.bleu600} />
       }
       style={styles.page}
       contentContainerStyle={[

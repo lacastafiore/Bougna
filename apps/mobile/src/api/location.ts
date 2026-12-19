@@ -21,6 +21,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { type Criteres, versParametres } from '@/outils/criteres';
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { decalerMois, versInstant } from '@/outils/dates';
 import type { Periode } from '@/outils/periode';
 import { enAttenteOperateur } from '@/outils/reservation';
@@ -119,6 +121,19 @@ export const useReservation = (id: string, connecte: boolean) =>
         ? INTERROGATION_RESERVATION_MS
         : false,
   });
+
+/**
+ * Les onglets restent montés : y revenir ne recharge rien. L'accord du loueur doit
+ * pourtant s'afficher, donc on actualise ce qui a plus de quelques secondes.
+ */
+export function useReservationsAJour(): void {
+  const requetes = useQueryClient();
+  useFocusEffect(
+    useCallback(() => {
+      void requetes.refetchQueries({ queryKey: CLE_RESERVATIONS, type: 'active', stale: true });
+    }, [requetes]),
+  );
+}
 
 /** Ce qu'une réservation change : les listes, le calendrier et le prix du véhicule. */
 const actualiser = (requetes: QueryClient) =>
