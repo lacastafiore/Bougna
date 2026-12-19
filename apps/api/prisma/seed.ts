@@ -9,7 +9,8 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient, Role, StatutKyc, TypeParametre } from '../src/generated/prisma/client';
+import { PrismaClient, Role, StatutKyc } from '../src/generated/prisma/client';
+import { parametres } from './parametres';
 
 const fichierEnv = resolve(__dirname, '../../../.env');
 if (existsSync(fichierEnv)) {
@@ -74,136 +75,6 @@ const equipements = [
   { libelle: 'Apple CarPlay / Android Auto', icone: 'smartphone' },
   { libelle: 'Toit ouvrant', icone: 'sun' },
   { libelle: 'Sièges enfant', icone: 'baby' },
-];
-
-// Valeurs par défaut des règles de gestion. Les durées sont en minutes,
-// les taux en pourcentage, les montants en XAF.
-const parametres: { cle: string; valeur: string; type: TypeParametre; description: string }[] = [
-  {
-    cle: 'commission.taux',
-    valeur: '15',
-    type: TypeParametre.DECIMAL,
-    description: 'Taux de commission Bougna en %, prélevé sur le montant total (10.2)',
-  },
-  {
-    cle: 'reservation.delai_paiement_minutes',
-    valeur: '15',
-    type: TypeParametre.ENTIER,
-    description: 'Délai de paiement avant expiration de la réservation (RG-05)',
-  },
-  {
-    cle: 'reservation.delai_reponse_loueur_minutes',
-    valeur: '720',
-    type: TypeParametre.ENTIER,
-    description: 'Délai de réponse du loueur en mode sur demande, 12 h (10.3)',
-  },
-  {
-    cle: 'reservation.rappel_loueur_minutes',
-    valeur: '120',
-    type: TypeParametre.ENTIER,
-    description: "Rappel au loueur avant l'échéance de sa réponse, 2 h (US-SYS-02)",
-  },
-  {
-    cle: 'reservation.tampon_minutes',
-    valeur: '120',
-    type: TypeParametre.ENTIER,
-    description: 'Délai tampon de préparation entre deux locations, 2 h (RG-02)',
-  },
-  {
-    cle: 'reservation.prevenance_minutes',
-    valeur: '180',
-    type: TypeParametre.ENTIER,
-    description: 'Délai minimum entre maintenant et le début de location, 3 h (RG-03)',
-  },
-  {
-    cle: 'reservation.duree_min_heures',
-    valeur: '24',
-    type: TypeParametre.ENTIER,
-    description: 'Durée minimale de location (RG-03)',
-  },
-  {
-    cle: 'reservation.duree_max_jours',
-    valeur: '30',
-    type: TypeParametre.ENTIER,
-    description: 'Durée maximale de location (RG-03)',
-  },
-  {
-    cle: 'reservation.tolerance_retour_minutes',
-    valeur: '60',
-    type: TypeParametre.ENTIER,
-    description: 'Tolérance de retard à la restitution sans jour supplémentaire, 1 h (10.2)',
-  },
-  {
-    cle: 'recherche.rayon_km',
-    valeur: '10',
-    type: TypeParametre.ENTIER,
-    description: 'Rayon de recherche par défaut autour de la position (RG-04)',
-  },
-  {
-    cle: 'conducteur.age_min',
-    valeur: '21',
-    type: TypeParametre.ENTIER,
-    description: 'Âge minimum du conducteur si le loueur ne fixe rien (10.6)',
-  },
-  {
-    cle: 'conducteur.anciennete_permis_ans',
-    valeur: '2',
-    type: TypeParametre.ENTIER,
-    description: 'Ancienneté minimale du permis (10.6)',
-  },
-  {
-    cle: 'annonce.photos_min',
-    valeur: '5',
-    type: TypeParametre.ENTIER,
-    description: 'Nombre minimum de photos pour soumettre une annonce (US-LOU-02)',
-  },
-  {
-    cle: 'annonce.photos_max',
-    valeur: '10',
-    type: TypeParametre.ENTIER,
-    description: 'Nombre maximum de photos par annonce (US-LOU-02)',
-  },
-  {
-    cle: 'kyc.alertes_expiration_jours',
-    valeur: '[30,15]',
-    type: TypeParametre.JSON,
-    description: 'Alertes avant expiration des documents du véhicule, J-30 et J-15 (10.6)',
-  },
-  {
-    cle: 'loueur.annulations_avant_suspension',
-    valeur: '3',
-    type: TypeParametre.ENTIER,
-    description: 'Annulations loueur entraînant la suspension (10.4)',
-  },
-  {
-    cle: 'annulation.politique',
-    valeur: JSON.stringify([
-      { delaiMinHeures: 48, remboursementPct: 100 },
-      { delaiMinHeures: 24, remboursementPct: 50 },
-      { delaiMinHeures: 0, remboursementPct: 0 },
-    ]),
-    type: TypeParametre.JSON,
-    description:
-      'Remboursement client selon le délai avant le début ; la part non remboursée est répartie selon la commission (10.4)',
-  },
-  {
-    cle: 'paiement.polling_apres_minutes',
-    valeur: '3',
-    type: TypeParametre.ENTIER,
-    description: 'Vérification auprès du prestataire sans webhook reçu (15.1)',
-  },
-  {
-    cle: 'versement.relances_max',
-    valeur: '3',
-    type: TypeParametre.ENTIER,
-    description: "Relances automatiques d'un versement échoué avant alerte (section 11)",
-  },
-  {
-    cle: 'cgu.version',
-    valeur: '1.0',
-    type: TypeParametre.TEXTE,
-    description: "Version des CGU à accepter à l'inscription (US-GEN-01)",
-  },
 ];
 
 const comptes: {

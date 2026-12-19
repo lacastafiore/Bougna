@@ -1,0 +1,100 @@
+import {
+  StatutAnnonce,
+  StatutKyc,
+  StatutPaiement,
+  StatutReservation,
+  StatutVersement,
+} from '@bougna/shared';
+
+type Transitions<S extends string> = Readonly<Record<S, readonly S[]>>;
+
+/** Section 11. SUSPENDU n'a pas de sortie dans le cahier des charges. */
+export const TRANSITIONS_KYC: Transitions<StatutKyc> = {
+  NON_SOUMIS: ['EN_ATTENTE'],
+  EN_ATTENTE: ['VALIDE', 'REJETE'],
+  REJETE: ['EN_ATTENTE'],
+  VALIDE: ['SUSPENDU'],
+  SUSPENDU: [],
+};
+
+/** Section 11. L'archivage exige aussi l'absence de réservation future. */
+export const TRANSITIONS_ANNONCE: Transitions<StatutAnnonce> = {
+  BROUILLON: ['EN_MODERATION', 'ARCHIVEE'],
+  EN_MODERATION: ['PUBLIEE', 'REFUSEE', 'ARCHIVEE'],
+  PUBLIEE: ['SUSPENDUE', 'ARCHIVEE'],
+  REFUSEE: ['ARCHIVEE'],
+  SUSPENDUE: ['PUBLIEE', 'ARCHIVEE'],
+  ARCHIVEE: [],
+};
+
+/**
+ * Section 11, complétée par les transitions que d'autres sections imposent :
+ * - EN_ATTENTE_PAIEMENT → EXPIREE : RG-05, 21.1 et US-SYS-01 ;
+ * - EN_ATTENTE_LOUEUR / CONFIRMEE → ANNULEE_CLIENT : 10.4 et US-CLI-07 ;
+ * - CONFIRMEE → ANNULEE_LOUEUR : 10.4.
+ * La sortie de EN_LITIGE viendra avec les litiges (V1.1).
+ */
+export const TRANSITIONS_RESERVATION: Transitions<StatutReservation> = {
+  EN_ATTENTE_PAIEMENT: ['EN_ATTENTE_LOUEUR', 'CONFIRMEE', 'EXPIREE'],
+  EN_ATTENTE_LOUEUR: ['CONFIRMEE', 'REFUSEE', 'EXPIREE', 'ANNULEE_CLIENT'],
+  CONFIRMEE: ['EN_COURS', 'ANNULEE_CLIENT', 'ANNULEE_LOUEUR', 'EN_LITIGE'],
+  EN_COURS: ['TERMINEE', 'EN_LITIGE'],
+  TERMINEE: [],
+  ANNULEE_CLIENT: [],
+  ANNULEE_LOUEUR: [],
+  REFUSEE: [],
+  EXPIREE: [],
+  EN_LITIGE: [],
+};
+
+/**
+ * La section 11 ne donne que les statuts ; l'enchaînement suit la séquence 15.1.
+ * INITIE → REUSSI couvre un webhook reçu avant la réponse du prestataire.
+ */
+export const TRANSITIONS_PAIEMENT: Transitions<StatutPaiement> = {
+  INITIE: ['EN_ATTENTE_CONFIRMATION', 'REUSSI', 'ECHOUE', 'EXPIRE'],
+  EN_ATTENTE_CONFIRMATION: ['REUSSI', 'ECHOUE', 'EXPIRE'],
+  REUSSI: ['REMBOURSE', 'REMBOURSE_PARTIEL'],
+  ECHOUE: [],
+  EXPIRE: [],
+  REMBOURSE: [],
+  REMBOURSE_PARTIEL: [],
+};
+
+/** Section 11. ECHOUE → EN_COURS est la relance, limitée par versement.relances_max. */
+export const TRANSITIONS_VERSEMENT: Transitions<StatutVersement> = {
+  PLANIFIE: ['EN_COURS', 'BLOQUE'],
+  EN_COURS: ['EFFECTUE', 'ECHOUE'],
+  ECHOUE: ['EN_COURS'],
+  EFFECTUE: [],
+  BLOQUE: [],
+};
+
+export class TransitionInterdite extends Error {
+  constructor(
+    readonly ancien: string,
+    readonly nouveau: string,
+  ) {
+    super(`Transition interdite : ${ancien} → ${nouveau}`);
+    this.name = 'TransitionInterdite';
+  }
+}
+
+export function transitionAutorisee<S extends string>(
+  transitions: Transitions<S>,
+  ancien: S,
+  nouveau: S,
+): boolean {
+  return transitions[ancien].includes(nouveau);
+}
+
+/** À appeler avant tout changement de statut. */
+export function verifierTransition<S extends string>(
+  transitions: Transitions<S>,
+  ancien: S,
+  nouveau: S,
+): void {
+  if (!transitionAutorisee(transitions, ancien, nouveau)) {
+    throw new TransitionInterdite(ancien, nouveau);
+  }
+}

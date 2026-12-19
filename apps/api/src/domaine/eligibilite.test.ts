@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import {
+  controlerAnnonce,
+  controlerConducteur,
+  controlerEcheance,
+  type DocumentVehicule,
+  estVisible,
+} from './eligibilite';
+import { anneesRevolues } from './temps';
+
+const MAINTENANT = new Date('2027-01-10T09:00:00Z');
+
+describe('visibilité (RG-01)', () => {
+  it('exige une annonce publiée et un loueur validé', () => {
+    expect(estVisible('PUBLIEE', 'VALIDE')).toBe(true);
+    expect(estVisible('SUSPENDUE', 'VALIDE')).toBe(false);
+    expect(estVisible('PUBLIEE', 'SUSPENDU')).toBe(false);
+  });
+});
+
+describe('conducteur (10.6)', () => {
+  const regles = { ageMin: 21, anciennetePermisAns: 2 };
+  const complet = {
+    dateNaissance: '2006-01-10',
+    datePermis: '2025-01-10',
+    photoPermisDeposee: true,
+  };
+  const controler = (modif: object) =>
+    controlerConducteur({ ...complet, ...modif }, MAINTENANT, regles);
+
+  it('accepte 21 ans et 2 ans de permis le jour même', () => {
+    expect(controler({})).toEqual([]);
+  });
+  it('refuse la veille de ces dates', () => {
+    expect(controler({ dateNaissance: '2006-01-11' })).toEqual(['AGE_INSUFFISANT']);
+    expect(controler({ datePermis: '2025-01-11' })).toEqual(['PERMIS_TROP_RECENT']);
+  });
+  it('signale toutes les informations manquantes', () => {
+    expect(
+      controler({ dateNaissance: null, datePermis: undefined, photoPermisDeposee: false }),
+    ).toEqual(['DATE_NAISSANCE_MANQUANTE', 'DATE_PERMIS_MANQUANTE', 'PHOTO_PERMIS_MANQUANTE']);
+  });
+  it('gère une naissance un 29 février', () => {
+    expect(anneesRevolues('2004-02-29', '2025-02-28')).toBe(20);
+    expect(anneesRevolues('2004-02-29', '2025-03-01')).toBe(21);
+  });
+});
+
+describe("soumission d'une annonce (US-LOU-02)", () => {
+  const documents: DocumentVehicule[] = [
+    { type: 'CARTE_GRISE', statut: 'EN_ATTENTE' },
+    { type: 'ASSURANCE', statut: 'VALIDE', dateExpiration: '2027-01-10' },
+    { type: 'VISITE_TECHNIQUE', statut: 'VALIDE', dateExpiration: '2027-06-30' },
+    { type: 'CARTE_EXTINCTEUR', statut: 'VALIDE', dateExpiration: '2027-06-30' },
+  ];
+  const controler = (modif: object) =>
+    controlerAnnonce({ nbPhotos: 5, tarifBasePresent: true, documents, ...modif }, MAINTENANT, {
+      photosMin: 5,
+      photosMax: 10,
+    });
+  const avecAssurance = (modif: object) =>
+    controler({
+      documents: documents.map((d) => (d.type === 'ASSURANCE' ? { ...d, ...modif } : d)),
+    }).documentsManquants;
+
+  it("accepte un dossier complet, assurance valable jusqu'au jour même", () => {
+    expect(controler({})).toMatchObject({ documentsManquants: [], peutEtreSoumise: true });
+  });
+  it.each([
+    [4, false],
+    [10, true],
+    [11, false],
+  ])('%s photos : %s', (nbPhotos, attendu) =>
+    expect(controler({ nbPhotos }).peutEtreSoumise).toBe(attendu),
+  );
+  it('exige un tarif et tous les documents', () => {
+    expect(controler({ tarifBasePresent: false }).peutEtreSoumise).toBe(false);
+    expect(controler({ documents: [] }).documentsManquants).toHaveLength(4);
+  });
+  it('écarte un document expiré, rejeté ou sans date', () => {
+    expect(avecAssurance({ dateExpiration: '2027-01-09' })).toEqual(['ASSURANCE']);
+    expect(avecAssurance({ statut: 'REJETE' })).toEqual(['ASSURANCE']);
+    expect(avecAssurance({ statut: 'EXPIRE' })).toEqual(['ASSURANCE']);
+    expect(avecAssurance({ dateExpiration: null })).toEqual(['ASSURANCE']);
+  });
+});
+
+describe('échéance des documents (US-SYS-04)', () => {
+  it.each([
+    ['2027-02-09', { etat: 'ALERTE', joursRestants: 30 }],
+    ['2027-02-08', { etat: 'VALIDE' }],
+    ['2027-01-25', { etat: 'ALERTE', joursRestants: 15 }],
+    ['2027-01-10', { etat: 'VALIDE' }],
+    ['2027-01-09', { etat: 'EXPIRE' }],
+  ])('expiration le %s', (date, attendu) =>
+    expect(controlerEcheance(date, MAINTENANT, [30, 15])).toEqual(attendu),
+  );
+});
