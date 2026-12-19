@@ -1,0 +1,96 @@
+import type {
+  ReponseAnnonceModeration,
+  ReponseDetailKyc,
+  ReponseDetailModeration,
+  ReponseDossierKyc,
+  ReponsePaginee,
+  ReponseReferentiels,
+} from '@bougna/shared';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { estPerimee } from './client';
+import { api, clientRequetes } from './index';
+
+/** Les deux files à traiter, rangées par domaine de l'API. */
+export type Domaine = 'kyc' | 'vehicles';
+interface Listes {
+  kyc: ReponseDossierKyc;
+  vehicles: ReponseAnnonceModeration;
+}
+interface Details {
+  kyc: ReponseDetailKyc;
+  vehicles: ReponseDetailModeration;
+}
+
+const PAR_PAGE = 20;
+const ACTUALISATION_MS = 60_000;
+
+export function useListe<D extends Domaine>(domaine: D, statut: string, page: number) {
+  return useQuery({
+    queryKey: [domaine, 'liste', statut, page],
+    queryFn: () =>
+      api.appeler<ReponsePaginee<Listes[D]>>(
+        `/admin/${domaine}?${new URLSearchParams({ statut, page: String(page), limit: String(PAR_PAGE) })}`,
+      ),
+    // Change de page sans vider la liste, mais jamais d'un statut à l'autre.
+    placeholderData: (avant, requete) =>
+      requete?.queryKey[2] === statut ? keepPreviousData(avant) : undefined,
+  });
+}
+
+/** Nombre de dossiers à traiter, affiché dans le menu. */
+export function useNombreEnAttente(domaine: Domaine) {
+  const { data } = useQuery({
+    queryKey: [domaine, 'attente'],
+    queryFn: () => api.appeler<ReponsePaginee<unknown>>(`/admin/${domaine}?limit=1`),
+    select: ({ meta }) => meta.total,
+    refetchInterval: ACTUALISATION_MS,
+  });
+  return data;
+}
+
+/**
+ * Chaque lecture est journalisée par l'API et donne des liens valables quelques
+ * minutes : le dossier n'est ni gardé en mémoire, ni relu sans raison.
+ */
+export function useDetail<D extends Domaine>(domaine: D, id: string) {
+  return useQuery({
+    queryKey: [domaine, 'detail', id],
+    queryFn: () => api.appeler<Details[D]>(`/admin/${domaine}/${id}`),
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+export function useReferentiels() {
+  return useQuery({
+    queryKey: ['referentiels'],
+    queryFn: () => api.appeler<ReponseReferentiels>('/references', { publique: true }),
+    staleTime: Infinity,
+  });
+}
+
+export interface Decision {
+  /** Suite de l'adresse, par exemple « approve » ou « documents/…/reject ». */
+  action: string;
+  corps?: object;
+}
+
+/**
+ * Décision sur un dossier. Un conflit (409) veut dire qu'il a changé pendant
+ * l'examen : il est relu aussi, pour montrer son état actuel.
+ */
+export function useDecision(domaine: Domaine, id: string) {
+  return useMutation({
+    mutationFn: ({ action, corps }: Decision) =>
+      api.appeler<null>(`/admin/${domaine}/${id}/${action}`, { methode: 'POST', corps }),
+    onSettled: (_, erreur) => {
+      if (erreur && !estPerimee(erreur)) return;
+      // Les deux files : l'identité du loueur est aussi affichée sur ses annonces.
+      return clientRequetes.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey[0] === 'kyc' || queryKey[0] === 'vehicles',
+      });
+    },
+  });
+}

@@ -53,6 +53,9 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - Mobile login from a page: `seConnecter(router, page)` remembers where to return. Open a booking from another tab with `{ withAnchor: true }`, so that "back" leads to the list. Once logged in, `ApresConnexion` uses `dismissTo`, not a redirect, so the page is not stacked twice. Tabs stay mounted: booking screens call `useReservationsAJour()` to refresh when they regain focus.
 - Mobile loueur (lot 3): hooks in `api/loueur.ts`, calendar rules in `outils/calendrier.ts` (whole Libreville days; both calendars share `composants/Mois.tsx`), listing states in `outils/annonce.ts` (`SUSPENDUE` is shown as pause, expired document or blocked, from `origineSuspension`). Bookings share their routes: `reservations/[id]` renders `ReservationLoueur` when `vuePar` is `loueur`. A booking is re-read each time it opens and polled while the other party has to act (`attendAutrePartie`). A `TERMINEE` booking only occupies past days, since the car may come back early.
 - `GET /owner/payouts/export` returns the payouts as CSV (BOM, `;`, Libreville time); a partial amount (cancelled booking) is always labelled as such there and in the app, next to the refund percentage and the full amount; the app exports it through `outils/partage.ts` (iOS share sheet), `partage.android.ts` (save, open or send: Android's share sheet cannot save; saving goes through the folder picker because `expo-intent-launcher` does not return a usable URI; never import it elsewhere) or `partage.web.ts` (download). Business limits the app displays (photos, minimum age, cancellations before suspension) come from `/config`.
+- Admin (`apps/admin/src/`, client components only): `api/` (client, session store, TanStack Query hooks), `composants/`, `ecrans/` (one per ADM screen), `outils/` (pure, tested), `i18n/fr.ts` (every text), one `app/global.css` (colours from `@bougna/ui` as CSS variables). `Cadre` renders nothing before the API confirms the session, and shows the login form in place, so the address is kept. The refresh token is only in the httpOnly cookie.
+- Admin screens: declare each one with its roles in `outils/acces.ts` (the API stays the real control). The filter, page and open file live in the address (`useFiltre`). Decisions go through `composants/Decision.tsx`, built from `outils/actions.ts`; a 409 means the file changed, so it is re-read and the decision must be prepared again. Files with documents are never cached or re-read in the background: each read is logged and its links last 5 minutes.
+- `next.config.ts` takes only `NEXT_PUBLIC_API_URL` from the root `.env`.
 - `pnpm dev:valider` (`apps/api/prisma/valider.ts`) stands in for the back office in development: through the local API, it approves pending identity documents and listings, then sends the payouts due.
 - `pnpm db:demo` (`apps/api/prisma/demo.ts`) publishes 12 vehicles with generated illustrations, owned by `loueur@bougna.test`.
 - `apps/mobile/metro.config.js` loads the root `.env`; only `EXPO_PUBLIC_*` reaches the bundle. In development on a phone, `localhost` in the API address is replaced by the address of the Expo server.
@@ -165,6 +168,12 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Position du véhicule : ville et quartier, adresse écrite, et un bouton facultatif « Utiliser ma position actuelle » ; sinon, l'annonce est placée au centre du quartier.
 - Calendrier du loueur : blocage par journées entières ; un jour déjà touché par une réservation ne peut pas être bloqué ; débloquer libère toute la période.
 - Export CSV des versements, lisible dans Excel, disponible dès le MVP (LOU-05).
+
+## Arbitrages validés (ÉTAPE 6)
+
+- L'ÉTAPE 6 est livrée en deux lots : connexion, ADM-01 (identités) et ADM-02 (annonces) ; puis ADM-03 (réservations, paiements, versements) et ADM-05 (paramètres).
+- Chaque rôle ne voit que ses écrans : modérateur (identités, annonces), finance (transactions, versements), administrateur (tout, dont les paramètres).
+- Écran Transactions : quatre totaux sur la période filtrée (volume, commission, part des loueurs, reste à verser), sans graphique.
 
 ## Références
 

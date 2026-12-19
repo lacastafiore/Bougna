@@ -1,0 +1,111 @@
+'use client';
+
+import type { ReponseMoi } from '@bougna/shared';
+import { QueryClientProvider, useMutation } from '@tanstack/react-query';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { type ReactNode, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import '@/i18n';
+import { clientRequetes } from '@/api';
+import { ErreurReseau } from '@/api/client';
+import { useNombreEnAttente } from '@/api/requetes';
+import { demarrerSession, fermerSession, useSession } from '@/api/session';
+import { type EcranAdmin, ecranDe, ecransPermis, rolesAgent } from '@/outils/acces';
+import { messageErreur } from '@/outils/messages';
+import { annoncer, Annonces } from './Annonces';
+import { Connexion } from './Connexion';
+import { Chargement, EtatErreur } from './Elements';
+import { Icone } from './Icone';
+import { Logo } from './Logo';
+
+const INJOIGNABLE = new ErreurReseau();
+
+/** Rien ne s'affiche avant que l'API ait confirmé la session et les rôles. */
+export function Cadre({ children }: { children: ReactNode }) {
+  const { statut, moi } = useSession();
+  useEffect(() => void demarrerSession(), []);
+  return (
+    <QueryClientProvider client={clientRequetes}>
+      {statut === 'chargement' && <Chargement />}
+      {statut === 'injoignable' && (
+        <EtatErreur erreur={INJOIGNABLE} reessayer={() => void demarrerSession()} />
+      )}
+      {statut === 'visiteur' && <Connexion />}
+      {statut === 'connecte' && moi && <Espace moi={moi}>{children}</Espace>}
+      <Annonces />
+    </QueryClientProvider>
+  );
+}
+
+function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
+  const { t } = useTranslation();
+  const ecran = ecranDe(usePathname());
+  const permis = ecransPermis(moi.roles);
+  const sortie = useMutation({
+    mutationFn: fermerSession,
+    onError: (erreur) => annoncer(messageErreur(erreur)),
+  });
+  return (
+    <div className="espace">
+      <aside className="menu">
+        <Link href="/" className="menu-logo" aria-label="Bougna">
+          <Logo />
+        </Link>
+        <nav aria-label={t('navigation.principale')}>
+          {permis.map((lien) => (
+            <LienMenu key={lien.cle} ecran={lien} actif={lien === ecran} />
+          ))}
+        </nav>
+        <div className="menu-pied">
+          <p>
+            {t('navigation.connecte')}
+            <b>
+              {moi.prenom} {moi.nom}
+            </b>
+            {rolesAgent(moi.roles)
+              .map((role) => t(`roles.${role}`))
+              .join(', ')}
+          </p>
+          <button
+            type="button"
+            onClick={() => sortie.mutate()}
+            disabled={sortie.isPending}
+            aria-label={t('commun.seDeconnecter')}
+            title={t('commun.seDeconnecter')}
+          >
+            <Icone nom="sortie" />
+            <span>{t('commun.seDeconnecter')}</span>
+          </button>
+        </div>
+      </aside>
+      <main className="contenu">
+        {ecran && !permis.includes(ecran) ? (
+          <p className="etat" role="alert">
+            {t('erreurs.accesRefuse')}
+          </p>
+        ) : (
+          children
+        )}
+      </main>
+    </div>
+  );
+}
+
+const FILES = { identites: 'kyc', annonces: 'vehicles' } as const;
+
+function LienMenu({ ecran, actif }: { ecran: EcranAdmin; actif: boolean }) {
+  const { t } = useTranslation();
+  const nombre = useNombreEnAttente(FILES[ecran.cle]);
+  return (
+    <Link href={ecran.chemin} aria-current={actif ? 'page' : undefined}>
+      <Icone nom={ecran.cle} />
+      <span>{t(`navigation.${ecran.cle}`)}</span>
+      {!!nombre && (
+        <span className="compteur" title={t('navigation.aTraiter', { nombre })}>
+          {nombre}
+        </span>
+      )}
+    </Link>
+  );
+}
