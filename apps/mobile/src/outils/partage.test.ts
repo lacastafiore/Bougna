@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exporterCsv } from './partage.android';
 
-const { ecrits, pannes, lancer, partager } = vi.hoisted(() => ({
+const { ecrits, choisir, lancer, pannes } = vi.hoisted(() => ({
   ecrits: new Map<string, string>(),
-  pannes: new Set<string>(),
+  choisir: vi.fn(),
   lancer: vi.fn(),
-  partager: vi.fn(),
+  pannes: { ecriture: false },
 }));
-vi.mock('expo-file-system', () => ({
-  Paths: { cache: 'cache' },
-  FileMode: { Truncate: 'wt' },
-  File: class {
+vi.mock('expo-file-system', () => {
+  class File {
     uri: string;
     contentUri: string;
     constructor(...parties: string[]) {
@@ -18,57 +16,58 @@ vi.mock('expo-file-system', () => ({
       this.contentUri = `content://${this.uri}`;
     }
     write(contenu: string) {
-      if (pannes.has('write')) throw new Error('write');
+      if (pannes.ecriture) throw new Error('écriture');
       ecrits.set(this.uri, contenu);
-    }
-    open() {
-      if (pannes.has('open')) throw new Error('open');
-      return {
-        writeBytes: (octets: Uint8Array) =>
-          ecrits.set(this.uri, new TextDecoder('utf-8', { ignoreBOM: true }).decode(octets)),
-        close: () => undefined,
-      };
     }
     delete() {
       ecrits.delete(this.uri);
     }
-  },
-}));
-vi.mock('expo-intent-launcher', () => ({
-  ResultCode: { Success: -1 },
-  startActivityAsync: lancer,
-}));
-vi.mock('expo-sharing', () => ({ shareAsync: partager }));
+  }
+  const dossier = {
+    createFile: (nom: string) => {
+      ecrits.set(`dossier/${nom}`, '');
+      return new File('dossier', nom);
+    },
+  };
+  return {
+    File,
+    Paths: { cache: 'cache' },
+    Directory: {
+      pickDirectoryAsync: async (depart: string) => {
+        await choisir(depart);
+        return dossier;
+      },
+    },
+  };
+});
+vi.mock('expo-intent-launcher', () => ({ startActivityAsync: lancer }));
+vi.mock('expo-sharing', () => ({ shareAsync: vi.fn() }));
 
 describe('export sur Android', () => {
   beforeEach(() => {
     ecrits.clear();
-    pannes.clear();
+    pannes.ecriture = false;
+    choisir.mockReset();
     lancer.mockReset();
   });
 
-  it('écrit le relevé là où l’utilisateur a choisi', async () => {
-    lancer.mockResolvedValue({ resultCode: -1, data: 'content://documents/1' });
-    expect(await exporterCsv('enregistrer', 'v.csv', '\ufeffé;b')).toBe('fait');
-    expect([...ecrits]).toEqual([['content://documents/1', '\ufeffé;b']]);
-  });
-
-  it('essaie une autre écriture, puis ne laisse pas de fichier vide', async () => {
-    const alerte = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    lancer.mockResolvedValue({ resultCode: -1, data: 'content://documents/1' });
-    pannes.add('open');
+  it('écrit le relevé dans le dossier choisi', async () => {
     expect(await exporterCsv('enregistrer', 'v.csv', 'a;b')).toBe('fait');
-    expect([...ecrits]).toEqual([['content://documents/1', 'a;b']]);
-    pannes.add('write');
-    await expect(exporterCsv('enregistrer', 'v.csv', 'a;b')).rejects.toThrow('write');
-    expect(ecrits.size).toBe(0);
-    expect(alerte).toHaveBeenCalledOnce();
+    expect([...ecrits]).toEqual([['dossier/v.csv', 'a;b']]);
   });
 
   it('n’écrit rien si l’utilisateur renonce', async () => {
-    lancer.mockResolvedValue({ resultCode: 0 });
+    choisir.mockRejectedValue(new Error('The file picker was cancelled by the user'));
     expect(await exporterCsv('enregistrer', 'v.csv', 'a;b')).toBe('annule');
     expect(ecrits.size).toBe(0);
+  });
+
+  it('ne laisse pas de fichier vide après un échec', async () => {
+    const alerte = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    pannes.ecriture = true;
+    await expect(exporterCsv('enregistrer', 'v.csv', 'a;b')).rejects.toThrow('écriture');
+    expect(ecrits.size).toBe(0);
+    expect(alerte).toHaveBeenCalledOnce();
   });
 
   it('ouvre le fichier, ou signale qu’aucune application ne le peut', async () => {

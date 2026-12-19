@@ -1,5 +1,5 @@
-import { File, FileMode, Paths } from 'expo-file-system';
-import { ResultCode, startActivityAsync } from 'expo-intent-launcher';
+import { Directory, File, Paths } from 'expo-file-system';
+import { startActivityAsync } from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
 import type { ActionExport, ResultatExport } from './partage.types';
 
@@ -7,6 +7,8 @@ import type { ActionExport, ResultatExport } from './partage.types';
 export const ACTIONS_EXPORT: readonly ActionExport[] = ['enregistrer', 'ouvrir', 'partager'];
 
 const TYPE = 'text/csv';
+/** Dossier proposé en premier : Android refuse de donner accès à tout Téléchargements. */
+const DOCUMENTS = 'content://com.android.externalstorage.documents/document/primary%3ADocuments';
 const LECTURE_AUTORISEE = 1; // Intent.FLAG_GRANT_READ_URI_PERMISSION
 
 export async function exporterCsv(
@@ -22,40 +24,38 @@ export async function exporterCsv(
   return 'fait';
 }
 
-/** L'utilisateur choisit le dossier dans l'écran d'Android ; aucune permission n'est demandée. */
+/**
+ * L'utilisateur choisit un dossier ; aucune permission n'est demandée. Ne pas utiliser
+ * CREATE_DOCUMENT : expo-intent-launcher ne rend pas l'adresse du fichier créé.
+ */
 async function enregistrer(nom: string, contenu: string): Promise<ResultatExport> {
-  const { resultCode, data } = await startActivityAsync('android.intent.action.CREATE_DOCUMENT', {
-    type: TYPE,
-    category: 'android.intent.category.OPENABLE',
-    extra: { 'android.intent.extra.TITLE': nom },
-  });
-  if (resultCode !== ResultCode.Success || !data) return 'annule';
-  await remplir(new File(data), contenu);
-  return 'fait';
+  let dossier: Directory;
+  try {
+    dossier = await Directory.pickDirectoryAsync(DOCUMENTS);
+  } catch (erreur) {
+    if (estRenoncement(erreur)) return 'annule';
+    throw signaler(erreur);
+  }
+  let fichier: File | undefined;
+  try {
+    // Si le nom est déjà pris, Android numérote : « versements-bougna (1).csv ».
+    fichier = dossier.createFile(nom, TYPE);
+    await fichier.write(contenu);
+    return 'fait';
+  } catch (erreur) {
+    if (fichier) supprimer(fichier);
+    throw signaler(erreur);
+  }
 }
 
-/**
- * Android vient de créer le fichier, vide. On écrit directement dedans : File.write vérifie
- * d'abord qu'il existe et, si le fournisseur de documents répond mal, refuse d'écrire.
- */
-async function remplir(fichier: File, contenu: string): Promise<void> {
-  try {
-    const acces = fichier.open(FileMode.Truncate);
-    try {
-      await acces.writeBytes(new TextEncoder().encode(contenu));
-    } finally {
-      acces.close();
-    }
-  } catch (directe) {
-    try {
-      await fichier.write(contenu);
-    } catch (simple) {
-      // L'écran n'affiche qu'un message général : la cause est dans la console.
-      console.warn('Export CSV, écriture impossible :', String(directe), '/', String(simple));
-      supprimer(fichier);
-      throw simple;
-    }
-  }
+const estRenoncement = (erreur: unknown): boolean =>
+  (erreur as { code?: unknown } | null)?.code === 'ERR_PICKER_CANCELLED' ||
+  String(erreur).includes('cancelled by the user');
+
+/** L'écran n'affiche qu'un message général : la cause est dans la console. */
+function signaler(erreur: unknown): unknown {
+  console.warn('Export CSV, enregistrement impossible :', String(erreur));
+  return erreur;
 }
 
 /** Ne laisse pas de fichier vide derrière un échec. */
@@ -63,7 +63,7 @@ function supprimer(fichier: File): void {
   try {
     fichier.delete();
   } catch {
-    // Rien de plus à faire : l'utilisateur voit déjà l'erreur d'écriture.
+    // Rien de plus à faire : l'utilisateur voit déjà l'erreur d'enregistrement.
   }
 }
 

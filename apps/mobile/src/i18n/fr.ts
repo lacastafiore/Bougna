@@ -654,7 +654,8 @@ export const fr = {
       'Client remboursé à {{pct}} %. Votre part, au lieu de {{montant}} pour la location complète.',
     exporter: 'Exporter (CSV)',
     exportTitre: 'Exporter vos versements',
-    exportTexte: 'Le fichier CSV se lit dans un tableur, comme Excel ou Google Sheets.',
+    exportTexte:
+      'Le fichier CSV se lit dans un tableur, comme Excel ou Google Sheets. Pour l’enregistrer, choisissez un dossier, par exemple Documents : Android refuse l’accès direct à Téléchargements.',
     exportActions: {
       enregistrer: 'Enregistrer sur le téléphone',
       ouvrir: 'Ouvrir dans un tableur',
