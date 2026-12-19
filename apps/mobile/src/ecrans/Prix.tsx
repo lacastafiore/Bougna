@@ -1,0 +1,91 @@
+import type { PolitiqueAnnulation, ReponseDevis } from '@bougna/shared';
+import { couleurs, espaces } from '@bougna/ui';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
+import { Texte } from '@/composants/Texte';
+import { nommerJours } from '@/outils/messages';
+import { formaterMontant } from '@/outils/montants';
+import { regrouperTarifs } from '@/outils/periode';
+import { lignesPolitique } from '@/outils/reservation';
+
+type Montants = Pick<
+  ReponseDevis,
+  'nbJours' | 'montantLocation' | 'montantOptions' | 'montantTotal' | 'caution'
+> & { detail?: ReponseDevis['detail'] };
+
+/** Prix calculé par le serveur ; la caution n'y entre pas (10.2). */
+export function Prix({
+  montants: { detail, nbJours, montantLocation, montantOptions, montantTotal, caution },
+}: {
+  montants: Montants;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: espaces.s }}>
+      {detail ? (
+        regrouperTarifs(detail).map(({ prixJour, jours }) => (
+          <LignePrix
+            key={prixJour}
+            libelle={t('prix.ligne', {
+              prix: formaterMontant(prixJour),
+              jours: nommerJours(jours),
+            })}
+            montant={prixJour * jours}
+          />
+        ))
+      ) : (
+        <LignePrix libelle={nommerJours(nbJours)} montant={montantLocation} />
+      )}
+      {montantOptions > 0 && <LignePrix libelle={t('prix.options')} montant={montantOptions} />}
+      <View style={[styles.ligne, styles.total]}>
+        <Texte variante="fort">{t('prix.total')}</Texte>
+        <Texte variante="sousTitre" accessibilityRole="none">
+          {formaterMontant(montantTotal)}
+        </Texte>
+      </View>
+      <Texte variante="petit">
+        {caution > 0
+          ? t('prix.caution', { montant: formaterMontant(caution) })
+          : t('prix.sansCaution')}
+      </Texte>
+    </View>
+  );
+}
+
+function LignePrix({ libelle, montant }: { libelle: string; montant: number }) {
+  return (
+    <View style={styles.ligne}>
+      <Texte style={{ flexShrink: 1 }}>{libelle}</Texte>
+      <Texte couleur="encre900">{formaterMontant(montant)}</Texte>
+    </View>
+  );
+}
+
+/** Conditions d'annulation, lues dans les paramètres ou figées sur la réservation (10.4). */
+export function Politique({ politique }: { politique: PolitiqueAnnulation }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: espaces.xs }}>
+      {lignesPolitique(politique).map((ligne) => {
+        const { cas, heures, pct } = ligne;
+        const jusqua = ligne.cas === 'entre' ? ligne.jusqua : 0;
+        const rendu = pct > 0 ? t('prix.rendu', { pct }) : t('prix.nonRendu');
+        return (
+          <Texte key={`${cas}${heures}`}>
+            {t(`prix.politique.${cas}`, { heures, jusqua, rendu })}
+          </Texte>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  ligne: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: espaces.m,
+  },
+  total: { paddingTop: espaces.s, borderTopWidth: 1, borderTopColor: couleurs.trait },
+});

@@ -1,7 +1,7 @@
 import { type Inscription, type ReponseInscription, schemaInscription } from '@bougna/shared';
 import { couleurs, espaces, rayons } from '@bougna/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@/api';
@@ -15,6 +15,7 @@ import { Champ, type ChampProps } from '@/composants/Champ';
 import { Ecran } from '@/composants/Ecran';
 import { Icone } from '@/composants/Icone';
 import { Texte } from '@/composants/Texte';
+import { ApresConnexion } from '@/ecrans/ApresConnexion';
 import { useFormulaire } from '@/outils/formulaire';
 import { useInscription } from '@/outils/memoire';
 
@@ -72,7 +73,7 @@ export default function PageInscription() {
       }
     },
   });
-  if (connecte) return <Redirect href="/" />;
+  if (connecte) return <ApresConnexion />;
 
   const envoyer = () => {
     // Sans la version des CGU, l'acceptation ne vaut rien : on la redemande.

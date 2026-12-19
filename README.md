@@ -38,6 +38,7 @@ cp .env.example .env        # PowerShell : Copy-Item .env.example .env
 pnpm infra:up               # PostgreSQL + PostGIS, Redis, MinIO
 pnpm db:migrate             # crée les tables
 pnpm db:seed                # villes, catégories, équipements, paramètres, comptes de test
+pnpm db:demo                # facultatif : 12 véhicules de démonstration
 ```
 
 Vérifier que les services sont prêts : `docker compose -f infra/docker-compose.yml ps` doit montrer
@@ -48,12 +49,13 @@ Vérifier que les services sont prêts : `docker compose -f infra/docker-compose
 Le schéma Prisma est dans [`apps/api/prisma/schema.prisma`](apps/api/prisma/schema.prisma) et les
 migrations dans `apps/api/prisma/migrations/`.
 
-| Commande          | Effet                                                                            |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `pnpm db:migrate` | Applique les migrations ; après une modification du schéma, en crée une nouvelle |
-| `pnpm db:seed`    | Remplit les référentiels et crée les comptes de test (rejouable)                 |
-| `pnpm db:reset`   | Vide la base et rejoue toutes les migrations (puis relancer le seed)             |
-| `pnpm db:studio`  | Ouvre Prisma Studio pour explorer les données                                    |
+| Commande          | Effet                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm db:migrate` | Applique les migrations ; après une modification du schéma, en crée une nouvelle             |
+| `pnpm db:seed`    | Remplit les référentiels et crée les comptes de test (rejouable)                             |
+| `pnpm db:demo`    | Ajoute 12 véhicules publiés au compte `loueur@bougna.test` (rejouable, jamais en production) |
+| `pnpm db:reset`   | Vide la base et rejoue toutes les migrations (puis relancer le seed et la démonstration)     |
+| `pnpm db:studio`  | Ouvre Prisma Studio pour explorer les données                                                |
 
 Comptes de test créés par le seed, tous avec le mot de passe `SEED_MOT_DE_PASSE` du `.env` :
 

@@ -48,6 +48,10 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - Mobile (`apps/mobile/src/`): `api/` (HTTP client, session, TanStack Query hooks), `composants/` (UI kit), `ecrans/` (content shared by several routes), `outils/`, `i18n/fr.ts` (every text; none in the components), `app/` (routes). Colours, spacing and fonts come from `@bougna/ui`.
 - Mobile session: access token in memory only; refresh token in SecureStore, or in the httpOnly cookie on the web. All calls go through `api.appeler`, which renews the token once for concurrent 401s and throws `ErreurApi` (refused) or `ErreurReseau` (no answer). Requests use XMLHttpRequest because Expo's `fetch` rejects `{ uri }` files in a FormData.
 - Mobile layout: `useFormat()` gives mobile / tablette (≥ 768 px) / bureau (≥ 1024 px). `Navigation` replaces the tab bar; each tab must be declared in `(onglets)/_layout.tsx`. Never put a phone number or any personal data in a route.
+- Mobile search: the current place, dates and filters live in the in-memory store of `outils/recherche.ts` (`useRecherche`, `modifierRecherche`), shared by home, catalogue, vehicle page and booking; a position never goes into a route. Dates are sent on whole hours (`versInstant`): one extra millisecond adds a billed day. Dates are always shown in Libreville time through `outils/dates.ts`.
+- Mobile booking: prices come only from the quote or the booking (`ecrans/Prix.tsx`), never computed in the app. Use `useCleIdempotence` for bookings and payments (same key while the request is unchanged). The payment result comes from polling `usePaiement`; the countdown is only informative.
+- Mobile login from a page: `seConnecter(router, page)` remembers where to return. Open a booking from another tab with `{ withAnchor: true }`, so that "back" leads to the list.
+- `pnpm db:demo` (`apps/api/prisma/demo.ts`) publishes 12 vehicles with generated illustrations, owned by `loueur@bougna.test`.
 - `apps/mobile/metro.config.js` loads the root `.env`; only `EXPO_PUBLIC_*` reaches the bundle. In development on a phone, `localhost` in the API address is replaced by the address of the Expo server.
 - Out of MVP and absent from the schema: agence, option, avis, conversation/message, litige, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
 
@@ -150,6 +154,10 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Écrans loueur ajoutés au MVP : LOU-05 (revenus et moyen d'encaissement, lot 3) et LOU-07 (pièce d'identité, lot 1). LOU-01 (tableau de bord) reste en V1.1.
 - Suppression de compte depuis le profil, avec mot de passe : compte anonymisé, refusée si une location, un remboursement ou un versement est en cours.
 - CGU : page provisoire, jusqu'au texte définitif (`cgu.texte` dans `i18n/fr.ts` et paramètre `cgu.version`).
+- Lieu de prise et de retour : celui du véhicule (quartier, ville), non modifiable par le client ; l'adresse exacte est donnée après confirmation.
+- Remise du véhicule : le client confirme « J'ai reçu le véhicule » depuis sa réservation, à partir du jour du départ ; la confirmation du loueur arrive au lot 3.
+- Hors ligne : les réservations déjà affichées restent lisibles tant que l'application est ouverte ; rien n'est enregistré sur l'appareil.
+- Véhicules de démonstration : illustrations générées, pas de photos.
 
 ## Références
 

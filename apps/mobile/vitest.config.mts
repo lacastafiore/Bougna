@@ -14,7 +14,10 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     coverage: {
-      include: ['src/api/{client,erreurs,espace}.ts', 'src/outils/{dates,messages}.ts'],
+      include: [
+        'src/api/{client,erreurs,espace}.ts',
+        'src/outils/{criteres,dates,messages,montants,periode,reservation}.ts',
+      ],
       thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
     },
   },

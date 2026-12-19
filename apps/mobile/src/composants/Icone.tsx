@@ -15,6 +15,39 @@ const traces = {
       <Circle cx="17" cy="19" r="2" />
     </>
   ),
+  recherche: (
+    <>
+      <Circle cx="11" cy="11" r="7" />
+      <Path d="M21 21l-4.3-4.3" />
+    </>
+  ),
+  calendrier: (
+    <>
+      <Rect x="3" y="4" width="18" height="18" rx="2" />
+      <Path d="M3 10h18M8 2v4M16 2v4" />
+    </>
+  ),
+  lieu: (
+    <>
+      <Path d="M12 22s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z" />
+      <Circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
+  cible: (
+    <>
+      <Circle cx="12" cy="12" r="7" />
+      <Path d="M12 2v5M12 17v5M2 12h5M17 12h5" />
+    </>
+  ),
+  filtres: <Path d="M4 6h16M7 12h10M10 18h4" />,
+  boite: <Path d="M6 5v14M12 5v14M18 5v7M6 12h12" />,
+  carburant: (
+    <Path d="M4 21V5a2 2 0 012-2h6a2 2 0 012 2v16M3 21h12M7 8h4M14 11h2a2 2 0 012 2v3a1.5 1.5 0 003 0V9l-3-3" />
+  ),
+  route: <Path d="M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3" />,
+  telephone: (
+    <Path d="M6 3h4l2 5-3 2a12 12 0 005 5l2-3 5 2v4a2 2 0 01-2 2A17 17 0 014 5a2 2 0 012-2z" />
+  ),
   profil: (
     <>
       <Circle cx="12" cy="8" r="4" />

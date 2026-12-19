@@ -12,18 +12,26 @@ import { familles, Texte } from './Texte';
 
 interface Onglet {
   href: Href & string;
-  titre: 'navigation.accueil' | 'navigation.annonces' | 'navigation.profil';
+  titre: `navigation.${'accueil' | 'recherche' | 'reservations' | 'annonces' | 'profil'}`;
   icone: NomIcone;
 }
 
 const PROFIL: Onglet = { href: '/profil', titre: 'navigation.profil', icone: 'profil' };
 const ONGLETS: Record<Espace, Onglet[]> = {
-  client: [{ href: '/', titre: 'navigation.accueil', icone: 'accueil' }, PROFIL],
+  client: [
+    { href: '/', titre: 'navigation.accueil', icone: 'accueil' },
+    { href: '/recherche', titre: 'navigation.recherche', icone: 'recherche' },
+    { href: '/reservations', titre: 'navigation.reservations', icone: 'calendrier' },
+    PROFIL,
+  ],
   loueur: [{ href: '/annonces', titre: 'navigation.annonces', icone: 'voiture' }, PROFIL],
 };
 
 const estActif = (href: string, chemin: string) =>
   href === '/' ? chemin === '/' : chemin === href || chemin.startsWith(`${href}/`);
+
+/** Sur mobile, la barre du prix remplace la navigation (maquettes de la fiche et du tunnel). */
+const PLEIN_ECRAN = /^\/recherche\/.|\/paiement$/;
 
 /** Barre basse sur mobile, rail sur tablette, menu complet sur ordinateur. */
 export function Navigation() {
@@ -33,6 +41,7 @@ export function Navigation() {
   const espace = useSession((s) => s.espace);
   const { top, bottom, left } = useSafeAreaInsets();
   const bas = format === 'mobile';
+  if (bas && PLEIN_ECRAN.test(chemin)) return null;
   const marges = bas
     ? { paddingBottom: bottom + espaces.xs }
     : { paddingTop: top + espaces.xl, paddingLeft: left + (format === 'bureau' ? espaces.l : 0) };
