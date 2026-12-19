@@ -1,6 +1,6 @@
 /**
- * Tokens de base relevés dans les maquettes (docs/maquettes/*.html).
- * Le design system complet (composants, typographie, espacements) arrive à l'ÉTAPE 5.
+ * Design tokens relevés dans les maquettes (docs/maquettes/*.html), communs à
+ * l'application mobile et au back-office (section 17).
  */
 export const couleurs = {
   bleu50: '#EAF3FF',
@@ -15,10 +15,15 @@ export const couleurs = {
   papier: '#FBFAF8',
   carte: '#FFFFFF',
   trait: '#E8E3DE',
+  ambre50: '#FFF4E0',
   ambre500: '#F5A623',
-  vert500: '#1E9E6B',
+  ambre700: '#8F5A06',
   vert50: '#E7F7F0',
+  vert500: '#1E9E6B',
+  vert700: '#13734D',
+  rouge50: '#FDECEC',
   rouge500: '#E5484D',
+  rouge700: '#B42328',
 } as const;
 
 export const polices = {
@@ -26,6 +31,14 @@ export const polices = {
   texte: 'Inter',
 } as const;
 
-export const rayons = {
-  carte: 16,
-} as const;
+export const espaces = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 } as const;
+
+export const rayons = { champ: 12, carte: 16, pastille: 999 } as const;
+
+/** Points de rupture (section 17) : tablette dès 768 px, bureau dès 1024 px. */
+export const seuils = { tablette: 768, bureau: 1024 } as const;
+
+/** Taille minimale d'une zone à toucher. */
+export const CIBLE_TACTILE = 44;
+
+export const OMBRE = '0 1px 2px rgba(36,30,28,0.04), 0 8px 24px -12px rgba(36,30,28,0.16)';

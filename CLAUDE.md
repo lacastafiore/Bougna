@@ -44,6 +44,11 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - `@Idempotent()` requires the `Idempotency-Key` header and replays the stored response. Payout account numbers are encrypted with `CHIFFREMENT_SECRET` and never returned.
 - Integration test files run in parallel on one database: do not change settings or run `TraitementsService` outside `paiements.int.test.ts`.
 - Integration tests (`apps/api/test/*.int.test.ts`, `pnpm test:integration`) boot the whole API against PostgreSQL and Redis, in a `bougna_test_integration` database recreated on each run; storage and messages are faked. One file: `pnpm --filter @bougna/api exec vitest run --config vitest.integration.config.mts test/auth.int.test.ts`.
+- Account deletion (`POST /me/delete`, `suppression.service.ts`) anonymises the user; booking creation locks the client row so that a deletion and a booking cannot cross.
+- Mobile (`apps/mobile/src/`): `api/` (HTTP client, session, TanStack Query hooks), `composants/` (UI kit), `ecrans/` (content shared by several routes), `outils/`, `i18n/fr.ts` (every text; none in the components), `app/` (routes). Colours, spacing and fonts come from `@bougna/ui`.
+- Mobile session: access token in memory only; refresh token in SecureStore, or in the httpOnly cookie on the web. All calls go through `api.appeler`, which renews the token once for concurrent 401s and throws `ErreurApi` (refused) or `ErreurReseau` (no answer). Requests use XMLHttpRequest because Expo's `fetch` rejects `{ uri }` files in a FormData.
+- Mobile layout: `useFormat()` gives mobile / tablette (≥ 768 px) / bureau (≥ 1024 px). `Navigation` replaces the tab bar; each tab must be declared in `(onglets)/_layout.tsx`. Never put a phone number or any personal data in a route.
+- `apps/mobile/metro.config.js` loads the root `.env`; only `EXPO_PUBLIC_*` reaches the bundle. In development on a phone, `localhost` in the API address is replaced by the address of the Expo server.
 - Out of MVP and absent from the schema: agence, option, avis, conversation/message, litige, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
 
 ## Toolchain (Windows dev machine)
@@ -138,6 +143,13 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Rétablir un loueur suspendu remet son compteur d'annulations à zéro.
 - Le délai de réponse du loueur s'arrête au plus tard au début de la location.
 - L'ÉTAPE 4 est livrée en trois lots : comptes et KYC ; véhicules et recherche ; réservations, paiements, versements et notifications.
+
+## Arbitrages validés (ÉTAPE 5)
+
+- L'ÉTAPE 5 est livrée en trois lots : base et comptes ; parcours client (CLI-01 à CLI-05) ; parcours loueur (LOU-02 à LOU-05).
+- Écrans loueur ajoutés au MVP : LOU-05 (revenus et moyen d'encaissement, lot 3) et LOU-07 (pièce d'identité, lot 1). LOU-01 (tableau de bord) reste en V1.1.
+- Suppression de compte depuis le profil, avec mot de passe : compte anonymisé, refusée si une location, un remboursement ou un versement est en cours.
+- CGU : page provisoire, jusqu'au texte définitif (`cgu.texte` dans `i18n/fr.ts` et paramètre `cgu.version`).
 
 ## Références
 

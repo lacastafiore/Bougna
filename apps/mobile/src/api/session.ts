@@ -1,0 +1,65 @@
+import type { ReponseMoi, ReponseSession } from '@bougna/shared';
+import { create } from 'zustand';
+import { stockage } from '@/outils/stockage';
+import { api, clientRequetes } from './index';
+import { ErreurApi } from './erreurs';
+import { type Espace, espaceInitial } from './espace';
+
+const CLE_ESPACE = 'bougna.espace';
+export const CLE_MOI = ['moi'];
+
+interface EtatSession {
+  /** « injoignable » : une session existe mais l'API n'a pas pu la confirmer. */
+  statut: 'chargement' | 'injoignable' | 'visiteur' | 'connecte';
+  espace: Espace;
+}
+
+export const useSession = create<EtatSession>(() => ({ statut: 'chargement', espace: 'client' }));
+
+async function connecter(utilisateur: ReponseMoi): Promise<void> {
+  const espace = espaceInitial(utilisateur.roles, await stockage.lire(CLE_ESPACE));
+  clientRequetes.setQueryData(CLE_MOI, utilisateur);
+  useSession.setState({ statut: 'connecte', espace });
+}
+
+function redevenirVisiteur(): void {
+  useSession.setState({ statut: 'visiteur', espace: 'client' });
+  // Rien ne doit rester à l'écran du compte suivant.
+  clientRequetes.clear();
+}
+
+api.surExpiration = redevenirVisiteur;
+
+/** Au lancement : reprend la session gardée sur l'appareil. */
+export async function demarrerSession(): Promise<void> {
+  useSession.setState({ statut: 'chargement' });
+  try {
+    if (!(await api.sessionEnregistree())) return redevenirVisiteur();
+    await connecter((await api.renouveler()).utilisateur);
+  } catch (erreur) {
+    if (erreur instanceof ErreurApi && erreur.statut === 401) return;
+    useSession.setState({ statut: 'injoignable' });
+  }
+}
+
+export async function ouvrirSession(session: ReponseSession): Promise<void> {
+  clientRequetes.clear();
+  await api.adopter(session);
+  await connecter(session.utilisateur);
+}
+
+export async function fermerSession(): Promise<void> {
+  await api.deconnecter();
+  redevenirVisiteur();
+}
+
+/** Le compte n'existe plus : seule la trace locale reste à effacer. */
+export async function oublierSession(): Promise<void> {
+  await api.deconnecter().catch(() => api.oublier());
+  redevenirVisiteur();
+}
+
+export async function choisirEspace(espace: Espace): Promise<void> {
+  useSession.setState({ espace });
+  await stockage.ecrire(CLE_ESPACE, espace);
+}
