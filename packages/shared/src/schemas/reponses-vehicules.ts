@@ -6,6 +6,7 @@ import {
   MotifIndisponibilite,
   OrigineSuspension,
   StatutAnnonce,
+  StatutKyc,
   StatutReservation,
   TypeDocument,
   TypeTarif,
@@ -145,7 +146,10 @@ export const schemaReponseAnnonceModeration = schemaReponseResumeAnnonce.extend(
   loueur: loueur.pick({ id: true, nom: true }),
   documentsEnAttente: z.number(),
 });
-export const schemaReponseDetailModeration = schemaReponseAnnonce.extend({ loueur });
+/** Une annonce publiée reste hors de la recherche tant que le loueur n'est pas validé. */
+export const schemaReponseDetailModeration = schemaReponseAnnonce.extend({
+  loueur: loueur.extend({ statutKyc: z.enum(StatutKyc) }),
+});
 
 export type ReponseReferentiels = z.output<typeof schemaReponseReferentiels>;
 export type ReponsePhoto = z.output<typeof schemaReponsePhoto>;

@@ -325,7 +325,11 @@ describe('modération', () => {
       .expect(200);
     expect(file.data).toContainEqual(expect.objectContaining({ id, documentsEnAttente: 4 }));
     const detail = await c.appeler('get', `/admin/vehicles/${id}`, moderateur.jeton).expect(200);
-    expect(detail.body.loueur).toMatchObject({ id: loueur.id, telephone: loueur.telephone });
+    expect(detail.body.loueur).toMatchObject({
+      id: loueur.id,
+      telephone: loueur.telephone,
+      statutKyc: 'VALIDE',
+    });
 
     // Le loueur remplace l'assurance pendant l'examen.
     const { body: nouvelle } = await deposer(loueur.jeton, id, 'ASSURANCE').expect(201);

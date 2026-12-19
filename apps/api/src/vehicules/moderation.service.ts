@@ -28,7 +28,7 @@ import { PresentationService } from './presentation.service';
 
 const inclusModeration = {
   ...inclusAnnonce,
-  loueur: { select: { id: true, prenom: true, nom: true, telephone: true } },
+  loueur: { select: { id: true, prenom: true, nom: true, telephone: true, statutKyc: true } },
 } satisfies Prisma.VehiculeInclude;
 
 type AnnonceModeree = Prisma.VehiculeGetPayload<{ include: typeof inclusModeration }>;
@@ -91,11 +91,11 @@ export class ModerationService {
   /** Chaque consultation des documents est journalisée (section 20). */
   async consulter(id: string, agent: Agent): Promise<ReponseDetailModeration> {
     const annonce = await this.trouver(this.prisma, id);
-    const { prenom, nom, telephone } = annonce.loueur;
+    const { prenom, nom, telephone, statutKyc } = annonce.loueur;
     await this.tracer(this.prisma, id, 'ANNONCE_CONSULTEE', agent);
     return {
       ...(await this.presentation.annonce(annonce)),
-      loueur: { id: annonce.loueurId, nom: `${prenom} ${nom}`, telephone },
+      loueur: { id: annonce.loueurId, nom: `${prenom} ${nom}`, telephone, statutKyc },
     };
   }
 
