@@ -45,6 +45,18 @@ describe('machines à états (section 11)', () => {
     expect(transitionAutorisee(TRANSITIONS_VERSEMENT, 'ECHOUE', 'EN_COURS')).toBe(true);
     expect(transitionAutorisee(TRANSITIONS_VERSEMENT, 'EFFECTUE', 'EN_COURS')).toBe(false);
   });
+  it('permet de soumettre à nouveau une annonce refusée, sans la publier directement', () => {
+    expect(transitionAutorisee(TRANSITIONS_ANNONCE, 'REFUSEE', 'EN_MODERATION')).toBe(true);
+    expect(transitionAutorisee(TRANSITIONS_ANNONCE, 'REFUSEE', 'PUBLIEE')).toBe(false);
+  });
+  it('permet de rétablir un KYC suspendu', () => {
+    expect(transitionAutorisee(TRANSITIONS_KYC, 'SUSPENDU', 'VALIDE')).toBe(true);
+  });
+  it('enregistre un paiement confirmé trop tard sans rouvrir la réservation', () => {
+    expect(transitionAutorisee(TRANSITIONS_PAIEMENT, 'EXPIRE', 'REUSSI')).toBe(true);
+    expect(transitionAutorisee(TRANSITIONS_PAIEMENT, 'EXPIRE', 'REMBOURSE')).toBe(false);
+    expect(TRANSITIONS_RESERVATION.EXPIREE).toEqual([]);
+  });
   it('lève une erreur explicite', () => {
     expect(() => verifierTransition(TRANSITIONS_KYC, 'NON_SOUMIS', 'EN_ATTENTE')).not.toThrow();
     expect(() => verifierTransition(TRANSITIONS_KYC, 'VALIDE', 'REJETE')).toThrow(

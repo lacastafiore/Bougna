@@ -8,21 +8,24 @@ import {
 
 type Transitions<S extends string> = Readonly<Record<S, readonly S[]>>;
 
-/** Section 11. SUSPENDU n'a pas de sortie dans le cahier des charges. */
+/** Section 11. SUSPENDU → VALIDE (arbitrage ÉTAPE 3) : rétablissement par un administrateur. */
 export const TRANSITIONS_KYC: Transitions<StatutKyc> = {
   NON_SOUMIS: ['EN_ATTENTE'],
   EN_ATTENTE: ['VALIDE', 'REJETE'],
   REJETE: ['EN_ATTENTE'],
   VALIDE: ['SUSPENDU'],
-  SUSPENDU: [],
+  SUSPENDU: ['VALIDE'],
 };
 
-/** Section 11. L'archivage exige aussi l'absence de réservation future. */
+/**
+ * Section 11. L'archivage exige aussi l'absence de réservation future.
+ * REFUSEE → EN_MODERATION (arbitrage ÉTAPE 3) : nouvelle soumission après correction.
+ */
 export const TRANSITIONS_ANNONCE: Transitions<StatutAnnonce> = {
   BROUILLON: ['EN_MODERATION', 'ARCHIVEE'],
   EN_MODERATION: ['PUBLIEE', 'REFUSEE', 'ARCHIVEE'],
   PUBLIEE: ['SUSPENDUE', 'ARCHIVEE'],
-  REFUSEE: ['ARCHIVEE'],
+  REFUSEE: ['EN_MODERATION', 'ARCHIVEE'],
   SUSPENDUE: ['PUBLIEE', 'ARCHIVEE'],
   ARCHIVEE: [],
 };
@@ -50,13 +53,15 @@ export const TRANSITIONS_RESERVATION: Transitions<StatutReservation> = {
 /**
  * La section 11 ne donne que les statuts ; l'enchaînement suit la séquence 15.1.
  * INITIE → REUSSI couvre un webhook reçu avant la réponse du prestataire.
+ * EXPIRE → REUSSI (arbitrage ÉTAPE 3) : l'opérateur confirme trop tard. Le débit
+ * est enregistré, puis remboursé intégralement ; la réservation reste EXPIREE.
  */
 export const TRANSITIONS_PAIEMENT: Transitions<StatutPaiement> = {
   INITIE: ['EN_ATTENTE_CONFIRMATION', 'REUSSI', 'ECHOUE', 'EXPIRE'],
   EN_ATTENTE_CONFIRMATION: ['REUSSI', 'ECHOUE', 'EXPIRE'],
   REUSSI: ['REMBOURSE', 'REMBOURSE_PARTIEL'],
   ECHOUE: [],
-  EXPIRE: [],
+  EXPIRE: ['REUSSI'],
   REMBOURSE: [],
   REMBOURSE_PARTIEL: [],
 };
