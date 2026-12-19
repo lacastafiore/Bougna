@@ -107,7 +107,8 @@ export const schemaDepotDocument = z
       });
     }
     if (
-      (DOCUMENTS_A_EXPIRATION as readonly string[]).includes(document.type) &&
+      (document.type === TypeDocument.PIECE_IDENTITE ||
+        (DOCUMENTS_A_EXPIRATION as readonly string[]).includes(document.type)) &&
       !document.dateExpiration
     ) {
       ctx.addIssue({

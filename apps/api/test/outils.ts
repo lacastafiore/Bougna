@@ -98,7 +98,11 @@ export async function demarrer() {
 
   const deposer = (jeton: string, type: string, fichier = PNG, champs: object = {}) =>
     appeler('post', '/me/documents', jeton)
-      .field({ type, ...champs })
+      .field({
+        type,
+        ...(type === 'PIECE_IDENTITE' ? { dateExpiration: '2035-01-01' } : {}),
+        ...champs,
+      })
       .attach('fichier', fichier, 'photo.png');
 
   return { app, prisma, messager, stockage, appeler, inscription, creerCompte, deposer };

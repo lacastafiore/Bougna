@@ -3,7 +3,14 @@ import { CanalNotification, StatutEnvoi } from '@bougna/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { Messager } from './messager';
 
-export type Evenement = 'KYC_VALIDE' | 'KYC_REJETE' | 'KYC_SUSPENDU' | 'KYC_RETABLI';
+export type Evenement =
+  | 'KYC_VALIDE'
+  | 'KYC_REJETE'
+  | 'KYC_SUSPENDU'
+  | 'KYC_RETABLI'
+  | 'IDENTITE_RENOUVELEE'
+  | 'IDENTITE_BIENTOT_EXPIREE'
+  | 'IDENTITE_EXPIREE';
 
 /** Remplace {variable} ; une variable inconnue reste visible pour être repérée. */
 export function remplirModele(modele: string, variables: Record<string, string>): string {

@@ -118,6 +118,8 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Second rôle : l'utilisateur active lui-même son profil client ou loueur (`POST /me/roles`).
 - Permis du client : le dépôt de la photo et des dates suffit pour réserver, sans validation par un modérateur.
 - Documents du véhicule : validés avec l'annonce. La publier les valide, la refuser demande un motif.
+- Pièce d'identité : date d'expiration obligatoire, alertes à J-30 et J-15, puis loueur suspendu à l'expiration. Une nouvelle pièce peut être déposée à tout moment ; l'ancienne reste valable jusqu'à la décision. Valider la nouvelle rétablit le compte s'il était suspendu pour expiration ; une suspension décidée par un agent reste levée par l'administrateur seul.
+- Documents privés chiffrés côté serveur en production (`S3_CHIFFREMENT`), contrôlé au démarrage.
 - L'ÉTAPE 4 est livrée en trois lots : comptes et KYC ; véhicules et recherche ; réservations, paiements, versements et notifications.
 
 ## Références

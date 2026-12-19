@@ -26,12 +26,14 @@ export class StockageService {
   }
 
   async deposerPrive(cle: string, contenu: Buffer, type: string): Promise<void> {
+    const { S3_CHIFFREMENT: chiffrement } = this.env;
     await this.s3.send(
       new PutObjectCommand({
         Bucket: this.env.S3_BUCKET_PRIVE,
         Key: cle,
         Body: contenu,
         ContentType: type,
+        ...(chiffrement === 'aucun' ? {} : { ServerSideEncryption: chiffrement }),
       }),
     );
   }

@@ -80,8 +80,11 @@ describe('comptes', () => {
   });
   it('rattache chaque document à la bonne entité et exige son expiration', () => {
     const valide = (d: object) => schemaDepotDocument.safeParse(d).success;
-    expect(valide({ type: 'PIECE_IDENTITE' })).toBe(true);
-    expect(valide({ type: 'PIECE_IDENTITE', vehiculeId: ID })).toBe(false);
+    const dateExpiration = '2030-06-30';
+    expect(valide({ type: 'PIECE_IDENTITE', dateExpiration })).toBe(true);
+    expect(valide({ type: 'PIECE_IDENTITE' })).toBe(false);
+    expect(valide({ type: 'PIECE_IDENTITE', dateExpiration, vehiculeId: ID })).toBe(false);
+    expect(valide({ type: 'PERMIS_CONDUIRE' })).toBe(true);
     expect(valide({ type: 'CARTE_GRISE', vehiculeId: ID })).toBe(true);
     expect(valide({ type: 'CARTE_GRISE' })).toBe(false);
     expect(valide({ type: 'ASSURANCE', vehiculeId: ID })).toBe(false);

@@ -28,6 +28,25 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
     titre: 'Votre compte loueur est rétabli',
     contenu: 'Bonjour {prenom}, votre compte loueur est de nouveau actif.',
   },
+  {
+    evenement: 'IDENTITE_RENOUVELEE',
+    titre: "Votre pièce d'identité est à jour",
+    contenu: "Bonjour {prenom}, votre nouvelle pièce d'identité a été acceptée.",
+  },
+  {
+    evenement: 'IDENTITE_BIENTOT_EXPIREE',
+    titre: "Votre pièce d'identité expire bientôt",
+    contenu:
+      "Bonjour {prenom}, votre pièce d'identité expire dans {jours} jours. Déposez la " +
+      'nouvelle depuis votre profil pour que vos annonces restent visibles.',
+  },
+  {
+    evenement: 'IDENTITE_EXPIREE',
+    titre: "Votre pièce d'identité a expiré",
+    contenu:
+      "Bonjour {prenom}, votre pièce d'identité a expiré : vos annonces ne sont plus " +
+      'visibles. Déposez la nouvelle depuis votre profil pour les rétablir.',
+  },
 ];
 
 export const modelesNotification = messages.flatMap((message) =>

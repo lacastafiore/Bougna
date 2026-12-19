@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { ScheduleModule } from '@nestjs/schedule';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { AuthGuard } from './auth/gardes';
@@ -10,6 +11,7 @@ import { FiltreErreurs } from './commun/filtre-erreurs';
 import { LimiteurGuard, LimiteurService } from './commun/limiteur';
 import { chargerEnv, ENV, type Env } from './config/env';
 import { HealthController } from './health/health.controller';
+import { EcheancesService } from './kyc/echeances.service';
 import { KycController } from './kyc/kyc.controller';
 import { KycService } from './kyc/kyc.service';
 import { Messager, MessagerSimule } from './notifications/messager';
@@ -65,12 +67,12 @@ class AuthModule {}
 @Module({
   imports: [UtilisateursModule],
   controllers: [KycController],
-  providers: [KycService],
+  providers: [KycService, EcheancesService],
 })
 class KycModule {}
 
 @Module({
-  imports: [SocleModule, AuthModule, UtilisateursModule, KycModule],
+  imports: [ScheduleModule.forRoot(), SocleModule, AuthModule, UtilisateursModule, KycModule],
   controllers: [HealthController, ConfigController],
   providers: [
     { provide: APP_FILTER, useClass: FiltreErreurs },

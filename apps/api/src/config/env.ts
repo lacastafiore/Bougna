@@ -30,12 +30,18 @@ const schemaEnv = z
     S3_SECRET_KEY: z.string().min(1),
     S3_BUCKET_PUBLIC: z.string().min(1),
     S3_BUCKET_PRIVE: z.string().min(1),
+    /** Chiffrement côté serveur des documents privés (section 20). */
+    S3_CHIFFREMENT: z.enum(['aucun', 'AES256', 'aws:kms']).default('aucun'),
     JWT_SECRET: secret,
     OTP_SECRET: secret,
   })
   .refine((env) => env.JWT_SECRET !== env.OTP_SECRET, {
     error: 'JWT_SECRET et OTP_SECRET doivent être différents',
     path: ['OTP_SECRET'],
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.S3_CHIFFREMENT !== 'aucun', {
+    error: 'Le chiffrement des documents est obligatoire en production',
+    path: ['S3_CHIFFREMENT'],
   })
   .refine(
     (env) =>

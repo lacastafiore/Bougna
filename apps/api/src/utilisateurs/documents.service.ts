@@ -5,11 +5,12 @@ import {
   DOCUMENTS_UTILISATEUR,
   type ReponseDocument,
   Role,
+  StatutDocument,
   StatutKyc,
   TypeDocument,
 } from '@bougna/shared';
 import { depuisJour, versJour } from '../commun/dates';
-import { conflit, ErreurApi, interdit, invalide } from '../commun/erreurs';
+import { ErreurApi, interdit, invalide } from '../commun/erreurs';
 import type { UtilisateurConnecte } from '../commun/requete';
 import { historiserStatut, verrouillerUtilisateur } from '../commun/tracabilite';
 import { jourLocal } from '../domaine/temps';
@@ -38,7 +39,8 @@ export class DocumentsService {
 
   /**
    * US-LOU-01 et US-CLI-04. Un nouveau dépôt remplace le document du même type.
-   * Déposer sa pièce d'identité soumet le dossier KYC.
+   * Déposer sa pièce d'identité soumet le dossier KYC ; pour un loueur déjà
+   * validé, c'est un renouvellement : l'ancienne reste jusqu'à la décision.
    */
   async deposer(
     { id: utilisateurId, roles }: UtilisateurConnecte,
@@ -69,7 +71,13 @@ export class DocumentsService {
         await verrouillerUtilisateur(tx, utilisateurId);
         if (estIdentite) await this.soumettreDossier(tx, utilisateurId);
         await tx.documentKyc.updateMany({
-          where: { utilisateurId, type, vehiculeId: null, deletedAt: null },
+          where: {
+            utilisateurId,
+            type,
+            vehiculeId: null,
+            deletedAt: null,
+            statut: { in: [StatutDocument.EN_ATTENTE, StatutDocument.REJETE] },
+          },
           data: { deletedAt: new Date() },
         });
         return tx.documentKyc.create({
@@ -105,10 +113,7 @@ export class DocumentsService {
     utilisateurId: string,
   ): Promise<void> {
     const { statutKyc } = await tx.utilisateur.findUniqueOrThrow({ where: { id: utilisateurId } });
-    if (statutKyc === StatutKyc.EN_ATTENTE) return;
-    if (statutKyc === StatutKyc.VALIDE || statutKyc === StatutKyc.SUSPENDU) {
-      throw conflit('KYC_DEJA_TRAITE', 'Votre dossier a déjà été traité.');
-    }
+    if (statutKyc !== StatutKyc.NON_SOUMIS && statutKyc !== StatutKyc.REJETE) return;
     verifierTransition(TRANSITIONS_KYC, statutKyc, StatutKyc.EN_ATTENTE);
     await tx.utilisateur.update({
       where: { id: utilisateurId },

@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { EcheancesService } from '../src/kyc/echeances.service';
 import { type Contexte, demarrer, PNG } from './outils';
 
 type Compte = Awaited<ReturnType<Contexte['creerCompte']>>;
@@ -101,11 +102,12 @@ describe('dépôt de documents (US-LOU-01, US-CLI-04)', () => {
   });
 
   it("supprime le fichier si l'enregistrement échoue", async () => {
-    const loueur = await loueurEnAttente();
-    await agir(loueur.id, 'approve', { documentId: loueur.documentId }).expect(204);
-    await c.deposer(loueur.jeton, 'PIECE_IDENTITE').expect(409);
-    const fichiers = [...c.stockage.fichiers.keys()].filter((cle) => cle.includes(loueur.id));
-    expect(fichiers).toHaveLength(1);
+    const { id, jeton } = await c.creerCompte('LOUEUR');
+    vi.spyOn(c.prisma, '$transaction').mockRejectedValueOnce(new Error('panne simulée'));
+    const { body } = await c.deposer(jeton, 'PIECE_IDENTITE').expect(500);
+    expect(body.code).toBe('ERREUR_INTERNE');
+    expect(JSON.stringify(body)).not.toContain('panne');
+    expect([...c.stockage.fichiers.keys()].filter((cle) => cle.includes(id))).toEqual([]);
   });
 });
 
@@ -203,5 +205,77 @@ describe('validation KYC (US-ADM-01)', () => {
     for (const id of ['abc', '01a28a4f-2700-749e-9bf3-14b84c115b0c']) {
       await c.appeler('get', `/admin/kyc/${id}`, admin.jeton).expect(404);
     }
+  });
+});
+
+describe("renouvellement et expiration de la pièce d'identité", () => {
+  const dans = (jours: number) => new Date(Date.now() + jours * 24 * 60 * 60 * 1000);
+  const controler = () => c.app.get(EcheancesService).controler();
+  const recus = (email: string, texte: string) =>
+    c.messager.messages.filter((m) => m.destinataire === email && m.contenu.includes(texte));
+  const deposerNouvelle = async (jeton: string) =>
+    (await c.deposer(jeton, 'PIECE_IDENTITE').expect(201)).body.id as string;
+
+  async function loueurValide() {
+    const loueur = await loueurEnAttente();
+    await agir(loueur.id, 'approve', { documentId: loueur.documentId }).expect(204);
+    const expirerDans = (jours: number) =>
+      c.prisma.documentKyc.update({
+        where: { id: loueur.documentId },
+        data: { dateExpiration: dans(jours) },
+      });
+    return { ...loueur, expirerDans };
+  }
+
+  it("garde l'ancienne pièce et le statut jusqu'à la décision", async () => {
+    const { id, jeton, email, documentId } = await loueurValide();
+    const rejetee = await deposerNouvelle(jeton);
+    expect((await moi(jeton)).statutKyc).toBe('VALIDE');
+    const file = await c.appeler('get', '/admin/kyc?limit=50', moderateur.jeton).expect(200);
+    const enFile = file.body.data.map((d: { utilisateurId: string }) => d.utilisateurId);
+    expect(enFile).toContain(id);
+
+    await agir(id, 'reject', { documentId: rejetee, motif: 'Photo illisible' }).expect(204);
+    expect((await moi(jeton)).statutKyc).toBe('VALIDE');
+
+    const acceptee = await deposerNouvelle(jeton);
+    await agir(id, 'approve', { documentId: acceptee }).expect(204);
+    const { body } = await c.appeler('get', '/me/documents', jeton).expect(200);
+    expect(body.map((d: { id: string }) => d.id)).toEqual([acceptee]);
+    expect(acceptee).not.toBe(documentId);
+    expect(recus(email, 'nouvelle pièce')).toHaveLength(1);
+  });
+
+  it("suspend à l'expiration, puis rétablit avec la nouvelle pièce", async () => {
+    const { id, jeton, email, expirerDans } = await loueurValide();
+    await expirerDans(-2);
+    await controler();
+    await controler();
+    expect((await moi(jeton)).statutKyc).toBe('SUSPENDU');
+    expect(recus(email, 'a expiré')).toHaveLength(1);
+    await agir(id, 'reinstate', { motif: 'Erreur' }, admin.jeton).expect(409);
+
+    await agir(id, 'approve', { documentId: await deposerNouvelle(jeton) }).expect(204);
+    expect((await moi(jeton)).statutKyc).toBe('VALIDE');
+  });
+
+  it('ne lève pas une suspension décidée par un agent', async () => {
+    const { id, jeton } = await loueurValide();
+    await agir(id, 'suspend', { motif: 'Fraude signalée' }).expect(204);
+    await agir(id, 'approve', { documentId: await deposerNouvelle(jeton) }).expect(204);
+    expect((await moi(jeton)).statutKyc).toBe('SUSPENDU');
+    await agir(id, 'reinstate', { motif: 'Vérifié' }, admin.jeton).expect(204);
+  });
+
+  it('alerte une seule fois à J-30, sauf si la nouvelle pièce est déposée', async () => {
+    const prevenu = await loueurValide();
+    const enRenouvellement = await loueurValide();
+    await deposerNouvelle(enRenouvellement.jeton);
+    await prevenu.expirerDans(30);
+    await enRenouvellement.expirerDans(30);
+    await Promise.all([controler(), controler()]);
+    expect(recus(prevenu.email, 'expire dans 30 jours')).toHaveLength(1);
+    expect(recus(enRenouvellement.email, 'expire dans')).toHaveLength(0);
+    expect((await moi(prevenu.jeton)).statutKyc).toBe('VALIDE');
   });
 });
