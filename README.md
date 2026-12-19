@@ -86,14 +86,14 @@ Console MinIO : http://localhost:9001 (identifiants `S3_ACCESS_KEY` / `S3_SECRET
 
 ## Qualité
 
-| Commande            | Effet                                            |
-| ------------------- | ------------------------------------------------ |
-| `pnpm lint`         | ESLint sur tout le dépôt                         |
-| `pnpm typecheck`    | Vérification TypeScript (mode strict) par projet |
-| `pnpm test`         | Tests de tous les projets                        |
-| `pnpm build`        | Build de tous les projets                        |
-| `pnpm format`       | Formatage Prettier                               |
-| `pnpm format:check` | Vérifie le formatage (utilisé par la CI)         |
+| Commande            | Effet                                                     |
+| ------------------- | --------------------------------------------------------- |
+| `pnpm lint`         | ESLint sur tout le dépôt                                  |
+| `pnpm typecheck`    | Vérification TypeScript (mode strict) par projet          |
+| `pnpm test`         | Tests de tous les projets, avec couverture (minimum 70 %) |
+| `pnpm build`        | Build de tous les projets                                 |
+| `pnpm format`       | Formatage Prettier                                        |
+| `pnpm format:check` | Vérifie le formatage (utilisé par la CI)                  |
 
 Un hook Husky lance ESLint et Prettier sur les fichiers modifiés avant chaque commit, et
 commitlint impose les [commits conventionnels](https://www.conventionalcommits.org/fr/)

@@ -1,0 +1,99 @@
+import { StatutReservation } from '@bougna/shared';
+import { describe, expect, it } from 'vitest';
+import {
+  annulationClient,
+  montantAVerser,
+  penaliteLoueur,
+  remboursementIntegral,
+} from './annulation';
+import { ajouterMinutes } from './temps';
+
+const DEBUT = new Date('2027-01-10T09:00:00Z');
+const politique = [
+  { delaiMinHeures: 48, remboursementPct: 100 },
+  { delaiMinHeures: 24, remboursementPct: 50 },
+  { delaiMinHeures: 0, remboursementPct: 0 },
+];
+const annuler = (minutesAvant: number, montantTotal = 90_000) =>
+  annulationClient({
+    montantTotal,
+    tauxCommission: 15,
+    debut: DEBUT,
+    maintenant: ajouterMinutes(DEBUT, -minutesAvant),
+    politique,
+  });
+
+describe('annulation par le client (10.4)', () => {
+  it('rembourse tout à 48 h ou plus', () => {
+    const integral = { montantRembourse: 90_000, montantCommission: 0, montantLoueur: 0 };
+    expect(annuler(72 * 60)).toMatchObject(integral);
+    expect(annuler(48 * 60)).toMatchObject(integral);
+  });
+  it('rembourse la moitié entre 48 h et 24 h et partage le reste 85/15', () => {
+    const moitie = {
+      remboursementPct: 50,
+      montantRembourse: 45_000,
+      montantCommission: 6_750,
+      montantLoueur: 38_250,
+    };
+    expect(annuler(48 * 60 - 1)).toEqual(moitie);
+    expect(annuler(24 * 60)).toEqual(moitie);
+  });
+  it('ne rembourse rien à moins de 24 h ni en cas de non-présentation', () => {
+    const rien = { montantRembourse: 0, montantCommission: 13_500, montantLoueur: 76_500 };
+    expect(annuler(24 * 60 - 1)).toMatchObject(rien);
+    expect(annuler(-120)).toMatchObject(rien);
+  });
+  it('répartit toujours exactement le montant payé', () => {
+    for (const total of [1, 45_001, 99_999]) {
+      const r = annuler(30 * 60, total);
+      expect(r.montantRembourse + r.montantCommission + r.montantLoueur).toBe(total);
+    }
+  });
+  it('échoue si aucun palier ne correspond', () => {
+    expect(() =>
+      annulationClient({
+        montantTotal: 1_000,
+        tauxCommission: 15,
+        debut: DEBUT,
+        maintenant: DEBUT,
+        politique: [{ delaiMinHeures: 48, remboursementPct: 100 }],
+      }),
+    ).toThrow('ne couvre pas');
+  });
+});
+
+describe('côté loueur', () => {
+  it("rembourse tout en cas d'annulation, de refus ou d'expiration", () => {
+    expect(remboursementIntegral(90_000)).toEqual({
+      remboursementPct: 100,
+      montantRembourse: 90_000,
+      montantCommission: 0,
+      montantLoueur: 0,
+    });
+  });
+  it('avertit puis suspend au 3e cas', () => {
+    expect([1, 2, 3, 4].map((n) => penaliteLoueur(n, 3))).toEqual([
+      'AVERTISSEMENT',
+      'AVERTISSEMENT',
+      'SUSPENSION',
+      'SUSPENSION',
+    ]);
+  });
+});
+
+describe('montant à verser (10.5)', () => {
+  it.each(Object.values(StatutReservation))('statut %s', (statut) => {
+    const prisEnCharge = statut === 'EN_COURS' || statut === 'TERMINEE';
+    expect(montantAVerser({ statut, montantLoueur: 76_500 })).toBe(prisEnCharge ? 76_500 : 0);
+  });
+  it('verse la part conservée après une annulation tardive du client', () => {
+    expect(
+      montantAVerser({
+        statut: 'ANNULEE_CLIENT',
+        montantLoueur: 76_500,
+        partLoueurAnnulation: 38_250,
+      }),
+    ).toBe(38_250);
+  });
+});
