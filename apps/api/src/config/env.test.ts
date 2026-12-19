@@ -13,6 +13,9 @@ const PRODUCTION = {
   S3_CHIFFREMENT: 'AES256',
   JWT_SECRET: 'a'.repeat(32),
   OTP_SECRET: 'b'.repeat(32),
+  CHIFFREMENT_SECRET: 'c'.repeat(32),
+  PAIEMENT_WEBHOOK_SECRET: 'd'.repeat(32),
+  PAIEMENT_SIMULE_AUTORISE: 'oui',
 };
 
 describe('configuration de production', () => {
@@ -26,6 +29,8 @@ describe('configuration de production', () => {
     ['S3_CHIFFREMENT', 'aucun'],
     ['JWT_SECRET', 'court'],
     ['JWT_SECRET', 'b'.repeat(32)],
+    ['PAIEMENT_SIMULE_AUTORISE', 'non'],
+    ['PAIEMENT_WEBHOOK_SECRET', 'c'.repeat(32)],
     ['OTP_SECRET', 'dev-uniquement-otp-a-remplacer-en-production'],
   ])('refuse %s = « %s »', (cle, valeur) => {
     vi.stubEnv(cle, valeur);

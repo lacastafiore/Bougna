@@ -112,6 +112,8 @@ enum StatutReservation {
   TERMINEE
   ANNULEE_CLIENT
   ANNULEE_LOUEUR
+  /// Annulation exceptionnelle par Bougna (US-ADM-03), imputée à personne
+  ANNULEE_ADMIN
   REFUSEE
   EXPIREE
   EN_LITIGE
@@ -465,36 +467,43 @@ model Indisponibilite {
 
 /// Montants, taux et tampon sont figés à la création.
 model Reservation {
-  id                 String            @id @default(uuid(7)) @db.Uuid
+  id                   String            @id @default(uuid(7)) @db.Uuid
   /// ex. BGN-2026-000123
-  reference          String            @unique
-  vehiculeId         String            @map("vehicule_id") @db.Uuid
-  clientId           String            @map("client_id") @db.Uuid
-  loueurId           String            @map("loueur_id") @db.Uuid
-  dateDebut          DateTime          @map("date_debut") @db.Timestamptz
-  dateFin            DateTime          @map("date_fin") @db.Timestamptz
+  reference            String            @unique
+  vehiculeId           String            @map("vehicule_id") @db.Uuid
+  clientId             String            @map("client_id") @db.Uuid
+  loueurId             String            @map("loueur_id") @db.Uuid
+  dateDebut            DateTime          @map("date_debut") @db.Timestamptz
+  dateFin              DateTime          @map("date_fin") @db.Timestamptz
   /// date_fin + délai tampon (RG-02), borne de la contrainte d'exclusion
-  finBloquee         DateTime          @map("fin_bloquee") @db.Timestamptz
-  lieuPrise          String            @map("lieu_prise")
-  lieuRetour         String            @map("lieu_retour")
-  nbJours            Int               @map("nb_jours")
-  montantLocation    Int               @map("montant_location")
-  montantOptions     Int               @default(0) @map("montant_options")
-  montantTotal       Int               @map("montant_total")
-  tauxCommission     Decimal           @map("taux_commission") @db.Decimal(5, 2)
-  montantCommission  Int               @map("montant_commission")
-  montantLoueur      Int               @map("montant_loueur")
-  caution            Int               @default(0)
-  modeReservation    ModeReservation   @map("mode_reservation")
-  statut             StatutReservation @default(EN_ATTENTE_PAIEMENT)
+  finBloquee           DateTime          @map("fin_bloquee") @db.Timestamptz
+  lieuPrise            String            @map("lieu_prise")
+  lieuRetour           String            @map("lieu_retour")
+  nbJours              Int               @map("nb_jours")
+  montantLocation      Int               @map("montant_location")
+  montantOptions       Int               @default(0) @map("montant_options")
+  montantTotal         Int               @map("montant_total")
+  tauxCommission       Decimal           @map("taux_commission") @db.Decimal(5, 2)
+  montantCommission    Int               @map("montant_commission")
+  montantLoueur        Int               @map("montant_loueur")
+  caution              Int               @default(0)
+  modeReservation      ModeReservation   @map("mode_reservation")
+  statut               StatutReservation @default(EN_ATTENTE_PAIEMENT)
   /// Fin du délai de paiement (15 min, RG-05)
-  expireLe           DateTime?         @map("expire_le") @db.Timestamptz
+  expireLe             DateTime?         @map("expire_le") @db.Timestamptz
   /// Fin du délai de réponse du loueur (12 h, 10.3)
-  reponseLoueurAvant DateTime?         @map("reponse_loueur_avant") @db.Timestamptz
-  motifAnnulation    String?           @map("motif_annulation")
-  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt          DateTime?         @map("deleted_at") @db.Timestamptz
+  reponseLoueurAvant   DateTime?         @map("reponse_loueur_avant") @db.Timestamptz
+  /// Rappel envoyé au loueur avant la fin de son délai (US-SYS-02)
+  rappelLoueurLe       DateTime?         @map("rappel_loueur_le") @db.Timestamptz
+  /// Paliers de remboursement acceptés par le client (10.4)
+  politiqueAnnulation  Json              @map("politique_annulation")
+  motifAnnulation      String?           @map("motif_annulation")
+  /// Décompte d'annulation ; la part de Bougna est le reste du montant total
+  montantRembourse     Int?              @map("montant_rembourse")
+  partLoueurAnnulation Int?              @map("part_loueur_annulation")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt            DateTime?         @map("deleted_at") @db.Timestamptz
 
   vehicule      Vehicule                @relation(fields: [vehiculeId], references: [id])
   client        Utilisateur             @relation("ReservationClient", fields: [clientId], references: [id])
@@ -585,6 +594,7 @@ model Remboursement {
   montant          Int
   motif            String
   statut           StatutRemboursement @default(DEMANDE)
+  tentatives       Int                 @default(0)
   referenceExterne String?             @unique @map("reference_externe")
   idempotencyKey   String              @unique @map("idempotency_key")
   createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz

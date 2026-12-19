@@ -39,6 +39,10 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - Web and admin send `X-Bougna-Client: web|admin` and get the refresh token in an httpOnly cookie; mobile gets it in the body. SMS, email and push go through the simulated `Messager`: in development the messages, OTP codes included, are printed in the API console.
 - Vehicles (`src/vehicules/`): lock with `verrouillerVehicule` before touching photos, documents, status, blocks or bookings of a vehicle. Change the listing status only through `changerStatutAnnonce`; `origine_suspension` (LOUEUR, SYSTEME, BOUGNA) decides who may republish and a CHECK ties it to SUSPENDUE. `vehicule_immatriculation_active_key` is a hand-written partial unique index (one active listing per plate). Public routes must go through `RechercheService`, which hides the address, the plate and the exact position; distances are computed on the position rounded to 0.01°.
 - Photos go to the public bucket as two WebP files (`x.webp` and `x-miniature.webp`), re-encoded by `sharp` without metadata; documents stay in the private bucket. Document deposits and decisions share `DocumentsService.enregistrer` and `decider`.
+- Bookings (`src/reservations/`): every status or payment change goes through `prendreReservation` (row lock, then re-read), `changerStatutReservation` and, to end a paid booking, `clore` (frozen split + refund). Lock order: vehicle → booking → payment → user. Creation and quote share `RechercheService.evaluer`. Prices, commission, buffer and cancellation policy are frozen on the booking; never recompute them from the settings.
+- Payments (`src/paiements/`): the only writer of a payment result is `PaiementsService.appliquer`, fed by the signed webhook or by polling. Providers extend `PaymentProvider`; an exception means "unknown result" and is retried with the same reference, a refusal is returned as `ECHOUE`. Refunds and payouts are recorded in the transaction, sent after commit, and resumed by `TraitementsService` (every minute; crons are disabled when `NODE_ENV=test`). The mock provider picks its scenario from the payer's last digits (00 refused, 98 no webhook, 99 never confirmed).
+- `@Idempotent()` requires the `Idempotency-Key` header and replays the stored response. Payout account numbers are encrypted with `CHIFFREMENT_SECRET` and never returned.
+- Integration test files run in parallel on one database: do not change settings or run `TraitementsService` outside `paiements.int.test.ts`.
 - Integration tests (`apps/api/test/*.int.test.ts`, `pnpm test:integration`) boot the whole API against PostgreSQL and Redis, in a `bougna_test_integration` database recreated on each run; storage and messages are faked. One file: `pnpm --filter @bougna/api exec vitest run --config vitest.integration.config.mts test/auth.int.test.ts`.
 - Out of MVP and absent from the schema: agence, option, avis, conversation/message, litige, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
 
@@ -127,6 +131,12 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Emplacement avant réservation : ville, quartier et position à environ 1 km près. L'adresse, l'immatriculation et la position exacte ne sont données qu'une fois la réservation confirmée.
 - Marque, modèle, année et immatriculation sont figés après l'envoi en modération ; le reste de l'annonce reste modifiable.
 - Document de véhicule renouvelé : l'ancien reste valable jusqu'à la décision.
+- Annulation exceptionnelle par l'administrateur : statut ANNULEE_ADMIN (ajouté à la section 11), sans pénalité pour le loueur. L'administrateur choisit la part remboursée (100 % par défaut, motif obligatoire) ; le reste est réparti selon la commission. Tant que le loueur n'a pas accepté, le remboursement est de 100 %.
+- Absence du client : constatée par l'administrateur, qui annule avec 0 % remboursé.
+- Demande payée mais pas encore acceptée : le client qui annule est toujours remboursé à 100 %.
+- Le client peut renoncer à une réservation non payée : elle passe EXPIREE et le créneau est libéré aussitôt.
+- Rétablir un loueur suspendu remet son compteur d'annulations à zéro.
+- Le délai de réponse du loueur s'arrête au plus tard au début de la location.
 - L'ÉTAPE 4 est livrée en trois lots : comptes et KYC ; véhicules et recherche ; réservations, paiements, versements et notifications.
 
 ## Références

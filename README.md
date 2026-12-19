@@ -82,6 +82,10 @@ permet de les vérifier.
 
 Documentation OpenAPI de l'API : http://localhost:3000/api/docs
 
+Paiements : au MVP, ils sont simulés et aucun argent ne circule. Le numéro du payeur choisit le
+résultat, quelques secondes après la demande : fin en `00` = refusé, `98` = payé sans notification
+(confirmé après 3 min), `99` = jamais validé, autre = payé.
+
 Console MinIO : http://localhost:9001 (identifiants `S3_ACCESS_KEY` / `S3_SECRET_KEY` du `.env`).
 
 ## Qualité

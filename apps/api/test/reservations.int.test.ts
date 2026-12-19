@@ -1,0 +1,481 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { estChevauchement } from '../src/prisma/prisma.service';
+import { type Contexte, demarrer } from './outils';
+import { type Compte, dans, ilYA, type Parcours, preparerParcours } from './parcours';
+
+let c: Contexte;
+let p: Parcours;
+let admin: Compte;
+beforeAll(async () => {
+  c = await demarrer();
+  p = await preparerParcours(c);
+  admin = await c.creerCompte('ADMIN');
+});
+afterAll(() => c.app.close());
+
+const lire = async (compte: Compte, id: string) =>
+  (await c.appeler('get', `/bookings/${id}`, compte.jeton).expect(200)).body;
+const agirLoueur = (loueur: Compte, id: string, action: string, corps: object = {}) =>
+  c.appeler('post', `/owner/bookings/${id}/${action}`, loueur.jeton).send(corps);
+const annuler = (client: Compte, id: string, montantRembourseAttendu: number) =>
+  c.appeler('post', `/bookings/${id}/cancel`, client.jeton).send({ montantRembourseAttendu });
+const annulerAdmin = (id: string, corps: object, compte = admin) =>
+  p.envoyer(compte.jeton, `/admin/bookings/${id}/cancel`, corps);
+const remboursements = (reservationId: string) =>
+  c.prisma.remboursement.findMany({ where: { paiement: { reservationId } } });
+const enBase = (id: string) => c.prisma.reservation.findUniqueOrThrow({ where: { id } });
+
+describe('création', () => {
+  it('fige le prix du serveur, la commission et les conditions', async () => {
+    const loueur = await p.creerLoueur();
+    await c.prisma.loueurProfil.update({
+      where: { utilisateurId: loueur.id },
+      data: { tauxCommissionSpecifique: 10 },
+    });
+    const vehicule = await p.creerVehicule(loueur.id);
+    const client = await p.creerClient();
+    const { body } = await p.reserver(client, vehicule.id, [10, 12.1]).expect(201);
+    expect(body).toMatchObject({
+      statut: 'EN_ATTENTE_PAIEMENT',
+      nbJours: 3,
+      montantTotal: 135_000,
+      caution: 150_000,
+      vuePar: 'client',
+      montantLoueur: null,
+      contact: { nom: 'Awa Ndong', telephone: null },
+      immatriculation: null,
+      adresse: null,
+      position: null,
+    });
+    expect(body.reference).toMatch(/^BGN-\d{4}-\d{6}$/);
+    expect(new Date(body.expireLe).getTime() - Date.now()).toBeGreaterThan(14 * 60_000);
+    expect(await enBase(body.id)).toMatchObject({
+      montantCommission: 13_500,
+      montantLoueur: 121_500,
+    });
+
+    const avecMontant = p.saisie(vehicule.id, [20, 22], { montantTotal: 1 });
+    await p.envoyer(client.jeton, '/bookings', avecMontant).expect(422);
+  });
+
+  it("n'accepte qu'une réservation sur le même créneau", async () => {
+    const vehicule = await p.creerVehicule((await p.creerLoueur()).id);
+    const clients = await Promise.all(Array.from({ length: 5 }, () => p.creerClient()));
+    const reponses = await Promise.all(clients.map((client) => p.reserver(client, vehicule.id)));
+    expect(reponses.map((r) => r.status).sort()).toEqual([201, 409, 409, 409, 409]);
+    const refus = reponses.find((r) => r.status === 409);
+    expect(refus?.body).toMatchObject({ code: 'VEHICULE_INDISPONIBLE' });
+    // Le tampon de 2 h compte aussi (RG-02).
+    await p.reserver(clients[0]!, vehicule.id, [12.05, 14]).expect(409);
+    await p.reserver(clients[0]!, vehicule.id, [12.1, 14]).expect(201);
+  });
+
+  it("reste protégée par la contrainte d'exclusion", async () => {
+    const { id } = await p.louer();
+    const { politiqueAnnulation, ...reste } = await enBase(id);
+    const copie = {
+      ...reste,
+      politiqueAnnulation: politiqueAnnulation as object[],
+      id: randomUUID(),
+      reference: randomUUID(),
+    };
+    const erreur: unknown = await c.prisma.reservation.create({ data: copie }).catch((e) => e);
+    expect(estChevauchement(erreur)).toBe(true);
+    expect(estChevauchement(new Error('autre'))).toBe(false);
+  });
+
+  it('répond la même chose à une requête renvoyée', async () => {
+    const vehicule = await p.creerVehicule((await p.creerLoueur()).id);
+    const client = await p.creerClient();
+    const corps = p.saisie(vehicule.id, [10, 12]);
+    const cle = randomUUID();
+    const creer = (envoi: object) => p.envoyer(client.jeton, '/bookings', envoi, cle);
+    const premiere = await creer(corps).expect(201);
+    const seconde = await creer(corps).expect(201);
+    expect(seconde.body).toEqual(premiere.body);
+    const autre = await creer({ ...corps, lieuPrise: 'Louis' }).expect(422);
+    expect(autre.body.code).toBe('CLE_IDEMPOTENCE_REUTILISEE');
+    const sansCle = await c.appeler('post', '/bookings', client.jeton).send(corps).expect(422);
+    expect(sansCle.body.code).toBe('CLE_IDEMPOTENCE_REQUISE');
+  });
+
+  it('libère la clé après une erreur, et ne traite pas deux envois simultanés', async () => {
+    const vehicule = await p.creerVehicule((await p.creerLoueur()).id);
+    const client = await p.creerClient({ datePermis: null });
+    const corps = p.saisie(vehicule.id, [10, 12]);
+    const cle = randomUUID();
+    const creer = () => p.envoyer(client.jeton, '/bookings', corps, cle);
+    await creer().expect(422);
+    await c.prisma.utilisateur.update({
+      where: { id: client.id },
+      data: { datePermis: new Date('2015-01-01') },
+    });
+    const reponses = await Promise.all([creer(), creer(), creer()]);
+    expect(reponses.filter((r) => r.status === 201).length).toBeGreaterThan(0);
+    expect(await c.prisma.reservation.count({ where: { clientId: client.id } })).toBe(1);
+  });
+
+  it('contrôle le conducteur, les dates et le véhicule', async () => {
+    const loueur = await p.creerLoueur();
+    const vehicule = await p.creerVehicule(loueur.id);
+    const jeune = await p.creerClient({
+      dateNaissance: dans(-19 * 365),
+      datePermis: dans(-365),
+      documents: undefined,
+    });
+    const refus = await p.reserver(jeune, vehicule.id).expect(422);
+    expect(refus.body).toMatchObject({
+      code: 'CONDUCTEUR_NON_ELIGIBLE',
+      details: {
+        motifs: ['AGE_INSUFFISANT', 'PERMIS_TROP_RECENT', 'PHOTO_PERMIS_MANQUANTE'],
+        ageMin: 21,
+      },
+    });
+    const client = await p.creerClient();
+    await p.reserver(client, vehicule.id, [0.05, 2]).expect(422);
+    await p.reserver(client, randomUUID()).expect(404);
+    await p.reserver(loueur, vehicule.id).expect(403);
+
+    await c.prisma.utilisateurRole.create({ data: { utilisateurId: loueur.id, role: 'CLIENT' } });
+    const sienne = await p.reserver(loueur, vehicule.id).expect(403);
+    expect(sienne.body.code).toBe('PROPRE_VEHICULE');
+  });
+
+  it('libère aussitôt un créneau dont le paiement est échu', async () => {
+    const vehicule = await p.creerVehicule((await p.creerLoueur()).id);
+    const { body } = await p.reserver(await p.creerClient(), vehicule.id).expect(201);
+    await c.prisma.reservation.update({
+      where: { id: body.id },
+      data: { expireLe: ilYA(1) },
+    });
+    await p.reserver(await p.creerClient(), vehicule.id).expect(201);
+    expect(await p.statut(body.id)).toBe('EXPIREE');
+    const historique = await c.prisma.reservationHistorique.findMany({
+      where: { reservationId: body.id },
+      orderBy: { date: 'asc' },
+    });
+    expect(historique.map((h) => h.nouveauStatut)).toEqual(['EN_ATTENTE_PAIEMENT', 'EXPIREE']);
+  });
+});
+
+describe('consultation', () => {
+  it('donne les coordonnées seulement après confirmation, et à personne d’autre', async () => {
+    const { id, client, loueur } = await p.louer({ mode: 'SUR_DEMANDE' });
+    expect(await lire(client, id)).toMatchObject({
+      statut: 'EN_ATTENTE_LOUEUR',
+      contact: { telephone: null },
+      immatriculation: null,
+    });
+    expect(await lire(loueur, id)).toMatchObject({
+      vuePar: 'loueur',
+      contact: { telephone: null },
+      montantLoueur: 76_500,
+    });
+    await agirLoueur(loueur, id, 'accept').expect(204);
+    expect(await lire(client, id)).toMatchObject({
+      statut: 'CONFIRMEE',
+      contact: { telephone: loueur.telephone },
+      adresse: '12 rue des Manguiers',
+      position: { latitude: 0.41234, longitude: 9.44321 },
+      paiement: { statut: 'REUSSI' },
+    });
+    expect((await lire(loueur, id)).contact.telephone).toBe(client.telephone);
+
+    const intrus = await p.creerClient();
+    await c.appeler('get', `/bookings/${id}`, intrus.jeton).expect(404);
+    await annuler(intrus, id, 0).expect(404);
+    await agirLoueur(await p.creerLoueur(), id, 'cancel', { motif: 'Panne' }).expect(404);
+    await c.appeler('get', `/bookings/${id}`).expect(401);
+  });
+
+  it('classe les réservations par onglet, et cache au loueur celles non payées', async () => {
+    const loueur = await p.creerLoueur();
+    const client = await p.creerClient();
+    const vehicule = await p.creerVehicule(loueur.id);
+    const impayee = (await p.reserver(client, vehicule.id).expect(201)).body.id as string;
+    const demande = await p.louer({ mode: 'SUR_DEMANDE', loueur, client });
+    const lister = async (chemin: string, compte: Compte) =>
+      (await c.appeler('get', chemin, compte.jeton).expect(200)).body.data.map(
+        (r: { id: string }) => r.id,
+      );
+    expect(await lister('/bookings?etat=a_traiter', client)).toEqual([impayee]);
+    expect(await lister('/bookings?etat=a_venir', client)).toEqual([demande.id]);
+    expect(await lister('/owner/bookings?etat=a_traiter', loueur)).toEqual([demande.id]);
+    expect(await lister('/owner/bookings', loueur)).toEqual([demande.id]);
+    await c.appeler('get', `/bookings/${impayee}`, loueur.jeton).expect(404);
+  });
+});
+
+describe('réponse du loueur', () => {
+  it('refuse avec un motif et rembourse tout', async () => {
+    const { id, client, loueur, paiementId } = await p.louer({ mode: 'SUR_DEMANDE' });
+    await agirLoueur(loueur, id, 'refuse').expect(422);
+    await agirLoueur(loueur, id, 'refuse', { motif: 'Véhicule en panne' }).expect(204);
+    expect(await enBase(id)).toMatchObject({ statut: 'REFUSEE', montantRembourse: 90_000 });
+    expect(await remboursements(id)).toMatchObject([
+      { montant: 90_000, statut: 'EFFECTUE', tentatives: 1 },
+    ]);
+    const paiement = await c.prisma.paiement.findUniqueOrThrow({ where: { id: paiementId } });
+    expect(paiement.statut).toBe('REMBOURSE');
+    await agirLoueur(loueur, id, 'accept').expect(409);
+    expect(await p.evenements(client.id)).toEqual(['PAIEMENT_REUSSI', 'RESERVATION_REFUSEE']);
+    const message = c.messager.messages.findLast((m) => m.destinataire === client.email);
+    expect(message?.contenu).toContain('Vous êtes remboursé de 90 000 FCFA');
+  });
+
+  it('répond au plus tard au début de la location', async () => {
+    const { id, reservation } = await p.louer({ mode: 'SUR_DEMANDE', periode: [0.2, 2] });
+    expect((await enBase(id)).reponseLoueurAvant?.toISOString()).toBe(reservation.debut);
+  });
+});
+
+describe('annulation', () => {
+  const placer = (id: string, debut: Date) =>
+    c.prisma.reservation.update({ where: { id }, data: { dateDebut: debut } });
+
+  it.each([
+    [10, 100, 90_000, 0],
+    [1.5, 50, 45_000, 38_250],
+    [0.5, 0, 0, 76_500],
+  ])('par le client à %s jours : %s %%', async (jours, pct, rembourse, loueurRecoit) => {
+    const { id, client } = await p.louer();
+    await placer(id, dans(jours));
+    const { body } = await c
+      .appeler('get', `/bookings/${id}/cancellation`, client.jeton)
+      .expect(200);
+    expect(body).toEqual({ remboursementPct: pct, montantRembourse: rembourse });
+    const refus = await annuler(client, id, rembourse + 1).expect(409);
+    expect(refus.body.code).toBe('REMBOURSEMENT_MODIFIE');
+    await annuler(client, id, rembourse).expect(204);
+    expect(await enBase(id)).toMatchObject({
+      statut: 'ANNULEE_CLIENT',
+      montantRembourse: rembourse,
+      partLoueurAnnulation: loueurRecoit,
+    });
+    expect((await remboursements(id)).map((r) => r.montant)).toEqual(rembourse ? [rembourse] : []);
+    await annuler(client, id, rembourse).expect(409);
+  });
+
+  it('rembourse tout avant la réponse du loueur, même à moins de 24 h', async () => {
+    const { id, client } = await p.louer({ mode: 'SUR_DEMANDE' });
+    await placer(id, dans(0.3));
+    await annuler(client, id, 90_000).expect(204);
+    expect(await enBase(id)).toMatchObject({ montantRembourse: 90_000, partLoueurAnnulation: 0 });
+  });
+
+  it('applique les conditions acceptées à la réservation, pas les réglages actuels', async () => {
+    const { id, client } = await p.louer();
+    await c.prisma.reservation.update({
+      where: { id },
+      data: { politiqueAnnulation: [{ delaiMinHeures: 0, remboursementPct: 10 }] },
+    });
+    await annuler(client, id, 9_000).expect(204);
+  });
+
+  it('avant le paiement : libère le créneau, et rembourse un débit arrivé après', async () => {
+    const vehicule = await p.creerVehicule((await p.creerLoueur()).id);
+    const client = await p.creerClient();
+    const { id } = (await p.reserver(client, vehicule.id).expect(201)).body;
+    const paiement = (await p.payer(client, id).expect(201)).body;
+    const { body } = await c
+      .appeler('get', `/bookings/${id}/cancellation`, client.jeton)
+      .expect(200);
+    expect(body.montantRembourse).toBe(0);
+    await annuler(client, id, 0).expect(204);
+    expect(await p.statut(id)).toBe('EXPIREE');
+    await p.reserver(await p.creerClient(), vehicule.id).expect(201);
+
+    expect((await p.notifier(paiement.id)).status).toBe(204);
+    expect(await p.statut(id)).toBe('EXPIREE');
+    expect(await remboursements(id)).toMatchObject([{ montant: 90_000, statut: 'EFFECTUE' }]);
+  });
+
+  it('par le loueur : tout est remboursé, puis suspension à la troisième', async () => {
+    const loueur = await p.creerLoueur();
+    for (const attendu of ['VALIDE', 'VALIDE', 'SUSPENDU']) {
+      const { id, client } = await p.louer({ loueur });
+      await agirLoueur(loueur, id, 'cancel', { motif: 'Panne moteur' }).expect(204);
+      expect(await remboursements(id)).toMatchObject([{ montant: 90_000, statut: 'EFFECTUE' }]);
+      expect((await p.evenements(client.id)).at(-1)).toBe('ANNULATION_PAR_LOUEUR');
+      const { statutKyc } = await c.prisma.utilisateur.findUniqueOrThrow({
+        where: { id: loueur.id },
+      });
+      expect(statutKyc).toBe(attendu);
+    }
+    const recus = await p.evenements(loueur.id);
+    expect(recus.filter((e) => e === 'AVERTISSEMENT_ANNULATION')).toHaveLength(2);
+    expect(recus.at(-1)).toBe('KYC_SUSPENDU');
+    // Distincte d'une pièce expirée : seul un administrateur la lève.
+    const derniere = await c.prisma.historiqueStatut.findFirst({
+      where: { entite: 'UTILISATEUR_KYC', entiteId: loueur.id },
+      orderBy: { date: 'desc' },
+    });
+    expect(derniere?.auteurId).not.toBeNull();
+
+    // Rétabli, il repart avec un compteur neuf.
+    await c.prisma.documentKyc.create({
+      data: {
+        utilisateurId: loueur.id,
+        type: 'PIECE_IDENTITE',
+        fichierCle: 'identite.png',
+        statut: 'VALIDE',
+      },
+    });
+    await c
+      .appeler('post', `/admin/kyc/${loueur.id}/reinstate`, admin.jeton)
+      .send({ motif: 'Engagement pris' })
+      .expect(204);
+    const profil = await c.prisma.loueurProfil.findUniqueOrThrow({
+      where: { utilisateurId: loueur.id },
+    });
+    expect(profil.nbAnnulations).toBe(0);
+  });
+
+  it("par l'administrateur, avec la part remboursée choisie", async () => {
+    const { id, loueur } = await p.louer();
+    const finance = await c.creerCompte('FINANCE');
+    await annulerAdmin(id, { motif: 'Client absent' }, finance).expect(403);
+    await annulerAdmin(id, { remboursementPct: 0 }).expect(422);
+    await annulerAdmin(id, { motif: 'Client absent', remboursementPct: 0 }).expect(204);
+    expect(await enBase(id)).toMatchObject({
+      statut: 'ANNULEE_ADMIN',
+      montantRembourse: 0,
+      partLoueurAnnulation: 76_500,
+      motifAnnulation: 'Client absent',
+    });
+    expect(await remboursements(id)).toEqual([]);
+    const profil = await c.prisma.loueurProfil.findUniqueOrThrow({
+      where: { utilisateurId: loueur.id },
+    });
+    expect(profil.nbAnnulations).toBe(0);
+
+    const partage = await p.louer();
+    await annulerAdmin(partage.id, { motif: 'Faute partagée', remboursementPct: 30 }).expect(204);
+    const paiement = await c.prisma.paiement.findUniqueOrThrow({
+      where: { id: partage.paiementId },
+    });
+    expect(paiement.statut).toBe('REMBOURSE_PARTIEL');
+
+    const demande = await p.louer({ mode: 'SUR_DEMANDE' });
+    await annulerAdmin(demande.id, { motif: 'Fraude', remboursementPct: 50 }).expect(422);
+    await annulerAdmin(demande.id, { motif: 'Fraude' }).expect(204);
+    expect((await enBase(demande.id)).montantRembourse).toBe(90_000);
+  });
+});
+
+describe('prise en charge et restitution', () => {
+  it('démarre quand les deux parties ont confirmé, puis se termine', async () => {
+    const { id, client, loueur } = await p.louer();
+    const confirmer = (compte: Compte, corps: object = {}) =>
+      c.appeler('post', `/bookings/${id}/checkin`, compte.jeton).send(corps);
+    const tot = await confirmer(loueur).expect(409);
+    expect(tot.body.code).toBe('TROP_TOT');
+
+    await c.prisma.reservation.update({ where: { id }, data: { dateDebut: ilYA(5) } });
+    const premier = await confirmer(loueur, { kilometrage: 42_000 }).expect(200);
+    expect(premier.body.statut).toBe('CONFIRMEE');
+    const second = await confirmer(client, { kilometrage: 1, niveauCarburant: 80 }).expect(200);
+    expect(second.body).toMatchObject({
+      statut: 'EN_COURS',
+      etatsDesLieux: [{ type: 'DEPART', kilometrage: 42_000, niveauCarburant: 80 }],
+    });
+    await annuler(client, id, 0).expect(409);
+
+    const rendre = (compte: Compte) =>
+      c.appeler('post', `/bookings/${id}/checkout`, compte.jeton).send({ kilometrage: 42_300 });
+    await rendre(client).expect(403);
+    expect((await rendre(loueur).expect(200)).body.statut).toBe('TERMINEE');
+    await rendre(loueur).expect(409);
+    const historique = await c.prisma.reservationHistorique.findMany({
+      where: { reservationId: id },
+      orderBy: { date: 'asc' },
+    });
+    expect(historique.map((h) => h.nouveauStatut)).toEqual([
+      'EN_ATTENTE_PAIEMENT',
+      'CONFIRMEE',
+      'EN_COURS',
+      'TERMINEE',
+    ]);
+  });
+});
+
+describe('back-office', () => {
+  it('filtre, détaille et exporte les réservations', async () => {
+    const { id, reservation, client } = await p.louer();
+    await c.prisma.utilisateur.update({
+      where: { id: client.id },
+      data: { prenom: '=HYPERLINK("x")' },
+    });
+    const finance = await c.creerCompte('FINANCE');
+    const liste = await c
+      .appeler('get', `/admin/bookings?clientId=${client.id}&statut=CONFIRMEE`, finance.jeton)
+      .expect(200);
+    expect(liste.body).toMatchObject({
+      meta: { total: 1 },
+      data: [{ id, montantTotal: 90_000, montantCommission: 13_500, montantLoueur: 76_500 }],
+    });
+    const { body } = await c.appeler('get', `/admin/bookings/${id}`, finance.jeton).expect(200);
+    expect(body).toMatchObject({
+      historique: [{ nouveauStatut: 'EN_ATTENTE_PAIEMENT' }, { nouveauStatut: 'CONFIRMEE' }],
+      paiements: [{ statut: 'REUSSI', remboursements: [] }],
+      versement: null,
+    });
+
+    const csv = await c
+      .appeler('get', `/admin/bookings/export?clientId=${client.id}`, finance.jeton)
+      .expect(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.text).toContain(reservation.reference);
+    expect(csv.text).toContain(`"'=HYPERLINK(""x"") Ndong"`);
+    for (const compte of [client, await c.creerCompte('MODERATEUR')]) {
+      await c.appeler('get', '/admin/bookings', compte.jeton).expect(403);
+    }
+  });
+
+  it('modifie un paramètre valide et journalise', async () => {
+    const regler = (cle: string, valeur: string, compte = admin) =>
+      c.appeler('patch', `/admin/settings/${cle}`, compte.jeton).send({ valeur });
+    const cle = 'reservation.tolerance_retour_minutes';
+    const { body } = await regler(cle, '90').expect(200);
+    expect(body).toMatchObject({ cle, valeur: '90' });
+    for (const [autre, valeur] of [
+      ['commission.taux', '150'],
+      ['commission.taux', ''],
+      ['annulation.politique', '[]'],
+      ['annonce.photos_min', '99'],
+    ] as const) {
+      await regler(autre, valeur).expect(422);
+    }
+    await regler('inconnu', '1').expect(404);
+    await regler(cle, '60', await c.creerCompte('FINANCE')).expect(403);
+    await regler(cle, '60').expect(200);
+    const journal = await c.prisma.journalAudit.findFirst({
+      where: { action: 'PARAMETRE_MODIFIE', entiteId: cle },
+      orderBy: { date: 'asc' },
+    });
+    expect(journal).toMatchObject({
+      acteurId: admin.id,
+      avant: { valeur: '60' },
+      apres: { valeur: '90' },
+    });
+  });
+});
+
+describe('notifications', () => {
+  it('liste celles du compte et les marque comme lues', async () => {
+    const { client, loueur } = await p.louer();
+    const lister = async (compte: Compte) =>
+      (await c.appeler('get', '/notifications', compte.jeton).expect(200)).body;
+    const avant = await lister(client);
+    expect(avant).toMatchObject({
+      nonLues: 1,
+      meta: { total: 1 },
+      data: [{ evenement: 'RESERVATION_CONFIRMEE', lu: false }],
+    });
+    const chemin = `/notifications/${avant.data[0].id}/read`;
+    await c.appeler('patch', chemin, loueur.jeton).expect(404);
+    await c.appeler('patch', chemin, client.jeton).expect(204);
+    expect((await lister(client)).nonLues).toBe(0);
+  });
+});

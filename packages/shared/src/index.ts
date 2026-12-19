@@ -6,5 +6,6 @@ export * from './schemas/kyc';
 export * from './schemas/parametres';
 export * from './schemas/reponses';
 export * from './schemas/reponses-vehicules';
+export * from './schemas/reponses-reservations';
 export * from './schemas/reservations';
 export * from './schemas/vehicules';

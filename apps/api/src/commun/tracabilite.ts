@@ -51,12 +51,18 @@ export async function tracerAlerte(
   return true;
 }
 
+/*
+ * Verrous. Ordre à respecter pour éviter les blocages croisés : véhicule, puis
+ * réservation, paiement et utilisateur. FOR NO KEY UPDATE laisse passer les clés
+ * étrangères : créer une réservation n'attend pas un dossier KYC en cours.
+ */
+
 /**
  * Verrouille un véhicule : photos, documents, statut, blocages et réservations
  * d'un même véhicule ne se croisent pas.
  */
 export async function verrouillerVehicule(tx: Prisma.TransactionClient, id: string): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM vehicule WHERE id = ${id}::uuid FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM vehicule WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
 }
 
 /** Verrouille le dossier d'un utilisateur jusqu'à la fin de la transaction. */
@@ -64,5 +70,13 @@ export async function verrouillerUtilisateur(
   tx: Prisma.TransactionClient,
   id: string,
 ): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM utilisateur WHERE id = ${id}::uuid FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM utilisateur WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+}
+
+/** Verrouille une réservation : tout changement de statut ou de paiement passe par là. */
+export async function verrouillerReservation(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM reservation WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
 }

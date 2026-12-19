@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   type Devis,
+  type Parametres,
   type PeriodeCalendrier,
   type Recherche,
   type ReponseDevis,
@@ -23,7 +24,7 @@ import {
   STATUTS_BLOQUANTS,
 } from '../domaine/disponibilite';
 import { positionApproximative } from '../domaine/position';
-import { calculerPrix } from '../domaine/prix';
+import { calculerPrix, type Prix } from '../domaine/prix';
 import type { Periode } from '../domaine/temps';
 import { Prisma } from '../generated/prisma/client';
 import { ParametresService } from '../parametres/parametres.service';
@@ -228,7 +229,31 @@ export class RechercheService {
   async etablirDevis(id: string, periode: Devis): Promise<ReponseDevis> {
     const maintenant = new Date();
     const regles = await this.parametres.lire();
-    const annonce = await this.trouver(id);
+    const { annonce, prix } = await this.evaluer(this.prisma, id, periode, maintenant, regles);
+    const { nbJours, detail, montantLocation, montantOptions, montantTotal } = prix;
+    return {
+      nbJours,
+      detail,
+      montantLocation,
+      montantOptions,
+      montantTotal,
+      caution: annonce.caution,
+      politiqueAnnulation: regles['annulation.politique'],
+    };
+  }
+
+  /**
+   * Contrôles et prix communs au devis et à la réservation : le prix affiché et
+   * le prix payé sont identiques (10.2).
+   */
+  async evaluer(
+    tx: Prisma.TransactionClient,
+    id: string,
+    periode: Periode,
+    maintenant: Date,
+    regles: Parametres,
+  ): Promise<{ annonce: Annonce; prix: Prix }> {
+    const annonce = await this.trouver(id, tx);
     this.exigerPeriodeValide(periode, maintenant, regles);
 
     const tamponMinutes = regles['reservation.tampon_minutes'];
@@ -236,6 +261,7 @@ export class RechercheService {
       id,
       { debut: periode.debut, fin: calculerFinBloquee(periode.fin, tamponMinutes) },
       maintenant,
+      tx,
     );
     const disponible = estDisponible({
       periode,
@@ -252,23 +278,11 @@ export class RechercheService {
     if (!disponible) {
       throw conflit('VEHICULE_INDISPONIBLE', "Ce véhicule n'est plus disponible à ces dates.");
     }
-    const { nbJours, detail, montantLocation, montantOptions, montantTotal } = this.calculer(
-      annonce,
-      periode,
-    );
-    return {
-      nbJours,
-      detail,
-      montantLocation,
-      montantOptions,
-      montantTotal,
-      caution: annonce.caution,
-      politiqueAnnulation: regles['annulation.politique'],
-    };
+    return { annonce, prix: this.calculer(annonce, periode) };
   }
 
-  private async trouver(id: string): Promise<Annonce> {
-    const annonce = await this.prisma.vehicule.findFirst({
+  private async trouver(id: string, tx: Prisma.TransactionClient = this.prisma): Promise<Annonce> {
+    const annonce = await tx.vehicule.findFirst({
       where: { id, ...VISIBLE },
       include: inclusAnnonce,
     });
@@ -276,22 +290,26 @@ export class RechercheService {
     return annonce;
   }
 
-  private async occupations(vehiculeId: string, { debut, fin }: Periode, maintenant: Date) {
-    const [reservations, blocages] = await Promise.all([
-      this.prisma.reservation.findMany({
-        where: {
-          ...reservationsActives(maintenant),
-          vehiculeId,
-          dateDebut: { lt: fin },
-          finBloquee: { gt: debut },
-        },
-        select: { statut: true, dateDebut: true, finBloquee: true, expireLe: true },
-      }),
-      this.prisma.indisponibilite.findMany({
-        where: { vehiculeId, deletedAt: null, dateDebut: { lt: fin }, dateFin: { gt: debut } },
-        select: { dateDebut: true, dateFin: true },
-      }),
-    ]);
+  private async occupations(
+    vehiculeId: string,
+    { debut, fin }: Periode,
+    maintenant: Date,
+    tx: Prisma.TransactionClient = this.prisma,
+  ) {
+    // Une transaction ne traite qu'une requête à la fois.
+    const reservations = await tx.reservation.findMany({
+      where: {
+        ...reservationsActives(maintenant),
+        vehiculeId,
+        dateDebut: { lt: fin },
+        finBloquee: { gt: debut },
+      },
+      select: { statut: true, dateDebut: true, finBloquee: true, expireLe: true },
+    });
+    const blocages = await tx.indisponibilite.findMany({
+      where: { vehiculeId, deletedAt: null, dateDebut: { lt: fin }, dateFin: { gt: debut } },
+      select: { dateDebut: true, dateFin: true },
+    });
     return { reservations, blocages };
   }
 
@@ -309,11 +327,7 @@ export class RechercheService {
     });
   }
 
-  private exigerPeriodeValide(
-    periode: Periode,
-    maintenant: Date,
-    regles: Awaited<ReturnType<ParametresService['lire']>>,
-  ): void {
+  private exigerPeriodeValide(periode: Periode, maintenant: Date, regles: Parametres): void {
     const limites = {
       dureeMinHeures: regles['reservation.duree_min_heures'],
       dureeMaxJours: regles['reservation.duree_max_jours'],

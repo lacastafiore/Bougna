@@ -1,0 +1,234 @@
+import { z } from 'zod';
+import {
+  MoyenPaiement,
+  StatutPaiement,
+  StatutRemboursement,
+  StatutReservation,
+  StatutVersement,
+  TypeEtatDesLieux,
+  TypeMoyenEncaissement,
+  TypeParametre,
+} from '../enums';
+import { schemaCoordonnees, schemaId } from './communs';
+import { schemaPage } from './reponses';
+
+const instant = z.iso.datetime();
+const personne = z.object({ id: schemaId, nom: z.string(), telephone: z.string() });
+
+const resume = z.object({
+  id: schemaId,
+  reference: z.string(),
+  statut: z.enum(StatutReservation),
+  debut: instant,
+  fin: instant,
+  nbJours: z.number(),
+  montantTotal: z.number(),
+  vehicule: z.object({
+    id: schemaId,
+    marque: z.string(),
+    modele: z.string(),
+    annee: z.number(),
+    miniature: z.string().nullable(),
+  }),
+  ville: z.string(),
+  zone: z.string().nullable(),
+  /** Fin du délai de paiement, pour le compte à rebours. */
+  expireLe: instant.nullable(),
+  /** Fin du délai de réponse du loueur. */
+  reponseLoueurAvant: instant.nullable(),
+  creeeLe: instant,
+});
+
+/** Vue du client ou du loueur ; le net du loueur n'est donné qu'au loueur. */
+export const schemaReponseResumeReservation = resume.extend({
+  vuePar: z.enum(['client', 'loueur']),
+  /** L'autre partie. Le téléphone n'est donné qu'une fois la réservation confirmée. */
+  contact: z.object({ nom: z.string(), telephone: z.string().nullable() }),
+  montantLoueur: z.number().nullable(),
+});
+
+const etatDesLieux = z.object({
+  type: z.enum(TypeEtatDesLieux),
+  kilometrage: z.number().nullable(),
+  niveauCarburant: z.number().nullable(),
+  remarques: z.string().nullable(),
+  confirmeClientLe: instant.nullable(),
+  confirmeLoueurLe: instant.nullable(),
+});
+
+const palier = z.object({ delaiMinHeures: z.number(), remboursementPct: z.number() });
+
+export const schemaReponseReservation = schemaReponseResumeReservation.extend({
+  lieuPrise: z.string(),
+  lieuRetour: z.string(),
+  montantLocation: z.number(),
+  montantOptions: z.number(),
+  /** Réglée directement au loueur, hors du total. */
+  caution: z.number(),
+  /** Donnés une fois la réservation confirmée. */
+  immatriculation: z.string().nullable(),
+  adresse: z.string().nullable(),
+  position: schemaCoordonnees.nullable(),
+  politiqueAnnulation: z.array(palier),
+  motifAnnulation: z.string().nullable(),
+  montantRembourse: z.number().nullable(),
+  etatsDesLieux: z.array(etatDesLieux),
+  paiement: z.object({ id: schemaId, statut: z.enum(StatutPaiement) }).nullable(),
+});
+
+/** Montants affichés avant de confirmer une annulation (US-CLI-07). */
+export const schemaReponseDecompte = z.object({
+  remboursementPct: z.number(),
+  /** À renvoyer avec l'annulation, refusée si le montant a changé entre-temps. */
+  montantRembourse: z.number(),
+});
+
+export const schemaReponsePaiement = z.object({
+  id: schemaId,
+  reservationId: schemaId,
+  moyen: z.enum(MoyenPaiement),
+  montant: z.number(),
+  statut: z.enum(StatutPaiement),
+  statutReservation: z.enum(StatutReservation),
+  expireLe: instant.nullable(),
+});
+
+const historique = z.object({
+  ancienStatut: z.string().nullable(),
+  nouveauStatut: z.string(),
+  auteur: z.string().nullable(),
+  commentaire: z.string().nullable(),
+  date: instant,
+});
+
+export const schemaReponseRemboursement = z.object({
+  id: schemaId,
+  montant: z.number(),
+  motif: z.string(),
+  statut: z.enum(StatutRemboursement),
+  tentatives: z.number(),
+  date: instant,
+});
+
+export const schemaReponseRemboursementAdmin = schemaReponseRemboursement.extend({
+  reservation: z.object({ id: schemaId, reference: z.string() }),
+});
+
+export const schemaReponseReservationAdmin = resume.extend({
+  client: personne,
+  loueur: personne,
+  tauxCommission: z.number(),
+  montantCommission: z.number(),
+  montantLoueur: z.number(),
+  montantRembourse: z.number().nullable(),
+  partLoueurAnnulation: z.number().nullable(),
+});
+
+export const schemaReponseDetailReservationAdmin = schemaReponseReservationAdmin.extend({
+  lieuPrise: z.string(),
+  lieuRetour: z.string(),
+  caution: z.number(),
+  motifAnnulation: z.string().nullable(),
+  historique: z.array(historique),
+  paiements: z.array(
+    z.object({
+      id: schemaId,
+      moyen: z.enum(MoyenPaiement),
+      telephonePayeur: z.string(),
+      referenceExterne: z.string().nullable(),
+      montant: z.number(),
+      statut: z.enum(StatutPaiement),
+      date: instant,
+      remboursements: z.array(schemaReponseRemboursement),
+    }),
+  ),
+  versement: z.object({ id: schemaId, statut: z.enum(StatutVersement) }).nullable(),
+});
+
+/** Le numéro complet n'est jamais renvoyé. */
+export const schemaReponseMoyenEncaissement = z.object({
+  id: schemaId,
+  type: z.enum(TypeMoyenEncaissement),
+  titulaire: z.string(),
+  numeroMasque: z.string(),
+  estDefaut: z.boolean(),
+});
+
+export const schemaReponseVersement = z.object({
+  id: schemaId,
+  montant: z.number(),
+  statut: z.enum(StatutVersement),
+  moyen: schemaReponseMoyenEncaissement.omit({ id: true, estDefaut: true }),
+  datePrevue: instant,
+  dateEffective: instant.nullable(),
+  tentatives: z.number(),
+  reservations: z.array(
+    z.object({ id: schemaId, reference: z.string(), vehicule: z.string(), montant: z.number() }),
+  ),
+});
+export const schemaReponseVersementAdmin = schemaReponseVersement.extend({ loueur: personne });
+
+/** Montants dus à un loueur, pas encore versés (US-ADM-04). */
+export const schemaReponseDu = z.object({
+  loueur: personne,
+  montant: z.number(),
+  moyenEncaissement: z.boolean(),
+  reservations: z.array(
+    z.object({
+      id: schemaId,
+      reference: z.string(),
+      statut: z.enum(StatutReservation),
+      montant: z.number(),
+    }),
+  ),
+});
+
+export const schemaReponseRevenus = z.object({
+  /** Net déjà versé. */
+  totalVerse: z.number(),
+  /** Net dû ou en cours de versement. */
+  enAttente: z.number(),
+  /** Net des réservations confirmées, pas encore commencées. */
+  aVenir: z.number(),
+  tauxCommission: z.number(),
+});
+
+export const schemaReponseNotification = z.object({
+  id: schemaId,
+  evenement: z.string(),
+  titre: z.string(),
+  contenu: z.string(),
+  lu: z.boolean(),
+  date: instant,
+});
+export const schemaReponseNotifications = schemaPage(schemaReponseNotification).extend({
+  nonLues: z.number(),
+});
+
+export const schemaReponseParametre = z.object({
+  cle: z.string(),
+  valeur: z.string(),
+  type: z.enum(TypeParametre),
+  description: z.string(),
+  modifieLe: instant,
+});
+/** US-ADM-05. Les valeurs sont contrôlées ensemble par schemaParametres. */
+export const schemaModificationParametre = z.strictObject({ valeur: z.string().max(2000) });
+
+export type ReponseResumeReservation = z.output<typeof schemaReponseResumeReservation>;
+export type ReponseReservation = z.output<typeof schemaReponseReservation>;
+export type ReponseDecompte = z.output<typeof schemaReponseDecompte>;
+export type ReponsePaiement = z.output<typeof schemaReponsePaiement>;
+export type ReponseRemboursement = z.output<typeof schemaReponseRemboursement>;
+export type ReponseRemboursementAdmin = z.output<typeof schemaReponseRemboursementAdmin>;
+export type ReponseReservationAdmin = z.output<typeof schemaReponseReservationAdmin>;
+export type ReponseDetailReservationAdmin = z.output<typeof schemaReponseDetailReservationAdmin>;
+export type ReponseMoyenEncaissement = z.output<typeof schemaReponseMoyenEncaissement>;
+export type ReponseVersement = z.output<typeof schemaReponseVersement>;
+export type ReponseVersementAdmin = z.output<typeof schemaReponseVersementAdmin>;
+export type ReponseDu = z.output<typeof schemaReponseDu>;
+export type ReponseRevenus = z.output<typeof schemaReponseRevenus>;
+export type ReponseNotification = z.output<typeof schemaReponseNotification>;
+export type ReponseNotifications = z.output<typeof schemaReponseNotifications>;
+export type ReponseParametre = z.output<typeof schemaReponseParametre>;
+export type ModificationParametre = z.output<typeof schemaModificationParametre>;
