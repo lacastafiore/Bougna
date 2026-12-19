@@ -39,6 +39,8 @@ import { TraitementsService } from './reservations/traitements.service';
 import { StockageService } from './stockage/stockage.service';
 import { DocumentsService } from './utilisateurs/documents.service';
 import { MoiController } from './utilisateurs/moi.controller';
+import { SuppressionController } from './utilisateurs/suppression.controller';
+import { SuppressionService } from './utilisateurs/suppression.service';
 import { UtilisateursService } from './utilisateurs/utilisateurs.service';
 import { AnnoncesController } from './vehicules/annonces.controller';
 import { AnnoncesService } from './vehicules/annonces.service';
@@ -147,6 +149,13 @@ class VersementsModule {}
 class ReservationsModule {}
 
 @Module({
+  imports: [AuthModule],
+  controllers: [SuppressionController],
+  providers: [SuppressionService],
+})
+class SuppressionModule {}
+
+@Module({
   imports: [
     ScheduleModule.forRoot(),
     SocleModule,
@@ -157,6 +166,7 @@ class ReservationsModule {}
     PaiementsModule,
     VersementsModule,
     ReservationsModule,
+    SuppressionModule,
   ],
   controllers: [HealthController, ConfigController, ReglagesController, NotificationsController],
   providers: [

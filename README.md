@@ -80,6 +80,11 @@ permet de les vérifier.
 | `pnpm dev:admin`  | Back-office — http://localhost:3001                       |
 | `pnpm dev:mobile` | Expo — touche `w` pour le web, QR code pour Expo Go       |
 
+L'application mobile a besoin de l'API (`pnpm dev:api`). Les SMS sont simulés : le code d'inscription
+s'affiche dans la console de l'API. Sur un téléphone relié au même réseau Wi-Fi, l'adresse
+`localhost` de l'API est remplacée d'elle-même par celle de l'ordinateur ; si l'application ne
+répond pas, vérifier que le pare-feu laisse passer les ports 3000 et 8081.
+
 Documentation OpenAPI de l'API : http://localhost:3000/api/docs
 
 Paiements : au MVP, ils sont simulés et aucun argent ne circule. Le numéro du payeur choisit le

@@ -1,0 +1,48 @@
+import { ErreurReseau } from './erreurs';
+
+export interface Requete {
+  methode: string;
+  url: string;
+  enTetes: Record<string, string>;
+  /** Texte JSON, ou formulaire pour l'envoi d'un fichier. */
+  corps?: string | FormData;
+}
+
+export interface Reponse {
+  statut: number;
+  corps: unknown;
+}
+
+export type Transport = (requete: Requete) => Promise<Reponse>;
+
+const DELAI_MS = 20_000;
+/** Une photo peut être longue à envoyer sur un réseau mobile. */
+const DELAI_FICHIER_MS = 120_000;
+
+function lireCorps(texte: string): unknown {
+  if (!texte) return null;
+  try {
+    return JSON.parse(texte);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * XMLHttpRequest plutôt que fetch : le fetch d'Expo n'envoie pas un fichier
+ * désigné par son adresse sur le téléphone ({ uri, name, type }).
+ */
+export const envoyer: Transport = ({ methode, url, enTetes, corps }) =>
+  new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(methode, url);
+    xhr.withCredentials = true;
+    xhr.timeout = corps instanceof FormData ? DELAI_FICHIER_MS : DELAI_MS;
+    for (const [nom, valeur] of Object.entries(enTetes)) xhr.setRequestHeader(nom, valeur);
+    const echouer = () => reject(new ErreurReseau());
+    xhr.onerror = echouer;
+    xhr.ontimeout = echouer;
+    xhr.onabort = echouer;
+    xhr.onload = () => resolve({ statut: xhr.status, corps: lireCorps(xhr.responseText) });
+    xhr.send(corps ?? null);
+  });

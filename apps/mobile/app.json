@@ -17,7 +17,22 @@
       "bundler": "metro",
       "output": "single"
     },
-    "plugins": ["expo-router", "expo-status-bar"],
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-font",
+      "expo-splash-screen",
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Bougna utilise l'appareil photo pour photographier vos documents.",
+          "photosPermission": "Bougna accède aux photos que vous choisissez d'envoyer.",
+          "microphonePermission": false
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     }

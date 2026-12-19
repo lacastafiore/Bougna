@@ -7,7 +7,13 @@ import type { Prisma } from '../generated/prisma/client';
 import { changerStatutPaiement, PAIEMENT_EN_COURS } from '../paiements/paiement';
 import { nomVehicule } from '../vehicules/annonce';
 
-const selectionPartie = { id: true, prenom: true, nom: true, telephone: true };
+const selectionPartie = {
+  id: true,
+  prenom: true,
+  nom: true,
+  telephone: true,
+  deletedAt: true,
+};
 
 export const inclusReservation = {
   vehicule: {

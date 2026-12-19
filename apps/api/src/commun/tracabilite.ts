@@ -73,6 +73,17 @@ export async function verrouillerUtilisateur(
   await tx.$queryRaw`SELECT id FROM utilisateur WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
 }
 
+/**
+ * Verrou plus fort, pour supprimer un compte : il attend aussi les créations en
+ * cours qui désignent cet utilisateur (réservation, annonce).
+ */
+export async function verrouillerUtilisateurPourSuppression(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM utilisateur WHERE id = ${id}::uuid FOR UPDATE`;
+}
+
 /** Verrouille une réservation : tout changement de statut ou de paiement passe par là. */
 export async function verrouillerReservation(
   tx: Prisma.TransactionClient,

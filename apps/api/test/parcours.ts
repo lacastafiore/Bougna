@@ -8,7 +8,9 @@ import type { Contexte } from './outils';
 export type Compte = Awaited<ReturnType<Contexte['creerCompte']>>;
 
 const JOUR_MS = 24 * 60 * 60 * 1000;
-export const dans = (jours: number) => new Date(Date.now() + jours * JOUR_MS);
+/** Lu une seule fois : 48 h et 1 ms entre deux dates feraient 3 jours facturés. */
+const DEPART = Date.now();
+export const dans = (jours: number) => new Date(DEPART + jours * JOUR_MS);
 export const ilYA = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** Étapes d'une location, pour les tests de réservation et de paiement. */
