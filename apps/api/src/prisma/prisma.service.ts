@@ -22,3 +22,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 export function estDoublon(erreur: unknown): boolean {
   return erreur instanceof Prisma.PrismaClientKnownRequestError && erreur.code === 'P2002';
 }
+
+/**
+ * Violation de reservation_sans_chevauchement (SQLSTATE 23P01). Prisma n'a pas de
+ * code pour une contrainte d'exclusion : le nom de la contrainte est dans l'erreur.
+ */
+export function estChevauchement(erreur: unknown): boolean {
+  return erreur instanceof Error && /reservation_sans_chevauchement|23P01/.test(erreur.message);
+}

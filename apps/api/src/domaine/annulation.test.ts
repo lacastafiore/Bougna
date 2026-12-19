@@ -1,6 +1,7 @@
 import { StatutReservation } from '@bougna/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  annulationAdmin,
   annulationClient,
   montantAVerser,
   penaliteLoueur,
@@ -95,5 +96,25 @@ describe('montant à verser (10.5)', () => {
         partLoueurAnnulation: 38_250,
       }),
     ).toBe(38_250);
+  });
+});
+
+describe('annulationAdmin', () => {
+  const annuler = (remboursementPct: number) =>
+    annulationAdmin({ montantTotal: 90_000, tauxCommission: 15, remboursementPct });
+  it('partage la part conservée entre le loueur et Bougna', () => {
+    expect(annuler(100)).toMatchObject({ montantRembourse: 90_000, montantLoueur: 0 });
+    expect(annuler(0)).toMatchObject({
+      montantRembourse: 0,
+      montantLoueur: 76_500,
+      montantCommission: 13_500,
+    });
+    expect(annuler(30)).toMatchObject({ montantRembourse: 27_000, montantLoueur: 53_550 });
+  });
+  it('donne au loueur la part prévue', () => {
+    const statut = 'ANNULEE_ADMIN' as const;
+    expect(montantAVerser({ statut, montantLoueur: 76_500, partLoueurAnnulation: 53_550 })).toBe(
+      53_550,
+    );
   });
 });

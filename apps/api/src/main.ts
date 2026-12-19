@@ -7,7 +7,10 @@ import { configurer } from './application';
 import { AppModule } from './app.module';
 
 async function demarrer(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Corps brut, nécessaire pour contrôler la signature des webhooks.
+    rawBody: true,
+  });
   const env = configurer(app);
   await app.listen(env.API_PORT);
   Logger.log(`API prête sur http://localhost:${env.API_PORT}${API_PREFIX}`, 'Bootstrap');

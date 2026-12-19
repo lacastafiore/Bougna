@@ -4,6 +4,13 @@ import { z } from 'zod';
 
 const secret = z.string().min(32, 'Au moins 32 caractères');
 
+const secrets = (env: {
+  JWT_SECRET: string;
+  OTP_SECRET: string;
+  CHIFFREMENT_SECRET: string;
+  PAIEMENT_WEBHOOK_SECRET: string;
+}) => [env.JWT_SECRET, env.OTP_SECRET, env.CHIFFREMENT_SECRET, env.PAIEMENT_WEBHOOK_SECRET];
+
 /**
  * Charge le fichier .env de la racine du monorepo s'il existe, puis valide
  * les variables. L'API refuse de démarrer si la configuration est invalide.
@@ -40,10 +47,20 @@ const schemaEnv = z
     S3_CHIFFREMENT: z.enum(['aucun', 'AES256', 'aws:kms']).default('aucun'),
     JWT_SECRET: secret,
     OTP_SECRET: secret,
+    /** Chiffre les numéros d'encaissement des loueurs. Le perdre les rend illisibles. */
+    CHIFFREMENT_SECRET: secret,
+    /** Signature des webhooks du prestataire de paiement. */
+    PAIEMENT_WEBHOOK_SECRET: secret,
+    /** Le bac à sable accepte des paiements fictifs : à autoriser exprès en production. */
+    PAIEMENT_SIMULE_AUTORISE: z.enum(['oui', 'non']).default('non'),
   })
-  .refine((env) => env.JWT_SECRET !== env.OTP_SECRET, {
-    error: 'JWT_SECRET et OTP_SECRET doivent être différents',
+  .refine((env) => new Set(secrets(env)).size === secrets(env).length, {
+    error: 'Les secrets doivent tous être différents',
     path: ['OTP_SECRET'],
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.PAIEMENT_SIMULE_AUTORISE === 'oui', {
+    error: 'Seul le paiement simulé existe : PAIEMENT_SIMULE_AUTORISE=oui (recette uniquement)',
+    path: ['PAIEMENT_SIMULE_AUTORISE'],
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.S3_CHIFFREMENT !== 'aucun', {
     error: 'Le chiffrement des documents est obligatoire en production',
@@ -52,7 +69,7 @@ const schemaEnv = z
   .refine(
     (env) =>
       env.NODE_ENV !== 'production' ||
-      ![env.JWT_SECRET, env.OTP_SECRET].some((valeur) => valeur.startsWith('dev-uniquement')),
+      !secrets(env).some((valeur) => valeur.startsWith('dev-uniquement')),
     { error: 'Secrets de développement interdits en production', path: ['JWT_SECRET'] },
   );
 

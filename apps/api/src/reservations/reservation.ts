@@ -1,0 +1,112 @@
+import { StatutReservation } from '@bougna/shared';
+import { introuvable } from '../commun/erreurs';
+import { formaterInstant } from '../commun/format';
+import { verrouillerReservation } from '../commun/tracabilite';
+import { TRANSITIONS_RESERVATION, verifierTransition } from '../domaine/transitions';
+import type { Prisma } from '../generated/prisma/client';
+import { changerStatutPaiement, PAIEMENT_EN_COURS } from '../paiements/paiement';
+import { nomVehicule } from '../vehicules/annonce';
+
+const selectionPartie = { id: true, prenom: true, nom: true, telephone: true };
+
+export const inclusReservation = {
+  vehicule: {
+    include: {
+      ville: true,
+      zone: true,
+      photos: { where: { deletedAt: null }, orderBy: [{ ordre: 'asc' }, { id: 'asc' }], take: 1 },
+    },
+  },
+  client: { select: selectionPartie },
+  loueur: {
+    select: { ...selectionPartie, loueurProfil: { select: { raisonSociale: true } } },
+  },
+  etatsDesLieux: { where: { deletedAt: null }, orderBy: { type: 'asc' } },
+  paiements: { where: { deletedAt: null }, orderBy: { date: 'desc' } },
+} satisfies Prisma.ReservationInclude;
+
+export type Reservation = Prisma.ReservationGetPayload<{ include: typeof inclusReservation }>;
+
+/** La réservation engage les deux parties : elles peuvent se contacter (US-CLI-07). */
+export const STATUTS_CONFIRMES: readonly StatutReservation[] = [
+  StatutReservation.CONFIRMEE,
+  StatutReservation.EN_COURS,
+  StatutReservation.TERMINEE,
+  StatutReservation.EN_LITIGE,
+];
+
+/** Change le statut et l'historise (section 11). Sans auteur, la décision vient du système. */
+export async function changerStatutReservation(
+  tx: Prisma.TransactionClient,
+  { id, statut: ancien }: { id: string; statut: StatutReservation },
+  nouveau: StatutReservation,
+  decision: {
+    auteurId?: string;
+    commentaire?: string;
+    champs?: Prisma.ReservationUncheckedUpdateInput;
+  } = {},
+): Promise<void> {
+  verifierTransition(TRANSITIONS_RESERVATION, ancien, nouveau);
+  await tx.reservation.update({ where: { id }, data: { ...decision.champs, statut: nouveau } });
+  await tx.reservationHistorique.create({
+    data: {
+      reservationId: id,
+      ancienStatut: ancien,
+      nouveauStatut: nouveau,
+      auteurId: decision.auteurId,
+      commentaire: decision.commentaire,
+    },
+  });
+}
+
+/** RG-05 : libère le créneau et clôt les paiements restés sans réponse. */
+export async function expirerImpayee(
+  tx: Prisma.TransactionClient,
+  reservation: { id: string; statut: StatutReservation },
+): Promise<void> {
+  await changerStatutReservation(tx, reservation, StatutReservation.EXPIREE, {
+    commentaire: 'Délai de paiement dépassé',
+  });
+  const paiements = await tx.paiement.findMany({
+    where: { reservationId: reservation.id, statut: { in: [...PAIEMENT_EN_COURS] } },
+  });
+  for (const paiement of paiements) await changerStatutPaiement(tx, paiement, 'EXPIRE');
+}
+
+export async function trouverReservation(
+  tx: Prisma.TransactionClient,
+  id: string,
+  acces: Prisma.ReservationWhereInput = {},
+): Promise<Reservation> {
+  const reservation = await tx.reservation.findFirst({
+    where: { AND: [{ id, deletedAt: null }, acces] },
+    include: inclusReservation,
+  });
+  if (!reservation) throw introuvable('Réservation introuvable.');
+  return reservation;
+}
+
+/** Verrouille puis relit la réservation : ce qui a été lu avant ne compte pas. */
+export async function prendreReservation(
+  tx: Prisma.TransactionClient,
+  id: string,
+  acces: Prisma.ReservationWhereInput = {},
+): Promise<Reservation> {
+  await verrouillerReservation(tx, id);
+  return trouverReservation(tx, id, acces);
+}
+
+/** Variables communes aux messages de réservation. */
+export function variablesReservation(reservation: {
+  reference: string;
+  dateDebut: Date;
+  dateFin: Date;
+  vehicule: { marque: string; modele: string };
+}): Record<string, string> {
+  return {
+    reference: reservation.reference,
+    vehicule: nomVehicule(reservation.vehicule),
+    date_debut: formaterInstant(reservation.dateDebut),
+    date_fin: formaterInstant(reservation.dateFin),
+  };
+}

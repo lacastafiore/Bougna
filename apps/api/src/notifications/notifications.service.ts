@@ -1,5 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { CanalNotification, StatutEnvoi } from '@bougna/shared';
+import {
+  CanalNotification,
+  type Pagination,
+  type ReponseNotifications,
+  Role,
+  StatutEnvoi,
+} from '@bougna/shared';
+import { introuvable } from '../commun/erreurs';
 import { PrismaService } from '../prisma/prisma.service';
 import { Messager } from './messager';
 
@@ -18,7 +25,35 @@ export type Evenement =
   | 'DOCUMENT_VEHICULE_VALIDE'
   | 'DOCUMENT_VEHICULE_REJETE'
   | 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE'
-  | 'DOCUMENT_VEHICULE_EXPIRE';
+  | 'DOCUMENT_VEHICULE_EXPIRE'
+  | 'NOUVELLE_DEMANDE'
+  | 'RAPPEL_DEMANDE'
+  | 'RESERVATION_RECUE'
+  | 'RESERVATION_CONFIRMEE'
+  | 'RESERVATION_REFUSEE'
+  | 'RESERVATION_EXPIREE'
+  | 'DEMANDE_EXPIREE'
+  | 'DEMANDE_EXPIREE_LOUEUR'
+  | 'PAIEMENT_REUSSI'
+  | 'PAIEMENT_ECHOUE'
+  | 'PAIEMENT_TARDIF'
+  | 'ANNULATION_ENREGISTREE'
+  | 'ANNULATION_PAR_CLIENT'
+  | 'ANNULATION_PAR_LOUEUR'
+  | 'ANNULATION_PAR_BOUGNA'
+  | 'ANNULATION_PAR_BOUGNA_LOUEUR'
+  | 'AVERTISSEMENT_ANNULATION'
+  | 'VERSEMENT_EFFECTUE'
+  | 'VERSEMENT_ECHOUE'
+  | 'MOYEN_ENCAISSEMENT_MODIFIE'
+  | 'ALERTE_FINANCE';
+
+/** Arguments de notifier(), à garder jusqu'à la fin de la transaction. */
+export type Message = [
+  utilisateurId: string,
+  evenement: Evenement,
+  variables: Record<string, string>,
+];
 
 /** Remplace {variable} ; une variable inconnue reste visible pour être repérée. */
 export function remplirModele(modele: string, variables: Record<string, string>): string {
@@ -71,6 +106,50 @@ export class NotificationsService {
     } catch (erreur) {
       this.logger.error(`Notification ${evenement} non envoyée : ${String(erreur)}`);
     }
+  }
+
+  /** Prévient l'équipe finance et les administrateurs qu'une opération est à reprendre. */
+  async alerterFinance(variables: { operation: string; identifiant: string }): Promise<void> {
+    const agents = await this.prisma.utilisateur.findMany({
+      where: { deletedAt: null, roles: { some: { role: { in: [Role.FINANCE, Role.ADMIN] } } } },
+      select: { id: true },
+    });
+    for (const { id } of agents) await this.notifier(id, 'ALERTE_FINANCE', variables);
+  }
+
+  /** Chaque événement est enregistré une fois par canal : la liste suit le canal push. */
+  async lister(utilisateurId: string, { page, limit }: Pagination): Promise<ReponseNotifications> {
+    const where = { utilisateurId, canal: CanalNotification.PUSH, deletedAt: null };
+    const [notifications, total, nonLues] = await this.prisma.$transaction([
+      this.prisma.notification.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.notification.count({ where }),
+      this.prisma.notification.count({ where: { ...where, lu: false } }),
+    ]);
+    return {
+      data: notifications.map(({ id, evenement, titre, contenu, lu, createdAt }) => ({
+        id,
+        evenement,
+        titre,
+        contenu,
+        lu,
+        date: createdAt.toISOString(),
+      })),
+      meta: { page, limit, total },
+      nonLues,
+    };
+  }
+
+  async marquerLue(utilisateurId: string, id: string): Promise<void> {
+    const { count } = await this.prisma.notification.updateMany({
+      where: { id, utilisateurId, deletedAt: null },
+      data: { lu: true },
+    });
+    if (count === 0) throw introuvable('Notification introuvable.');
   }
 
   private async envoyer(

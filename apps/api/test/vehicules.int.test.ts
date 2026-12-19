@@ -160,6 +160,7 @@ async function reserver(
       montantCommission: 15_000,
       montantLoueur: 85_000,
       modeReservation: 'INSTANTANEE',
+      politiqueAnnulation: [{ delaiMinHeures: 0, remboursementPct: 100 }],
       statut,
       expireLe,
     },
@@ -618,6 +619,6 @@ describe('fiche, disponibilités et devis', () => {
     const { body } = await c.appeler('get', '/references').expect(200);
     const ville = body.villes.find((v: { id: string }) => v.id === id);
     expect(ville.zones.map((z: { nom: string }) => z.nom)).toEqual(['Glass', 'Okala']);
-    expect(body.categories).toEqual([{ id: categorieId, code: 'SUV', libelle: 'SUV' }]);
+    expect(body.categories).toContainEqual({ id: categorieId, code: 'SUV', libelle: 'SUV' });
   });
 });

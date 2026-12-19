@@ -66,7 +66,7 @@ export class PresentationService {
     }));
   }
 
-  miniature({ photos }: Annonce): string | null {
+  miniature({ photos }: { photos: readonly VehiculePhoto[] }): string | null {
     return photos[0] ? this.stockage.lienPublic(cleMiniature(photos[0].url)) : null;
   }
 

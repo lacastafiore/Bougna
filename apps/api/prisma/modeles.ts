@@ -98,6 +98,131 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
       "Bonjour {prenom}, {document} de votre {vehicule} a expiré : l'annonce n'est plus " +
       'visible. Déposez le nouveau document pour la rétablir.',
   },
+  {
+    evenement: 'NOUVELLE_DEMANDE',
+    titre: 'Nouvelle demande de réservation',
+    contenu:
+      'Bonjour {prenom}, un client souhaite louer votre {vehicule} du {date_debut} au {date_fin}. Répondez avant le {echeance}, sinon la demande expire.',
+  },
+  {
+    evenement: 'RAPPEL_DEMANDE',
+    titre: 'Une demande attend votre réponse',
+    contenu:
+      'Bonjour {prenom}, la demande {reference} pour votre {vehicule} expire le {echeance}. Acceptez-la ou refusez-la depuis vos réservations.',
+  },
+  {
+    evenement: 'RESERVATION_RECUE',
+    titre: 'Nouvelle réservation confirmée',
+    contenu:
+      'Bonjour {prenom}, votre {vehicule} est réservé du {date_debut} au {date_fin} (réservation {reference}).',
+  },
+  {
+    evenement: 'RESERVATION_CONFIRMEE',
+    titre: 'Votre réservation est confirmée',
+    contenu:
+      'Bonjour {prenom}, votre réservation {reference} est confirmée : {vehicule}, du {date_debut} au {date_fin}. Les coordonnées du loueur sont dans « Mes réservations ».',
+  },
+  {
+    evenement: 'RESERVATION_REFUSEE',
+    titre: "Votre demande n'a pas été acceptée",
+    contenu:
+      "Bonjour {prenom}, le loueur n'a pas accepté votre demande {reference} pour {vehicule}. Motif : {motif}. Vous êtes remboursé de {montant}. D'autres véhicules sont disponibles à vos dates.",
+  },
+  {
+    evenement: 'RESERVATION_EXPIREE',
+    titre: 'Votre réservation a expiré',
+    contenu:
+      "Bonjour {prenom}, la réservation {reference} ({vehicule}) n'a pas été payée à temps. Vous pouvez en faire une nouvelle.",
+  },
+  {
+    evenement: 'DEMANDE_EXPIREE',
+    titre: "Le loueur n'a pas répondu",
+    contenu:
+      "Bonjour {prenom}, votre demande {reference} pour {vehicule} est restée sans réponse. Vous êtes remboursé de {montant}. D'autres véhicules sont disponibles à vos dates.",
+  },
+  {
+    evenement: 'DEMANDE_EXPIREE_LOUEUR',
+    titre: 'Une demande a expiré',
+    contenu:
+      'Bonjour {prenom}, la demande {reference} pour votre {vehicule} a expiré sans réponse de votre part.',
+  },
+  {
+    evenement: 'PAIEMENT_REUSSI',
+    titre: 'Paiement reçu',
+    contenu:
+      "Bonjour {prenom}, votre paiement de {montant} est reçu. Le loueur a jusqu'au {echeance} pour accepter votre demande {reference}.",
+  },
+  {
+    evenement: 'PAIEMENT_ECHOUE',
+    titre: 'Paiement refusé',
+    contenu:
+      "Bonjour {prenom}, le paiement de la réservation {reference} a échoué. Vous pouvez réessayer tant que le délai n'est pas écoulé.",
+  },
+  {
+    evenement: 'PAIEMENT_TARDIF',
+    titre: 'Votre paiement vous est remboursé',
+    contenu:
+      'Bonjour {prenom}, votre paiement de {montant} pour {reference} a été confirmé trop tard ou en double. Il vous est remboursé intégralement.',
+  },
+  {
+    evenement: 'ANNULATION_ENREGISTREE',
+    titre: 'Votre annulation est enregistrée',
+    contenu:
+      'Bonjour {prenom}, la réservation {reference} ({vehicule}) est annulée. Montant remboursé : {montant}.',
+  },
+  {
+    evenement: 'ANNULATION_PAR_CLIENT',
+    titre: 'Réservation annulée par le client',
+    contenu:
+      'Bonjour {prenom}, le client a annulé la réservation {reference} de votre {vehicule}, prévue le {date_debut}.',
+  },
+  {
+    evenement: 'ANNULATION_PAR_LOUEUR',
+    titre: 'Votre réservation est annulée',
+    contenu:
+      'Bonjour {prenom}, le loueur a annulé la réservation {reference} ({vehicule}). Motif : {motif}. Vous êtes remboursé de {montant}.',
+  },
+  {
+    evenement: 'ANNULATION_PAR_BOUGNA',
+    titre: 'Votre réservation est annulée',
+    contenu:
+      'Bonjour {prenom}, Bougna a annulé la réservation {reference} ({vehicule}). Motif : {motif}. Montant remboursé : {montant}.',
+  },
+  {
+    evenement: 'ANNULATION_PAR_BOUGNA_LOUEUR',
+    titre: 'Une réservation est annulée',
+    contenu:
+      'Bonjour {prenom}, Bougna a annulé la réservation {reference} de votre {vehicule}. Motif : {motif}.',
+  },
+  {
+    evenement: 'AVERTISSEMENT_ANNULATION',
+    titre: 'Annulation enregistrée : avertissement',
+    contenu:
+      "Bonjour {prenom}, vous avez annulé la réservation {reference}. C'est votre annulation n° {nombre} ; votre compte est suspendu à partir de {seuil}.",
+  },
+  {
+    evenement: 'VERSEMENT_EFFECTUE',
+    titre: 'Versement effectué',
+    contenu: 'Bonjour {prenom}, {montant} ont été versés sur votre compte {numero}.',
+  },
+  {
+    evenement: 'VERSEMENT_ECHOUE',
+    titre: 'Versement impossible',
+    contenu:
+      "Bonjour {prenom}, le versement de {montant} sur votre compte {numero} a échoué. Vérifiez votre moyen d'encaissement.",
+  },
+  {
+    evenement: 'MOYEN_ENCAISSEMENT_MODIFIE',
+    titre: "Moyen d'encaissement modifié",
+    contenu:
+      "Bonjour {prenom}, le moyen d'encaissement {numero} a été {operation}. Si ce n'est pas vous, changez votre mot de passe et contactez Bougna.",
+  },
+  {
+    evenement: 'ALERTE_FINANCE',
+    titre: 'Opération à traiter',
+    contenu:
+      '{operation} demande votre attention (identifiant {identifiant}). Ouvrez le back-office.',
+  },
 ];
 
 export const modelesNotification = messages.flatMap((message) =>

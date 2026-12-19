@@ -34,6 +34,8 @@ export default defineConfig({
       TRUST_PROXY: '1',
       JWT_SECRET: 'secret-de-test-pour-les-jetons-jwt-000',
       OTP_SECRET: 'secret-de-test-pour-les-codes-otp-0000',
+      CHIFFREMENT_SECRET: 'secret-de-test-pour-le-chiffrement-000',
+      PAIEMENT_WEBHOOK_SECRET: 'secret-de-test-pour-les-webhooks-0000',
     },
   },
 });

@@ -1,0 +1,123 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { StatutReservation } from '@bougna/shared';
+import { formaterInstant } from '../commun/format';
+import { ajouterMinutes } from '../domaine/temps';
+import { NotificationsService } from '../notifications/notifications.service';
+import { PaiementsService } from '../paiements/paiements.service';
+import { RemboursementsService } from '../paiements/remboursements.service';
+import { ParametresService } from '../parametres/parametres.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { VersementsService } from '../versements/versements.service';
+import { variablesReservation } from './reservation';
+import { ReservationsService } from './reservations.service';
+
+/** Les tests lancent eux-mêmes les traitements. */
+const disabled = process.env.NODE_ENV === 'test';
+const PAR_LOT = 200;
+
+/**
+ * Traitements automatiques (US-SYS-01, US-SYS-02, 15.1 et relances). Chacun relit
+ * l'état sous verrou : plusieurs instances de l'API peuvent les lancer ensemble.
+ */
+@Injectable()
+export class TraitementsService {
+  private readonly logger = new Logger('Traitements');
+  private enCours = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly parametres: ParametresService,
+    private readonly reservations: ReservationsService,
+    private readonly paiements: PaiementsService,
+    private readonly remboursements: RemboursementsService,
+    private readonly versements: VersementsService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  @Cron(CronExpression.EVERY_MINUTE, { disabled })
+  async executer(): Promise<void> {
+    if (this.enCours) return;
+    this.enCours = true;
+    try {
+      // Vérifier avant d'expirer : un paiement réussi mais non signalé est retenu.
+      await this.tenter('paiements', () => this.paiements.verifierEnAttente());
+      await this.tenter('expirations', () => this.expirerNonPayees());
+      await this.tenter('demandes', () => this.expirerDemandes());
+      await this.tenter('rappels', () => this.rappelerLoueurs());
+      await this.tenter('remboursements', () => this.remboursements.reprendre());
+      await this.tenter('versements', () => this.versements.reprendre());
+    } finally {
+      this.enCours = false;
+    }
+  }
+
+  /** Les clés d'idempotence ne servent que 24 h. */
+  @Cron('30 3 * * *', { disabled })
+  async nettoyer(): Promise<void> {
+    await this.prisma.cleIdempotence.deleteMany({ where: { expireLe: { lte: new Date() } } });
+  }
+
+  private async expirerNonPayees(): Promise<void> {
+    const echues = await this.prisma.reservation.findMany({
+      where: { statut: StatutReservation.EN_ATTENTE_PAIEMENT, expireLe: { lte: new Date() } },
+      select: { id: true },
+      orderBy: { expireLe: 'asc' },
+      take: PAR_LOT,
+    });
+    for (const { id } of echues) {
+      await this.tenter(`réservation ${id}`, () => this.reservations.expirerNonPayee(id));
+    }
+  }
+
+  private async expirerDemandes(): Promise<void> {
+    const echues = await this.prisma.reservation.findMany({
+      where: {
+        statut: StatutReservation.EN_ATTENTE_LOUEUR,
+        reponseLoueurAvant: { lte: new Date() },
+      },
+      select: { id: true },
+      orderBy: { reponseLoueurAvant: 'asc' },
+      take: PAR_LOT,
+    });
+    for (const { id } of echues) {
+      await this.tenter(`demande ${id}`, () => this.reservations.expirerDemande(id));
+    }
+  }
+
+  /** Un seul rappel par demande, 2 h avant l'échéance (US-SYS-02). */
+  private async rappelerLoueurs(): Promise<void> {
+    const maintenant = new Date();
+    const avance = (await this.parametres.lire())['reservation.rappel_loueur_minutes'];
+    const aRappeler = {
+      statut: StatutReservation.EN_ATTENTE_LOUEUR,
+      rappelLoueurLe: null,
+      reponseLoueurAvant: { gt: maintenant, lte: ajouterMinutes(maintenant, avance) },
+    };
+    const demandes = await this.prisma.reservation.findMany({
+      where: aRappeler,
+      include: { vehicule: true },
+      take: PAR_LOT,
+    });
+    for (const demande of demandes) {
+      const { count } = await this.prisma.reservation.updateMany({
+        where: { id: demande.id, ...aRappeler },
+        data: { rappelLoueurLe: maintenant },
+      });
+      if (count === 0 || !demande.reponseLoueurAvant) continue;
+      await this.notifications.notifier(demande.loueurId, 'RAPPEL_DEMANDE', {
+        ...variablesReservation(demande),
+        echeance: formaterInstant(demande.reponseLoueurAvant),
+      });
+    }
+  }
+
+  /** Une erreur ne bloque ni les autres lignes, ni les autres traitements. */
+  private async tenter(nom: string, action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+    } catch (erreur) {
+      this.logger.error(`${nom} : ${String(erreur)}`);
+    }
+  }
+}

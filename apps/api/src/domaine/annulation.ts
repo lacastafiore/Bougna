@@ -37,8 +37,20 @@ export function annulationClient(entree: {
 }
 
 /**
- * Remboursement intégral : annulation par le loueur (10.4), refus ou absence de
- * réponse à une demande (10.3).
+ * Annulation exceptionnelle par Bougna, absence du client comprise (arbitrage
+ * ÉTAPE 4) : l'administrateur choisit la part remboursée.
+ */
+export function annulationAdmin(entree: {
+  montantTotal: number;
+  tauxCommission: number;
+  remboursementPct: number;
+}): Decompte {
+  return decompter(entree.montantTotal, entree.remboursementPct, entree.tauxCommission);
+}
+
+/**
+ * Remboursement intégral : demande annulée avant la réponse du loueur, annulation
+ * par le loueur (10.4), refus ou absence de réponse à une demande (10.3).
  */
 export function remboursementIntegral(montantTotal: number): Decompte {
   return decompter(montantTotal, 100, 0);
@@ -54,7 +66,7 @@ export function penaliteLoueur(nbAnnulations: number, seuilSuspension: number): 
 /**
  * Montant dû au loueur pour une réservation (10.5, US-ADM-04). Tant que la prise
  * en charge n'est pas confirmée, les fonds restent en séquestre ; un litige gèle
- * le versement. `partLoueurAnnulation` vient du décompte d'annulation client.
+ * le versement. `partLoueurAnnulation` vient du décompte d'annulation.
  */
 export function montantAVerser(reservation: {
   statut: StatutReservation;
@@ -66,6 +78,7 @@ export function montantAVerser(reservation: {
     case StatutReservation.TERMINEE:
       return reservation.montantLoueur;
     case StatutReservation.ANNULEE_CLIENT:
+    case StatutReservation.ANNULEE_ADMIN:
       return reservation.partLoueurAnnulation ?? 0;
     default:
       return 0;

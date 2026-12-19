@@ -2,6 +2,7 @@ import {
   StatutAnnonce,
   StatutKyc,
   StatutPaiement,
+  StatutRemboursement,
   StatutReservation,
   StatutVersement,
 } from '@bougna/shared';
@@ -34,17 +35,19 @@ export const TRANSITIONS_ANNONCE: Transitions<StatutAnnonce> = {
  * Section 11, complétée par les transitions que d'autres sections imposent :
  * - EN_ATTENTE_PAIEMENT → EXPIREE : RG-05, 21.1 et US-SYS-01 ;
  * - EN_ATTENTE_LOUEUR / CONFIRMEE → ANNULEE_CLIENT : 10.4 et US-CLI-07 ;
- * - CONFIRMEE → ANNULEE_LOUEUR : 10.4.
+ * - CONFIRMEE → ANNULEE_LOUEUR : 10.4 ;
+ * - EN_ATTENTE_LOUEUR / CONFIRMEE → ANNULEE_ADMIN (arbitrage ÉTAPE 4) : US-ADM-03.
  * La sortie de EN_LITIGE viendra avec les litiges (V1.1).
  */
 export const TRANSITIONS_RESERVATION: Transitions<StatutReservation> = {
   EN_ATTENTE_PAIEMENT: ['EN_ATTENTE_LOUEUR', 'CONFIRMEE', 'EXPIREE'],
-  EN_ATTENTE_LOUEUR: ['CONFIRMEE', 'REFUSEE', 'EXPIREE', 'ANNULEE_CLIENT'],
-  CONFIRMEE: ['EN_COURS', 'ANNULEE_CLIENT', 'ANNULEE_LOUEUR', 'EN_LITIGE'],
+  EN_ATTENTE_LOUEUR: ['CONFIRMEE', 'REFUSEE', 'EXPIREE', 'ANNULEE_CLIENT', 'ANNULEE_ADMIN'],
+  CONFIRMEE: ['EN_COURS', 'ANNULEE_CLIENT', 'ANNULEE_LOUEUR', 'ANNULEE_ADMIN', 'EN_LITIGE'],
   EN_COURS: ['TERMINEE', 'EN_LITIGE'],
   TERMINEE: [],
   ANNULEE_CLIENT: [],
   ANNULEE_LOUEUR: [],
+  ANNULEE_ADMIN: [],
   REFUSEE: [],
   EXPIREE: [],
   EN_LITIGE: [],
@@ -64,6 +67,14 @@ export const TRANSITIONS_PAIEMENT: Transitions<StatutPaiement> = {
   EXPIRE: ['REUSSI'],
   REMBOURSE: [],
   REMBOURSE_PARTIEL: [],
+};
+
+/** Même logique que les versements ; ECHOUE → EN_COURS est une relance. */
+export const TRANSITIONS_REMBOURSEMENT: Transitions<StatutRemboursement> = {
+  DEMANDE: ['EN_COURS'],
+  EN_COURS: ['EFFECTUE', 'ECHOUE'],
+  ECHOUE: ['EN_COURS'],
+  EFFECTUE: [],
 };
 
 /** Section 11. ECHOUE → EN_COURS est la relance, limitée par versement.relances_max. */

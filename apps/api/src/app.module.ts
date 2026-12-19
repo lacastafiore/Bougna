@@ -7,6 +7,7 @@ import { AuthService } from './auth/auth.service';
 import { AuthGuard } from './auth/gardes';
 import { DUREE_ACCES_SECONDES, JetonsService } from './auth/jetons.service';
 import { OtpService } from './auth/otp.service';
+import { ChiffrementService } from './commun/chiffrement';
 import { FiltreErreurs } from './commun/filtre-erreurs';
 import { LimiteurGuard, LimiteurService } from './commun/limiteur';
 import { chargerEnv, ENV, type Env } from './config/env';
@@ -15,15 +16,30 @@ import { EcheancesService } from './kyc/echeances.service';
 import { KycController } from './kyc/kyc.controller';
 import { KycService } from './kyc/kyc.service';
 import { Messager, MessagerSimule } from './notifications/messager';
+import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationsService } from './notifications/notifications.service';
+import { PaiementsController, WebhooksController } from './paiements/paiements.controller';
+import { PaiementsService } from './paiements/paiements.service';
+import { PaymentProvider } from './paiements/prestataire';
+import { PrestataireMock } from './paiements/prestataire-mock';
+import { RemboursementsService } from './paiements/remboursements.service';
 import { ConfigController } from './parametres/config.controller';
 import { ParametresService } from './parametres/parametres.service';
+import { ReglagesController } from './parametres/reglages.controller';
 import { PrismaService } from './prisma/prisma.service';
+import { AdminReservationsController } from './reservations/admin-reservations.controller';
+import { AdminReservationsService } from './reservations/admin-reservations.service';
+import { PresentationReservationService } from './reservations/presentation-reservation.service';
+import {
+  ReservationsController,
+  ReservationsLoueurController,
+} from './reservations/reservations.controller';
+import { ReservationsService } from './reservations/reservations.service';
+import { TraitementsService } from './reservations/traitements.service';
 import { StockageService } from './stockage/stockage.service';
 import { DocumentsService } from './utilisateurs/documents.service';
 import { MoiController } from './utilisateurs/moi.controller';
 import { UtilisateursService } from './utilisateurs/utilisateurs.service';
-
 import { AnnoncesController } from './vehicules/annonces.controller';
 import { AnnoncesService } from './vehicules/annonces.service';
 import { CalendrierService } from './vehicules/calendrier.service';
@@ -34,6 +50,9 @@ import { PhotosService } from './vehicules/photos.service';
 import { PresentationService } from './vehicules/presentation.service';
 import { RechercheController } from './vehicules/recherche.controller';
 import { RechercheService } from './vehicules/recherche.service';
+import { MoyensService } from './versements/moyens.service';
+import { FinanceController, RevenusController } from './versements/versements.controller';
+import { VersementsService } from './versements/versements.service';
 
 /** Services techniques, disponibles dans tous les modules. */
 const socle = [
@@ -44,6 +63,8 @@ const socle = [
   LimiteurService,
   StockageService,
   NotificationsService,
+  ChiffrementService,
+  { provide: PaymentProvider, useClass: PrestataireMock },
 ];
 
 @Global()
@@ -94,8 +115,36 @@ class KycModule {}
     RechercheService,
     EcheancesVehiculesService,
   ],
+  exports: [PresentationService, RechercheService],
 })
 class VehiculesModule {}
+
+@Module({
+  controllers: [PaiementsController, WebhooksController],
+  providers: [PaiementsService, RemboursementsService],
+  exports: [PaiementsService, RemboursementsService],
+})
+class PaiementsModule {}
+
+@Module({
+  imports: [PaiementsModule],
+  controllers: [RevenusController, FinanceController],
+  providers: [VersementsService, MoyensService],
+  exports: [VersementsService],
+})
+class VersementsModule {}
+
+@Module({
+  imports: [VehiculesModule, PaiementsModule, VersementsModule],
+  controllers: [ReservationsController, ReservationsLoueurController, AdminReservationsController],
+  providers: [
+    ReservationsService,
+    AdminReservationsService,
+    PresentationReservationService,
+    TraitementsService,
+  ],
+})
+class ReservationsModule {}
 
 @Module({
   imports: [
@@ -105,8 +154,11 @@ class VehiculesModule {}
     UtilisateursModule,
     KycModule,
     VehiculesModule,
+    PaiementsModule,
+    VersementsModule,
+    ReservationsModule,
   ],
-  controllers: [HealthController, ConfigController],
+  controllers: [HealthController, ConfigController, ReglagesController, NotificationsController],
   providers: [
     { provide: APP_FILTER, useClass: FiltreErreurs },
     // Dans cet ordre : limitation de débit, puis connexion et rôles.

@@ -62,7 +62,10 @@ export async function demarrer() {
     .overrideProvider(StockageService)
     .useValue(stockage)
     .compile();
-  const app = module.createNestApplication<NestExpressApplication>({ logger: ['error'] });
+  const app = module.createNestApplication<NestExpressApplication>({
+    logger: ['error'],
+    rawBody: true,
+  });
   configurer(app);
   await app.init();
   const prisma = app.get(PrismaService);
