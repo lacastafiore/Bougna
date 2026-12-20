@@ -41,6 +41,71 @@ const presenter = (compte: Compte): ReponseAgent => ({
   derniereConnexion: compte.derniereConnexion?.toISOString() ?? null,
 });
 
+/** Un seul changement d'agents à la fois, jusqu'à la fin de la transaction. */
+export async function serialiserAgents(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('agents'))::text`;
+}
+
+/** Trouve ou crée le compte d'un futur agent. Un compte existant n'est pas modifié. */
+export async function compteAgent(
+  tx: Prisma.TransactionClient,
+  { prenom, nom, email, telephone }: Omit<AjoutAgent, 'roles'>,
+  motDePasseHash: string,
+): Promise<{ id: string; anciens: RoleAgent[] }> {
+  // Comme à l'inscription : un compte jamais vérifié ne bloque personne.
+  await tx.utilisateur.deleteMany({
+    where: { telephoneVerifieLe: null, OR: [{ telephone }, { email }] },
+  });
+  const [existant] = await tx.utilisateur.findMany({
+    where: { OR: [{ telephone }, { email }] },
+    select: { ...choix, deletedAt: true },
+  });
+  if (!existant) {
+    const { id } = await tx.utilisateur.create({
+      // Celui qui ajoute l'agent répond du numéro.
+      data: { prenom, nom, email, telephone, motDePasseHash, telephoneVerifieLe: new Date() },
+    });
+    return { id, anciens: [] };
+  }
+  // Un client ou un loueur peut devenir agent, si c'est bien la même personne.
+  const memeCompte = existant.telephone === telephone && existant.email === email;
+  if (!memeCompte || existant.deletedAt) {
+    throw conflit(
+      'COMPTE_DIFFERENT',
+      'Ce téléphone ou cet email appartient déjà à un autre compte.',
+    );
+  }
+  return { id: existant.id, anciens: rolesDe(existant) };
+}
+
+/** `auteur.id` null = ligne de commande. */
+export async function attribuerRoles(
+  tx: Prisma.TransactionClient,
+  { id, anciens }: { id: string; anciens: RoleAgent[] },
+  demandes: readonly RoleAgent[],
+  auteur: { id: string | null; ip?: string },
+  action: string,
+): Promise<ReponseAgent> {
+  await tx.utilisateurRole.deleteMany({
+    where: { utilisateurId: id, role: { in: ROLES.filter((role) => !demandes.includes(role)) } },
+  });
+  await tx.utilisateurRole.createMany({
+    data: demandes.map((role) => ({ utilisateurId: id, role })),
+    skipDuplicates: true,
+  });
+  const compte = await tx.utilisateur.findUniqueOrThrow({ where: { id }, select: choix });
+  await journaliser(tx, {
+    acteurId: auteur.id,
+    action,
+    entite: 'utilisateur',
+    entiteId: id,
+    avant: { roles: anciens },
+    apres: { roles: rolesDe(compte) },
+    ip: auteur.ip,
+  });
+  return presenter(compte);
+}
+
 /**
  * Comptes du back-office (section 13). L'agent choisit lui-même son mot de passe
  * avec un code reçu par SMS : personne d'autre ne le connaît.
@@ -67,40 +132,11 @@ export class AgentsService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.exigerAdministrateur(tx, agent.id);
-        // Comme à l'inscription : un compte jamais vérifié ne bloque personne.
-        await tx.utilisateur.deleteMany({
-          where: { telephoneVerifieLe: null, OR: [{ telephone }, { email }] },
-        });
-        const existants = await tx.utilisateur.findMany({
-          where: { OR: [{ telephone }, { email }] },
-          select: { ...choix, deletedAt: true },
-        });
-        const [existant] = existants;
-        if (!existant) {
-          const { id } = await tx.utilisateur.create({
-            data: {
-              prenom,
-              nom,
-              email,
-              telephone,
-              motDePasseHash,
-              // L'administrateur répond du numéro ; le code SMS le confirme ensuite.
-              telephoneVerifieLe: new Date(),
-            },
-          });
-          return this.changerRoles(tx, { id, anciens: [] }, roles, agent, 'AGENT_AJOUTE');
+        const compte = await compteAgent(tx, { prenom, nom, email, telephone }, motDePasseHash);
+        if (compte.anciens.length > 0) {
+          throw conflit('AGENT_EXISTANT', 'Cette personne est déjà agent.');
         }
-        // Un client ou un loueur peut devenir agent, si c'est bien la même personne.
-        const memeCompte = existant.telephone === telephone && existant.email === email;
-        if (!memeCompte || existant.deletedAt) {
-          throw conflit(
-            'COMPTE_DIFFERENT',
-            'Ce téléphone ou cet email appartient déjà à un autre compte.',
-          );
-        }
-        const anciens = rolesDe(existant);
-        if (anciens.length > 0) throw conflit('AGENT_EXISTANT', 'Cette personne est déjà agent.');
-        return this.changerRoles(tx, { id: existant.id, anciens }, roles, agent, 'AGENT_AJOUTE');
+        return attribuerRoles(tx, compte, roles, agent, 'AGENT_AJOUTE');
       });
     } catch (erreur) {
       if (!estDoublon(erreur)) throw erreur;
@@ -121,35 +157,8 @@ export class AgentsService {
       });
       if (!compte) throw introuvable('Agent introuvable.');
       const anciens = rolesDe(compte);
-      return this.changerRoles(tx, { id, anciens }, roles, agent, 'AGENT_MODIFIE');
+      return attribuerRoles(tx, { id, anciens }, roles, agent, 'AGENT_MODIFIE');
     });
-  }
-
-  private async changerRoles(
-    tx: Prisma.TransactionClient,
-    { id, anciens }: { id: string; anciens: RoleAgent[] },
-    demandes: readonly RoleAgent[],
-    agent: Agent,
-    action: string,
-  ): Promise<ReponseAgent> {
-    await tx.utilisateurRole.deleteMany({
-      where: { utilisateurId: id, role: { in: ROLES.filter((role) => !demandes.includes(role)) } },
-    });
-    await tx.utilisateurRole.createMany({
-      data: demandes.map((role) => ({ utilisateurId: id, role })),
-      skipDuplicates: true,
-    });
-    const compte = await tx.utilisateur.findUniqueOrThrow({ where: { id }, select: choix });
-    await journaliser(tx, {
-      acteurId: agent.id,
-      action,
-      entite: 'utilisateur',
-      entiteId: id,
-      avant: { roles: anciens },
-      apres: { roles: rolesDe(compte) },
-      ip: agent.ip,
-    });
-    return presenter(compte);
   }
 
   /**
@@ -157,7 +166,7 @@ export class AgentsService {
    * se retirent l'un l'autre laisseraient le back-office sans administrateur.
    */
   private async exigerAdministrateur(tx: Prisma.TransactionClient, id: string): Promise<void> {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('agents'))::text`;
+    await serialiserAgents(tx);
     const administrateurs = await tx.utilisateurRole.count({
       where: { utilisateurId: id, role: Role.ADMIN },
     });

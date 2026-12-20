@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hash } from '@node-rs/argon2';
+import type { Prisma } from '../src/generated/prisma/client';
+import { creerPremierAdministrateur } from '../src/utilisateurs/premier-administrateur';
 import { type Contexte, demarrer, MOT_DE_PASSE } from './outils';
 import type { Compte } from './parcours';
 
@@ -81,6 +84,66 @@ describe('agents du back-office', () => {
     const [a, b] = [await c.creerCompte('ADMIN'), await c.creerCompte('ADMIN')];
     const reponses = await Promise.all([modifier(a.id, [], b.jeton), modifier(b.id, [], a.jeton)]);
     expect(reponses.map(({ status }) => status).sort()).toEqual([200, 403]);
+  });
+
+  describe('premier administrateur, en ligne de commande', () => {
+    const identite = () => {
+      const { prenom, nom, email, telephone } = c.inscription();
+      return { prenom, nom, email, telephone };
+    };
+
+    /** La base est partagée avec les autres tests : tout est annulé à la fin. */
+    async function sansAdministrateur(essai: (tx: Prisma.TransactionClient) => Promise<void>) {
+      const annulation = new Error('annulation voulue');
+      const transaction = c.prisma.$transaction(
+        async (tx) => {
+          await tx.utilisateurRole.deleteMany({ where: { role: 'ADMIN' } });
+          await essai(tx);
+          throw annulation;
+        },
+        { isolationLevel: 'RepeatableRead' },
+      );
+      await expect(transaction).rejects.toBe(annulation);
+    }
+    const lire = (tx: Prisma.TransactionClient, email: string) =>
+      tx.utilisateur.findUniqueOrThrow({ where: { email }, include: { roles: true } });
+
+    it('est refusé dès qu’un administrateur existe', async () => {
+      const corps = identite();
+      await expect(
+        c.prisma.$transaction((tx) => creerPremierAdministrateur(tx, corps, 'inutile')),
+      ).rejects.toMatchObject({ code: 'ADMINISTRATEUR_EXISTANT' });
+      expect(await c.prisma.utilisateur.count({ where: { email: corps.email } })).toBe(0);
+    });
+
+    it('crée un compte prêt à se connecter, une seule fois', async () => {
+      const motDePasseHash = await hash(MOT_DE_PASSE);
+      await sansAdministrateur(async (tx) => {
+        const corps = identite();
+        await creerPremierAdministrateur(tx, corps, motDePasseHash);
+        const compte = await lire(tx, corps.email);
+        expect(compte).toMatchObject({ ...corps, motDePasseHash });
+        expect(compte.telephoneVerifieLe).not.toBeNull();
+        expect(compte.roles.map(({ role }) => role)).toEqual(['ADMIN']);
+        const journal = await tx.journalAudit.findFirst({ where: { entiteId: compte.id } });
+        expect(journal).toMatchObject({ acteurId: null, action: 'PREMIER_ADMINISTRATEUR' });
+        await expect(
+          creerPremierAdministrateur(tx, identite(), motDePasseHash),
+        ).rejects.toMatchObject({ code: 'ADMINISTRATEUR_EXISTANT' });
+      });
+    });
+
+    it('reprend un compte existant sans changer son mot de passe ni ses rôles', async () => {
+      const client = await c.creerCompte('CLIENT');
+      await sansAdministrateur(async (tx) => {
+        const avant = await lire(tx, client.email);
+        const corps = { ...identite(), email: client.email, telephone: client.telephone };
+        await creerPremierAdministrateur(tx, corps, 'autre');
+        const apres = await lire(tx, client.email);
+        expect(apres).toMatchObject({ nom: avant.nom, motDePasseHash: avant.motDePasseHash });
+        expect(apres.roles.map(({ role }) => role).sort()).toEqual(['ADMIN', 'CLIENT']);
+      });
+    });
   });
 
   it('refuse un rôle de client ou aucun rôle', async () => {

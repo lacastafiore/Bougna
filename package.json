@@ -13,6 +13,7 @@
     "dev:admin": "pnpm --filter \"./packages/*\" build && pnpm --filter @bougna/admin dev",
     "dev:mobile": "pnpm --filter \"./packages/*\" build && pnpm --filter @bougna/mobile dev",
     "dev:valider": "pnpm --filter @bougna/api dev:valider",
+    "admin:premier": "pnpm --filter @bougna/api admin:premier",
     "build": "pnpm -r build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
