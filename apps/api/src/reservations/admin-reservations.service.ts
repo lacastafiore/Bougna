@@ -14,7 +14,7 @@ import { interdit, introuvable, invalide } from '../commun/erreurs';
 import { dateTableur, EXPORT_MAX, versCsv } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { journaliser } from '../commun/tracabilite';
-import { annulationAdmin } from '../domaine/annulation';
+import { annulationAdmin, commissionReelle } from '../domaine/annulation';
 import type { Prisma } from '../generated/prisma/client';
 import { presenterRemboursement } from '../paiements/remboursements.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -225,6 +225,7 @@ export class AdminReservationsService {
       'Net prévu pour le loueur (XAF)',
       'Remboursé au client (XAF)',
       'Part du loueur après annulation (XAF)',
+      'Commission réelle (XAF)',
     ];
     const lignes = reservations.map((r) => [
       r.reference,
@@ -242,6 +243,7 @@ export class AdminReservationsService {
       r.montantLoueur,
       r.montantRembourse,
       r.partLoueurAnnulation,
+      commissionReelle(r),
     ]);
     return versCsv([entetes, ...lignes]);
   }

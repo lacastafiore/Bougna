@@ -85,6 +85,35 @@ export function montantAVerser(reservation: {
   }
 }
 
+/**
+ * Ce que Bougna garde vraiment : la commission prévue, ou sa part après annulation.
+ * null tant que rien n'est acquis (non payée, pas encore acceptée, en litige).
+ */
+export function commissionReelle(reservation: {
+  statut: StatutReservation;
+  montantTotal: number;
+  montantCommission: number;
+  montantRembourse: number | null;
+  partLoueurAnnulation: number | null;
+}): number | null {
+  const { montantTotal, montantRembourse, partLoueurAnnulation } = reservation;
+  switch (reservation.statut) {
+    case StatutReservation.CONFIRMEE:
+    case StatutReservation.EN_COURS:
+    case StatutReservation.TERMINEE:
+      return reservation.montantCommission;
+    case StatutReservation.EN_ATTENTE_PAIEMENT:
+    case StatutReservation.EN_ATTENTE_LOUEUR:
+    case StatutReservation.EN_LITIGE:
+      return null;
+    default:
+      // Sans décompte, la réservation n'a jamais été payée.
+      return montantRembourse === null || partLoueurAnnulation === null
+        ? 0
+        : montantTotal - montantRembourse - partLoueurAnnulation;
+  }
+}
+
 /** Part rendue au client, retrouvée depuis le décompte figé ; null sans annulation. */
 export function partRemboursee(montantTotal: number, montantRembourse: number | null) {
   if (montantRembourse === null || montantTotal === 0) return null;

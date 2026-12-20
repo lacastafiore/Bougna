@@ -478,6 +478,14 @@ describe('back-office', () => {
       partLoueurs: 114_750,
       resteAVerser: 114_750,
     });
+    // La colonne « Commission réelle » de l'export donne le même total que l'écran.
+    const { text } = await c
+      .appeler('get', `/admin/bookings/export?loueurId=${loueur.id}`, finance.jeton)
+      .expect(200);
+    const [entetes, ...lignes] = text.trim().split('\r\n');
+    expect(entetes).toMatch(/"Commission réelle \(XAF\)"$/);
+    const reelles = lignes.map((ligne) => ligne.split(';').at(-1) ?? '');
+    expect(reelles.sort()).toEqual(['', '13500', '6750']);
     await c
       .appeler('post', '/owner/payout-methods', loueur.jeton)
       .send({ type: 'AIRTEL', titulaire: 'Awa', numero: '077123456' })

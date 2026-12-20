@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   annulationAdmin,
   annulationClient,
+  commissionReelle,
   montantAVerser,
   partRemboursee,
   penaliteLoueur,
@@ -117,6 +118,40 @@ describe('annulationAdmin', () => {
     expect(montantAVerser({ statut, montantLoueur: 76_500, partLoueurAnnulation: 53_550 })).toBe(
       53_550,
     );
+  });
+});
+
+describe('commissionReelle', () => {
+  const calculer = (
+    statut: StatutReservation,
+    montantRembourse: number | null = null,
+    partLoueurAnnulation: number | null = null,
+  ) =>
+    commissionReelle({
+      statut,
+      montantTotal: 90_000,
+      montantCommission: 13_500,
+      montantRembourse,
+      partLoueurAnnulation,
+    });
+  it.each(['CONFIRMEE', 'EN_COURS', 'TERMINEE'] as const)('%s : commission prévue', (statut) => {
+    expect(calculer(statut)).toBe(13_500);
+  });
+  it.each(['EN_ATTENTE_PAIEMENT', 'EN_ATTENTE_LOUEUR', 'EN_LITIGE'] as const)(
+    '%s : pas encore connue',
+    (statut) => {
+      expect(calculer(statut)).toBeNull();
+    },
+  );
+  it('suit la part gardée après une annulation', () => {
+    expect(calculer('ANNULEE_CLIENT', 0, 76_500)).toBe(13_500);
+    expect(calculer('ANNULEE_CLIENT', 45_000, 38_250)).toBe(6_750);
+    expect(calculer('ANNULEE_ADMIN', 90_000, 0)).toBe(0);
+    expect(calculer('ANNULEE_LOUEUR', 90_000, 0)).toBe(0);
+    expect(calculer('REFUSEE', 90_000, 0)).toBe(0);
+  });
+  it('est nulle pour une réservation expirée sans paiement', () => {
+    expect(calculer('EXPIREE')).toBe(0);
   });
 });
 
