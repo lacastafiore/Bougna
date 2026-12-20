@@ -12,13 +12,7 @@ import { Puces } from '@/composants/Puces';
 import { Texte } from '@/composants/Texte';
 import { type Lieu, rayonsProposes } from '@/outils/criteres';
 import { localiser } from '@/outils/position';
-
-/** Sans accent ni majuscule : « Libreville » se trouve aussi en tapant « LIBRE ». */
-const simplifier = (texte: string) =>
-  texte
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+import { simplifier } from '@/outils/texte';
 
 /** US-CLI-01 : une ville, un quartier, ou les environs de l'appareil. */
 export function ChoixLieu({

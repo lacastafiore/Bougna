@@ -46,6 +46,8 @@ import { AnnoncesController } from './vehicules/annonces.controller';
 import { AnnoncesService } from './vehicules/annonces.service';
 import { CalendrierService } from './vehicules/calendrier.service';
 import { EcheancesVehiculesService } from './vehicules/echeances-vehicules.service';
+import { MarquesController } from './vehicules/marques.controller';
+import { MarquesService } from './vehicules/marques.service';
 import { ModerationController } from './vehicules/moderation.controller';
 import { ModerationService } from './vehicules/moderation.service';
 import { PhotosService } from './vehicules/photos.service';
@@ -107,12 +109,13 @@ class KycModule {}
 
 @Module({
   imports: [UtilisateursModule],
-  controllers: [AnnoncesController, ModerationController, RechercheController],
+  controllers: [AnnoncesController, MarquesController, ModerationController, RechercheController],
   providers: [
     AnnoncesService,
     PhotosService,
     CalendrierService,
     PresentationService,
+    MarquesService,
     ModerationService,
     RechercheService,
     EcheancesVehiculesService,

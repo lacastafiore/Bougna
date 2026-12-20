@@ -70,7 +70,7 @@ export class RechercheService {
 
   async referentiels(): Promise<ReponseReferentiels> {
     const where = { actif: true, deletedAt: null };
-    const [villes, categories, equipements] = await Promise.all([
+    const [villes, categories, marques, equipements] = await Promise.all([
       this.prisma.ville.findMany({
         where,
         select: {
@@ -85,13 +85,18 @@ export class RechercheService {
         select: { id: true, code: true, libelle: true },
         orderBy: { ordre: 'asc' },
       }),
+      this.prisma.marque.findMany({
+        where,
+        select: { id: true, nom: true },
+        orderBy: { nom: 'asc' },
+      }),
       this.prisma.equipement.findMany({
         where,
         select: { id: true, libelle: true, icone: true },
         orderBy: { libelle: 'asc' },
       }),
     ]);
-    return { villes, categories, equipements };
+    return { villes, categories, marques, equipements };
   }
 
   /** RG-01 à RG-04. */

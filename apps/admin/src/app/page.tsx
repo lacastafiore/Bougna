@@ -1,16 +1,25 @@
-import { API_PREFIX } from '@bougna/shared';
-import { couleurs, polices } from '@bougna/ui';
+'use client';
 
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSession } from '@/api/session';
+import { Chargement } from '@/composants/Elements';
+import { ecransPermis } from '@/outils/acces';
+
+/** Ouvre le premier écran du rôle. */
 export default function Accueil() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const chemin = ecransPermis(useSession((etat) => etat.moi)?.roles ?? [])[0]?.chemin;
+  useEffect(() => {
+    if (chemin) router.replace(chemin);
+  }, [chemin, router]);
+  if (chemin) return <Chargement />;
   return (
-    <main style={{ padding: 48 }}>
-      <h1
-        style={{ fontFamily: `${polices.titre}, system-ui, sans-serif`, color: couleurs.bleu600 }}
-      >
-        Bougna — Back-office
-      </h1>
-      <p>Socle en place. Les écrans ADM-01 à ADM-05 arrivent à l&apos;étape 6.</p>
-      <p style={{ color: couleurs.encre500 }}>API attendue sur {API_PREFIX}</p>
-    </main>
+    <div className="etat">
+      <h1>{t('navigation.aucunEcran')}</h1>
+      <p>{t('navigation.aucunEcranTexte')}</p>
+    </div>
   );
 }

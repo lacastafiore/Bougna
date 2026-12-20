@@ -1,0 +1,134 @@
+import { Role } from '@bougna/shared';
+import { describe, expect, it } from 'vitest';
+import { ErreurApi, ErreurReseau } from '@/api/client';
+import { ecranDe, ecransPermis, estAgent } from './acces';
+import { actionsAnnonce, actionsDocument, actionsKyc, documentsEnAttente } from './actions';
+import { ecrireFiltre, lireFiltre } from './filtre';
+import {
+  estPdf,
+  formaterInstant,
+  formaterJour,
+  formaterMontant,
+  initiales,
+  simplifier,
+} from './formats';
+import { messageErreur } from './messages';
+
+const document = (statut: 'EN_ATTENTE' | 'VALIDE' | 'REJETE' | 'EXPIRE', id = statut) => ({
+  id,
+  type: 'PIECE_IDENTITE' as const,
+  statut,
+  motifRejet: null,
+  dateExpiration: null,
+  deposeLe: '2026-12-19T08:00:00.000Z',
+  url: 'http://stockage/x.pdf?signature=1',
+});
+
+describe('accès par rôle', () => {
+  it('ne montre à chacun que ses écrans', () => {
+    expect(ecransPermis([Role.MODERATEUR]).map(({ cle }) => cle)).toEqual([
+      'identites',
+      'annonces',
+    ]);
+    expect(ecransPermis([Role.ADMIN]).map(({ cle }) => cle)).toContain('marques');
+    expect(ecransPermis([Role.FINANCE])).toEqual([]);
+    expect(estAgent([Role.FINANCE])).toBe(true);
+    expect(estAgent([Role.CLIENT, Role.LOUEUR])).toBe(false);
+  });
+
+  it('reconnaît l’écran d’une adresse', () => {
+    expect(ecranDe('/annonces')?.cle).toBe('annonces');
+    expect(ecranDe('/annonces-x')).toBeUndefined();
+  });
+});
+
+describe('filtre dans l’adresse', () => {
+  const STATUTS = ['EN_ATTENTE', 'VALIDE'] as const;
+  const dossier = '0193f8a0-0000-7000-8000-000000000001';
+
+  it('se relit à l’identique', () => {
+    const filtre = { statut: 'VALIDE' as const, page: 3, dossier };
+    expect(lireFiltre(new URLSearchParams(ecrireFiltre(filtre, 'EN_ATTENTE')), STATUTS)).toEqual(
+      filtre,
+    );
+    expect(ecrireFiltre({ statut: 'EN_ATTENTE', page: 1, dossier: null }, 'EN_ATTENTE')).toBe('?');
+  });
+
+  it('ignore une valeur inconnue', () => {
+    const parametres = new URLSearchParams('statut=X&page=-2&dossier=../../me');
+    expect(lireFiltre(parametres, STATUTS)).toEqual({
+      statut: 'EN_ATTENTE',
+      page: 1,
+      dossier: null,
+    });
+  });
+});
+
+describe('décisions proposées', () => {
+  it('sur une pièce en attente', () => {
+    const dossier = { statutKyc: 'EN_ATTENTE' as const, documents: [document('EN_ATTENTE')] };
+    expect(actionsKyc(dossier, [Role.MODERATEUR])).toEqual(['rejeter', 'valider']);
+  });
+
+  it('sur un loueur validé qui renouvelle sa pièce', () => {
+    const documents = [document('EN_ATTENTE'), document('VALIDE')];
+    expect(actionsKyc({ statutKyc: 'VALIDE', documents }, [Role.MODERATEUR])).toEqual([
+      'suspendre',
+      'rejeter',
+      'valider',
+    ]);
+  });
+
+  it('réserve le rétablissement à l’administrateur, avec une pièce valable', () => {
+    const dossier = { statutKyc: 'SUSPENDU' as const, documents: [document('VALIDE')] };
+    expect(actionsKyc(dossier, [Role.MODERATEUR])).toEqual([]);
+    expect(actionsKyc(dossier, [Role.ADMIN])).toEqual(['retablir']);
+    expect(actionsKyc({ ...dossier, documents: [document('EXPIRE')] }, [Role.ADMIN])).toEqual([]);
+  });
+
+  it('selon l’état de l’annonce', () => {
+    const actions = (
+      statut: 'EN_MODERATION' | 'PUBLIEE' | 'REFUSEE' | 'SUSPENDUE',
+      origineSuspension: 'LOUEUR' | 'BOUGNA' | null = null,
+    ) => actionsAnnonce({ statut, origineSuspension });
+    expect(actions('EN_MODERATION')).toEqual(['refuser', 'publier']);
+    expect(actions('PUBLIEE')).toEqual(['suspendre']);
+    expect(actions('REFUSEE')).toEqual([]);
+    expect(actions('SUSPENDUE', 'LOUEUR')).toEqual(['suspendre']);
+    expect(actions('SUSPENDUE', 'BOUGNA')).toEqual(['retablir']);
+  });
+
+  it('valide un document seul uniquement après la publication', () => {
+    const attente = document('EN_ATTENTE');
+    expect(actionsDocument({ statut: 'EN_MODERATION' }, attente)).toEqual(['rejeter']);
+    expect(actionsDocument({ statut: 'PUBLIEE' }, attente)).toEqual(['rejeter', 'valider']);
+    expect(actionsDocument({ statut: 'REFUSEE' }, attente)).toEqual([]);
+    expect(actionsDocument({ statut: 'PUBLIEE' }, document('VALIDE'))).toEqual([]);
+    expect(documentsEnAttente({ documents: [attente, document('VALIDE')] })).toEqual([attente]);
+  });
+});
+
+describe('affichage', () => {
+  it('donne les dates à l’heure de Libreville', () => {
+    expect(formaterJour('2026-07-26T23:30:00.000Z')).toBe('27/07/2026');
+    expect(formaterInstant('2026-07-26T23:30:00.000Z')).toContain('00:30');
+    // Une date sans heure, comme une échéance, reste la même.
+    expect(formaterJour('2026-07-26')).toBe('26/07/2026');
+  });
+
+  it('met en forme les montants, les initiales et les documents', () => {
+    expect(formaterMontant(45000).replace(/\s/g, ' ')).toBe('45 000 FCFA');
+    expect(simplifier('Citroën')).toBe('citroen');
+    expect(initiales('Jean  Ndong Mba')).toBe('JN');
+    expect(estPdf(document('VALIDE').url)).toBe(true);
+    expect(estPdf('http://stockage/x.jpg?nom=a.pdf')).toBe(false);
+  });
+
+  it('explique les erreurs', () => {
+    expect(messageErreur(new ErreurReseau())).toContain('réseau');
+    expect(messageErreur(new Error('x'))).toContain('Une erreur');
+    expect(messageErreur(new ErreurApi(409, 'X', 'Déjà traité.'))).toBe('Déjà traité.');
+    expect(messageErreur(new ErreurApi(500, 'X', 'interne', null, 'abc'))).toContain('abc');
+    expect(messageErreur(new ErreurApi(429, 'X', '', { attendreSecondes: 90 }))).toContain('2 min');
+  });
+});
