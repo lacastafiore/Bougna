@@ -10,6 +10,7 @@ import type {
   ReponseReferentiels,
 } from '@bougna/shared';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { useCleIdempotence } from '@/outils/idempotence';
 import { estPerimee } from './client';
 import { api, clientRequetes } from './index';
 
@@ -104,19 +105,36 @@ export interface Decision {
   corps?: object;
 }
 
+export type DomaineDecision = Domaine | 'bookings' | 'payouts' | 'refunds';
+
+/** Écrans à relire ensemble : l'identité du loueur est aussi affichée sur ses annonces. */
+const MODERATION: readonly unknown[] = ['kyc', 'vehicles'];
+const FINANCE: readonly unknown[] = ['bookings', 'payouts', 'refunds'];
+
 /**
  * Décision sur un dossier. Un conflit (409) veut dire qu'il a changé pendant
- * l'examen : il est relu aussi, pour montrer son état actuel.
+ * l'examen : il est relu aussi, pour montrer son état actuel. Renvoyée après une
+ * coupure, la même décision garde sa clé : elle n'a qu'un seul effet.
  */
-export function useDecision(domaine: Domaine, id: string) {
+export function useDecision(domaine: DomaineDecision, id?: string) {
+  const cle = useCleIdempotence();
+  const finance = FINANCE.includes(domaine);
   return useMutation({
-    mutationFn: ({ action, corps }: Decision) =>
-      api.appeler<null>(`/admin/${domaine}/${id}/${action}`, { methode: 'POST', corps }),
+    mutationFn: (decision: Decision) => {
+      const { action, corps } = decision;
+      const chemin = ['/admin', domaine, id, action].filter(Boolean).join('/');
+      return api.appeler<unknown>(chemin, {
+        methode: 'POST',
+        corps,
+        cleIdempotence: finance ? cle(decision) : undefined,
+      });
+    },
     onSettled: (_, erreur) => {
-      if (erreur && !estPerimee(erreur)) return;
-      // Les deux files : l'identité du loueur est aussi affichée sur ses annonces.
+      // Sans réponse, un versement a pu partir : la liste est relue dans tous les cas.
+      if (erreur && !estPerimee(erreur) && !finance) return;
+      const famille = finance ? FINANCE : MODERATION;
       return clientRequetes.invalidateQueries({
-        predicate: ({ queryKey }) => queryKey[0] === 'kyc' || queryKey[0] === 'vehicles',
+        predicate: ({ queryKey }) => famille.includes(queryKey[0]),
       });
     },
   });

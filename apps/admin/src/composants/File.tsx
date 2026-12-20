@@ -6,12 +6,18 @@ import { useTranslation } from 'react-i18next';
 import type { Filtre } from '@/outils/filtre';
 import { Chargement, EtatErreur } from './Elements';
 import { Icone } from './Icone';
+import { nombreDePages, Pagination, Puces } from './Liste';
 
-interface Props<S extends string, T> {
+/** Filtre par pastilles, ou filtres propres à l'écran dans « outils ». */
+type Filtres<S extends string> =
+  | { statuts: readonly S[]; libelle: (statut: S) => string; outils?: undefined }
+  | { statuts?: undefined; outils: ReactNode };
+
+type Props<S extends string, T> = Filtres<S> & {
   titre: string;
   sousTitre: string;
-  statuts: readonly S[];
-  libelle: (statut: S) => string;
+  /** Affiché entre le titre et la liste. */
+  resume?: ReactNode;
   vide: string;
   filtre: Filtre<S>;
   modifier: (changement: Partial<Filtre<S>>) => void;
@@ -19,14 +25,14 @@ interface Props<S extends string, T> {
   identifier: (element: T) => string;
   ligne: (element: T) => ReactNode;
   detail: (id: string) => ReactNode;
-}
+};
 
 /** File de dossiers : la liste à gauche, le dossier ouvert à droite (maquettes). */
 export function File<S extends string, T>(props: Props<S, T>) {
   const { t } = useTranslation();
   const { filtre, modifier, liste, identifier } = props;
   const { data, meta } = liste.data ?? {};
-  const pages = meta && Math.max(1, Math.ceil(meta.total / meta.limit));
+  const pages = meta && nombreDePages(meta);
 
   // La dernière décision d'une page la vide : on revient à une page qui existe.
   const depassee = pages !== undefined && !liste.isPlaceholderData && filtre.page > pages;
@@ -46,20 +52,18 @@ export function File<S extends string, T>(props: Props<S, T>) {
         <h1>{props.titre}</h1>
         <p className="discret">{props.sousTitre}</p>
       </header>
+      {props.resume}
       <div className={filtre.dossier ? 'file ouverte' : 'file'}>
         <div className="file-liste">
-          <div className="puces" role="group" aria-label={t('liste.filtres')}>
-            {props.statuts.map((statut) => (
-              <button
-                key={statut}
-                type="button"
-                aria-pressed={statut === filtre.statut}
-                onClick={() => modifier({ statut, page: 1, dossier: null })}
-              >
-                {props.libelle(statut)}
-              </button>
-            ))}
-          </div>
+          {props.outils}
+          {props.statuts && (
+            <Puces
+              valeurs={props.statuts}
+              choisie={filtre.statut}
+              libelle={props.libelle}
+              choisir={(statut) => modifier({ statut, page: 1, dossier: null })}
+            />
+          )}
           {liste.isPending ? (
             <Chargement />
           ) : !data ? (
@@ -84,27 +88,11 @@ export function File<S extends string, T>(props: Props<S, T>) {
               })}
             </ul>
           )}
-          {pages !== undefined && pages > 1 && (
-            <div className="pagination">
-              <button
-                type="button"
-                className="bouton"
-                disabled={filtre.page <= 1}
-                onClick={() => modifier({ page: filtre.page - 1, dossier: null })}
-              >
-                {t('commun.precedent')}
-              </button>
-              <span>{t('commun.page', { page: filtre.page, pages })}</span>
-              <button
-                type="button"
-                className="bouton"
-                disabled={filtre.page >= pages}
-                onClick={() => modifier({ page: filtre.page + 1, dossier: null })}
-              >
-                {t('commun.suivant')}
-              </button>
-            </div>
-          )}
+          <Pagination
+            page={filtre.page}
+            pages={pages ?? 1}
+            aller={(page) => modifier({ page, dossier: null })}
+          />
         </div>
         <div className="file-detail">
           {filtre.dossier ? (

@@ -1,4 +1,9 @@
-import { EN_TETE_CLIENT, type ReponseSession, schemaErreurApi } from '@bougna/shared';
+import {
+  EN_TETE_CLIENT,
+  EN_TETE_IDEMPOTENCE,
+  type ReponseSession,
+  schemaErreurApi,
+} from '@bougna/shared';
 
 /** Refus de l'API, avec son code stable (14.1). */
 export class ErreurApi extends Error {
@@ -29,6 +34,10 @@ export class ErreurReseau extends Error {
 export interface Options {
   methode?: 'GET' | 'POST' | 'PATCH';
   corps?: object;
+  /** Obligatoire pour un versement, un remboursement ou une annulation (14.1). */
+  cleIdempotence?: string;
+  /** La réponse est un fichier texte, pas du JSON. */
+  texte?: boolean;
   /** Route sans jeton : connexion, renouvellement, déconnexion. */
   publique?: boolean;
 }
@@ -57,7 +66,7 @@ export class ClientApi {
   ) {}
 
   async appeler<T>(chemin: string, options: Options = {}): Promise<T> {
-    if (options.publique) return this.lire<T>(await this.transmettre(chemin, options));
+    if (options.publique) return this.lire<T>(await this.transmettre(chemin, options), options);
     if (!this.acces) await this.renouveler();
     const jeton = this.acces;
     let reponse = await this.transmettre(chemin, options);
@@ -66,7 +75,7 @@ export class ClientApi {
       if (this.acces === jeton) await this.renouveler();
       reponse = await this.transmettre(chemin, options);
     }
-    return this.lire<T>(reponse);
+    return this.lire<T>(reponse, options);
   }
 
   adopter(session: ReponseSession): void {
@@ -118,7 +127,7 @@ export class ClientApi {
   }
 
   private async transmettre(chemin: string, options: Options): Promise<Response> {
-    const { methode = 'GET', corps, publique } = options;
+    const { methode = 'GET', corps, publique, cleIdempotence } = options;
     try {
       return await this.envoyer(`${this.adresse}${chemin}`, {
         method: methode,
@@ -129,6 +138,7 @@ export class ClientApi {
           Accept: 'application/json',
           [EN_TETE_CLIENT]: 'admin',
           ...(corps ? { 'Content-Type': 'application/json' } : {}),
+          ...(cleIdempotence ? { [EN_TETE_IDEMPOTENCE]: cleIdempotence } : {}),
           ...(this.acces && !publique ? { Authorization: `Bearer ${this.acces}` } : {}),
         },
         body: corps && JSON.stringify(corps),
@@ -138,11 +148,12 @@ export class ClientApi {
     }
   }
 
-  private async lire<T>(reponse: Response): Promise<T> {
+  private async lire<T>(reponse: Response, options: Options): Promise<T> {
     if (STATUTS_INJOIGNABLE.includes(reponse.status)) throw new ErreurReseau();
     const texte = await reponse.text().catch(() => {
       throw new ErreurReseau();
     });
+    if (reponse.ok && options.texte) return texte as T;
     const corps = lireJson(texte);
     if (reponse.ok) return corps as T;
     const { data } = schemaErreurApi.safeParse(corps);

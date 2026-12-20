@@ -81,9 +81,12 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
       </aside>
       <main className="contenu">
         {ecran && !permis.includes(ecran) ? (
-          <p className="etat" role="alert">
-            {t('erreurs.accesRefuse')}
-          </p>
+          <div className="etat" role="alert">
+            <p>{t('erreurs.accesRefuse')}</p>
+            <Link href="/" className="bouton">
+              {t('erreurs.revenirAccueil')}
+            </Link>
+          </div>
         ) : (
           children
         )}
