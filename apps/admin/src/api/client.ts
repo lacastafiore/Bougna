@@ -153,7 +153,7 @@ export class ClientApi {
     const texte = await reponse.text().catch(() => {
       throw new ErreurReseau();
     });
-    if (reponse.ok && options.texte) return texte as T;
+    if (reponse.ok && options.texte) return avecMarqueUtf8(texte) as T;
     const corps = lireJson(texte);
     if (reponse.ok) return corps as T;
     const { data } = schemaErreurApi.safeParse(corps);
@@ -161,6 +161,12 @@ export class ClientApi {
     throw new ErreurApi(reponse.status, data.code, data.message, data.details, data.traceId);
   }
 }
+
+/**
+ * La lecture d'une réponse retire la marque UTF-8 du début. Sans elle, Excel lit mal
+ * les accents d'un CSV.
+ */
+const avecMarqueUtf8 = (csv: string) => `\ufeff${csv.replace(/^\ufeff/, '')}`;
 
 function lireJson(texte: string): unknown {
   try {

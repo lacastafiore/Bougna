@@ -48,6 +48,15 @@ describe('client du back-office', () => {
     expect(appels('/auth/refresh')).toBe(2);
   });
 
+  it('garde la marque UTF-8 des exports, pour les accents dans Excel', async () => {
+    const api = new ClientApi('', async (url) =>
+      String(url) === '/auth/refresh'
+        ? reponse(200, session('a1'))
+        : new Response('\ufeff"Référence"'),
+    );
+    expect(await api.appeler('/admin/bookings/export', { texte: true })).toBe('\ufeff"Référence"');
+  });
+
   it('prévient quand la session est refusée', async () => {
     const { api, etat } = preparer();
     etat.sessionValable = false;
