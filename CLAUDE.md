@@ -175,8 +175,10 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 
 - L'ÉTAPE 6 est livrée en deux lots : connexion, ADM-01 (identités) et ADM-02 (annonces) ; puis ADM-03 (réservations, paiements, versements) et ADM-05 (paramètres).
 - Chaque rôle ne voit que ses écrans : modérateur (identités, annonces), finance (transactions, versements), administrateur (tout, dont les paramètres).
-- Marque du véhicule : liste déroulante fermée, gérée par l'administrateur seul (ajouter, renommer, masquer). Le modèle reste en saisie libre. (Proposé par défaut, à confirmer.)
+- Marque du véhicule : liste déroulante fermée, gérée par l'administrateur seul (ajouter, renommer, masquer). Le modèle reste en saisie libre.
 - Écran Transactions : quatre totaux sur la période filtrée (volume, commission, part des loueurs, reste à verser), sans graphique.
+- Contact de Bougna (téléphone, email) : deux paramètres modifiables dans ADM-05, affichés dans l'application s'ils sont remplis.
+- Comptes des agents : écran réservé à l'administrateur, ajouté au lot 2 à la demande de l'utilisateur (hors MVP initial).
 
 ## Références
 
