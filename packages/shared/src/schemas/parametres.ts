@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { schemaEmail, schemaTelephone } from './communs';
 
 const entierPositif = z.int().positive();
 const entier = z.int().nonnegative();
@@ -48,6 +49,9 @@ export const schemaParametres = z
     'otp.tentatives_max': entierPositif,
     'otp.envois_max_par_heure': entierPositif,
     'otp.delai_renvoi_secondes': entier,
+    /** Vides : l'application n'affiche aucun contact. */
+    'contact.telephone': z.literal('').or(schemaTelephone),
+    'contact.email': z.literal('').or(schemaEmail),
     'document.taille_max_mo': z.int().min(1).max(20),
   })
   .refine((p) => p['annonce.photos_min'] <= p['annonce.photos_max'], {

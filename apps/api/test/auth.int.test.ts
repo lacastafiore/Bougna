@@ -235,6 +235,8 @@ describe('erreurs et documentation', () => {
       photosMax: 10,
       conducteurAgeMin: 21,
       annulationsAvantSuspension: 3,
+      contactTelephone: null,
+      contactEmail: null,
     });
   });
 });

@@ -28,6 +28,8 @@ export class ConfigController {
       photosMax: parametres['annonce.photos_max'],
       conducteurAgeMin: parametres['conducteur.age_min'],
       annulationsAvantSuspension: parametres['loueur.annulations_avant_suspension'],
+      contactTelephone: parametres['contact.telephone'] || null,
+      contactEmail: parametres['contact.email'] || null,
     };
   }
 }

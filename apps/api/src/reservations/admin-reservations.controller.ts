@@ -7,6 +7,7 @@ import {
   type ReponseDetailReservationAdmin,
   type ReponsePaginee,
   type ReponseReservationAdmin,
+  type ReponseTotaux,
   Role,
   schemaAnnulationAdmin,
   schemaCriteresReservations,
@@ -14,6 +15,7 @@ import {
   schemaPage,
   schemaReponseDetailReservationAdmin,
   schemaReponseReservationAdmin,
+  schemaReponseTotaux,
 } from '@bougna/shared';
 import { Roles } from '../auth/gardes';
 import { Idempotent } from '../commun/idempotence';
@@ -37,6 +39,16 @@ export class AdminReservationsController {
     @Query(new ValidationZod(schemaFiltreReservationsAdmin)) filtre: FiltreReservationsAdmin,
   ): Promise<ReponsePaginee<ReponseReservationAdmin>> {
     return this.reservations.lister(filtre);
+  }
+
+  /** Sur les mêmes critères que la liste. */
+  @Get('totals')
+  @ApiFiltres(schemaCriteresReservations)
+  @ApiReponse(200, schemaReponseTotaux)
+  totaliser(
+    @Query(new ValidationZod(schemaCriteresReservations)) criteres: CriteresReservations,
+  ): Promise<ReponseTotaux> {
+    return this.reservations.totaliser(criteres);
   }
 
   @Get('export')

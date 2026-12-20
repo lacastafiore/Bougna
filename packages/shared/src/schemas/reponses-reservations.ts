@@ -130,6 +130,18 @@ export const schemaReponseReservationAdmin = resume.extend({
   partLoueurAnnulation: z.number().nullable(),
 });
 
+/**
+ * Totaux des réservations payées et acceptées, remboursements déduits :
+ * volume = commission + part des loueurs.
+ */
+export const schemaReponseTotaux = z.object({
+  volume: z.number(),
+  commission: z.number(),
+  partLoueurs: z.number(),
+  /** Déjà dû aux loueurs, mais pas encore reçu par eux. */
+  resteAVerser: z.number(),
+});
+
 export const schemaReponseDetailReservationAdmin = schemaReponseReservationAdmin.extend({
   lieuPrise: z.string(),
   lieuRetour: z.string(),
@@ -241,6 +253,7 @@ export type ReponseRemboursement = z.output<typeof schemaReponseRemboursement>;
 export type ReponseRemboursementAdmin = z.output<typeof schemaReponseRemboursementAdmin>;
 export type ReponseReservationAdmin = z.output<typeof schemaReponseReservationAdmin>;
 export type ReponseDetailReservationAdmin = z.output<typeof schemaReponseDetailReservationAdmin>;
+export type ReponseTotaux = z.output<typeof schemaReponseTotaux>;
 export type ReponseMoyenEncaissement = z.output<typeof schemaReponseMoyenEncaissement>;
 export type ReponseVersement = z.output<typeof schemaReponseVersement>;
 export type ReponseVersementAdmin = z.output<typeof schemaReponseVersementAdmin>;

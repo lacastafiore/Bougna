@@ -28,7 +28,7 @@ export default async function preparer({ config }: TestProject): Promise<void> {
   execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], { stdio: 'pipe' });
 
   const prisma = ouvrir(process.env.DATABASE_URL);
-  await prisma.parametre.createMany({ data: parametres });
+  await prisma.parametre.createMany({ data: parametres, skipDuplicates: true });
   await prisma.modeleNotification.createMany({ data: modelesNotification });
   await prisma.$disconnect();
 }

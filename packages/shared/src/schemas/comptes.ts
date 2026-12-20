@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Plateforme, TypeDocument } from '../enums';
+import { Plateforme, Role, TypeDocument } from '../enums';
 import { schemaEmail, schemaId, schemaJour, schemaMotDePasse, schemaTelephone } from './communs';
 
 const schemaPrenom = z.string().trim().min(1, 'Le prénom est obligatoire').max(100);
@@ -63,6 +63,35 @@ export const schemaModificationProfil = z
   .refine((profil) => Object.values(profil).some((valeur) => valeur !== undefined), {
     error: 'Aucune modification demandée',
   });
+
+/** Rôles du back-office (arbitrage ÉTAPE 0). */
+export const ROLES_AGENT = [Role.ADMIN, Role.MODERATEUR, Role.FINANCE] as const;
+export type RoleAgent = (typeof ROLES_AGENT)[number];
+const schemaRolesAgent = z.array(z.enum(ROLES_AGENT)).max(ROLES_AGENT.length);
+
+export const schemaAjoutAgent = z.object({
+  prenom: schemaPrenom,
+  nom: schemaNom,
+  email: schemaEmail,
+  telephone: schemaTelephone,
+  roles: schemaRolesAgent.min(1, 'Choisissez au moins un rôle'),
+});
+/** Une liste vide retire l'accès au back-office. */
+export const schemaModificationAgent = z.object({ roles: schemaRolesAgent });
+
+export const schemaReponseAgent = z.object({
+  id: schemaId,
+  prenom: z.string(),
+  nom: z.string(),
+  email: z.string(),
+  telephone: z.string(),
+  roles: z.array(z.enum(ROLES_AGENT)),
+  derniereConnexion: z.iso.datetime().nullable(),
+});
+
+export type AjoutAgent = z.output<typeof schemaAjoutAgent>;
+export type ModificationAgent = z.output<typeof schemaModificationAgent>;
+export type ReponseAgent = z.output<typeof schemaReponseAgent>;
 
 /** Section 20. Le mot de passe est redemandé : l'opération est irréversible. */
 export const schemaSuppressionCompte = z.object({

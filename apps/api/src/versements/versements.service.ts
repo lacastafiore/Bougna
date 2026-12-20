@@ -28,10 +28,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { nomVehicule } from '../vehicules/annonce';
 import { presenterMoyen } from './moyens.service';
 
-/** Réservations dues et pas encore versées : montantAVerser donne le montant exact. */
-const A_VERSER = {
-  deletedAt: null,
-  versement: null,
+/** Réservations dont une part revient déjà au loueur, versée ou non. */
+export const DUE_AU_LOUEUR = {
   OR: [
     { statut: { in: [StatutReservation.EN_COURS, StatutReservation.TERMINEE] } },
     {
@@ -39,6 +37,13 @@ const A_VERSER = {
       partLoueurAnnulation: { gt: 0 },
     },
   ],
+} satisfies Prisma.ReservationWhereInput;
+
+/** Réservations dues et pas encore versées : montantAVerser donne le montant exact. */
+const A_VERSER = {
+  ...DUE_AU_LOUEUR,
+  deletedAt: null,
+  versement: null,
 } satisfies Prisma.ReservationWhereInput;
 
 const LIBELLES_STATUT: Record<StatutVersement, string> = {

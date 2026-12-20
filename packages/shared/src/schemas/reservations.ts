@@ -76,6 +76,8 @@ export const schemaCriteresReservations = z.object({
   loueurId: schemaId.optional(),
   clientId: schemaId.optional(),
   reference: z.string().trim().max(30).optional(),
+  /** Référence, nom ou téléphone du client ou du loueur. */
+  recherche: z.string().trim().max(100).optional(),
 });
 export const schemaFiltreReservationsAdmin = schemaPagination.extend(
   schemaCriteresReservations.shape,

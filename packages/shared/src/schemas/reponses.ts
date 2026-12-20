@@ -23,6 +23,9 @@ export const schemaReponseConfig = z.object({
   conducteurAgeMin: z.number(),
   /** Le loueur est suspendu à la n-ième annulation (10.4). */
   annulationsAvantSuspension: z.number(),
+  /** Contact de Bougna, null s'il n'est pas renseigné. */
+  contactTelephone: z.string().nullable(),
+  contactEmail: z.string().nullable(),
 });
 
 export const schemaReponseMoi = z.object({

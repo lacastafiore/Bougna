@@ -433,6 +433,58 @@ describe('back-office', () => {
     }
   });
 
+  it('cherche par nom, téléphone ou référence, et totalise', async () => {
+    const { id, reservation, client, loueur } = await p.louer();
+    const nom = `N${id.slice(-12)}`;
+    await c.prisma.utilisateur.update({ where: { id: client.id }, data: { nom } });
+    const finance = await c.creerCompte('FINANCE');
+    const lire = async (chemin: string, filtre: Record<string, string>) =>
+      (
+        await c
+          .appeler('get', `/admin/bookings${chemin}?${new URLSearchParams(filtre)}`, finance.jeton)
+          .expect(200)
+      ).body;
+    const telephone = loueur.telephone.replace('+241', '0').replace(/(\d{3})(?=\d)/g, '$1 ');
+    for (const recherche of [`awa ${nom.toLowerCase()}`, telephone, reservation.reference]) {
+      expect((await lire('', { recherche })).data).toMatchObject([{ id }]);
+    }
+    expect((await lire('', { recherche: `${nom} inconnu` })).data).toEqual([]);
+
+    const totaux = (filtre: object = {}) => lire('/totals', { loueurId: loueur.id, ...filtre });
+    const entier = { volume: 90_000, commission: 13_500, partLoueurs: 76_500 };
+    // Rien n'est dû avant la remise du véhicule.
+    expect(await totaux()).toEqual({ ...entier, resteAVerser: 0 });
+    expect(await totaux({ au: new Date().toISOString() })).toMatchObject({ volume: 0 });
+
+    await p.demarrerLocation({ id, client, loueur });
+    expect(await totaux()).toEqual({ ...entier, resteAVerser: 76_500 });
+
+    // Une annulation ne compte que pour la part gardée ; une réservation impayée, pour rien.
+    const annulee = await p.louer({ loueur });
+    await p
+      .envoyer(admin.jeton, `/admin/bookings/${annulee.id}/cancel`, {
+        motif: 'Client absent',
+        remboursementPct: 50,
+      })
+      .expect((reponse) => expect(reponse.status).toBeLessThan(300));
+    await p.reserver(await p.creerClient(), (await p.creerVehicule(loueur.id)).id).expect(201);
+    expect(await totaux()).toEqual({
+      volume: 135_000,
+      commission: 20_250,
+      partLoueurs: 114_750,
+      resteAVerser: 114_750,
+    });
+    await c
+      .appeler('post', '/owner/payout-methods', loueur.jeton)
+      .send({ type: 'AIRTEL', titulaire: 'Awa', numero: '077123456' })
+      .expect(201);
+    await p
+      .envoyer(finance.jeton, '/admin/payouts', { loueurId: loueur.id, montantAttendu: 114_750 })
+      .expect(201);
+    expect(await totaux()).toMatchObject({ partLoueurs: 114_750, resteAVerser: 0 });
+    await c.appeler('get', '/admin/bookings/totals', client.jeton).expect(403);
+  });
+
   it('modifie un paramètre valide et journalise', async () => {
     const regler = (cle: string, valeur: string, compte = admin) =>
       c.appeler('patch', `/admin/settings/${cle}`, compte.jeton).send({ valeur });
@@ -444,6 +496,8 @@ describe('back-office', () => {
       ['commission.taux', ''],
       ['annulation.politique', '[]'],
       ['annonce.photos_min', '99'],
+      ['contact.telephone', '12'],
+      ['contact.email', 'bougna'],
     ] as const) {
       await regler(autre, valeur).expect(422);
     }

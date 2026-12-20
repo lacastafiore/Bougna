@@ -38,6 +38,8 @@ import { ReservationsService } from './reservations/reservations.service';
 import { TraitementsService } from './reservations/traitements.service';
 import { StockageService } from './stockage/stockage.service';
 import { DocumentsService } from './utilisateurs/documents.service';
+import { AgentsController } from './utilisateurs/agents.controller';
+import { AgentsService } from './utilisateurs/agents.service';
 import { MoiController } from './utilisateurs/moi.controller';
 import { SuppressionController } from './utilisateurs/suppression.controller';
 import { SuppressionService } from './utilisateurs/suppression.service';
@@ -76,8 +78,8 @@ const socle = [
 class SocleModule {}
 
 @Module({
-  controllers: [MoiController],
-  providers: [UtilisateursService, DocumentsService],
+  controllers: [MoiController, AgentsController],
+  providers: [UtilisateursService, DocumentsService, AgentsService],
   exports: [UtilisateursService, DocumentsService],
 })
 class UtilisateursModule {}
