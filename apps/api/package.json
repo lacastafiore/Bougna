@@ -8,6 +8,7 @@
     "build": "prisma generate && nest build",
     "start": "node dist/main.js",
     "admin:premier": "node dist/premier-administrateur.js",
+    "admin:secours": "node dist/secours-administrateur.js",
     "typecheck": "prisma generate && tsc --noEmit",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

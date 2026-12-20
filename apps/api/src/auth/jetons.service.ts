@@ -19,6 +19,13 @@ const GRACE_MS = 30_000;
 export interface Jetons {
   accessToken: string;
   refreshToken: string;
+  /** Session ouverte avec un code : elle seule donne les droits d'agent. */
+  doubleAuthentification: boolean;
+}
+
+export interface Acces {
+  id: string;
+  doubleAuthentification: boolean;
 }
 
 export interface Origine {
@@ -27,6 +34,17 @@ export interface Origine {
 }
 
 const empreinte = (jeton: string) => createHash('sha256').update(jeton).digest('hex');
+
+/** remplaceParId est effacé : le délai de grâce ne doit pas rouvrir de session. */
+export async function fermerSessions(
+  tx: Prisma.TransactionClient,
+  utilisateurId: string,
+): Promise<void> {
+  await tx.sessionRafraichissement.updateMany({
+    where: { utilisateurId, expireLe: { gt: new Date() } },
+    data: { revoqueLe: new Date(), remplaceParId: null },
+  });
+}
 
 const sessionExpiree = () =>
   nonAuthentifie('SESSION_EXPIREE', 'Votre session a expiré. Reconnectez-vous.');
@@ -41,7 +59,10 @@ export class JetonsService {
   async ouvrirSession(
     utilisateurId: string,
     origine: Origine,
-    tx: Prisma.TransactionClient = this.prisma,
+    {
+      doubleAuthentification = false,
+      tx = this.prisma,
+    }: { doubleAuthentification?: boolean; tx?: Prisma.TransactionClient } = {},
   ): Promise<Jetons & { sessionId: string }> {
     const refreshToken = randomBytes(32).toString('base64url');
     const session = await tx.sessionRafraichissement.create({
@@ -51,10 +72,14 @@ export class JetonsService {
         expireLe: new Date(Date.now() + DUREE_SESSION_MS),
         ip: origine.ip,
         userAgent: origine.userAgent?.slice(0, 300),
+        doubleAuthentification,
       },
     });
-    const accessToken = await this.jwt.signAsync({ sub: utilisateurId });
-    return { accessToken, refreshToken, sessionId: session.id };
+    const accessToken = await this.jwt.signAsync({
+      sub: utilisateurId,
+      mfa: doubleAuthentification,
+    });
+    return { accessToken, refreshToken, doubleAuthentification, sessionId: session.id };
   }
 
   /** Échange un jeton contre un nouveau : chaque jeton ne sert qu'une fois. */
@@ -70,7 +95,7 @@ export class JetonsService {
     if (!session || session.expireLe <= maintenant || session.utilisateur.deletedAt) {
       throw sessionExpiree();
     }
-    const { id, utilisateurId } = session;
+    const { id, utilisateurId, doubleAuthentification } = session;
 
     const jetons = await this.prisma.$transaction(async (tx) => {
       // La condition sur revoqueLe départage deux demandes simultanées.
@@ -83,9 +108,12 @@ export class JetonsService {
         // Sans remplaçante, la session a été fermée (déconnexion, mot de passe).
         if (!actuelle.remplaceParId || !actuelle.revoqueLe) return 'FERMEE';
         if (maintenant.getTime() - actuelle.revoqueLe.getTime() > GRACE_MS) return 'REUTILISEE';
-        return this.ouvrirSession(utilisateurId, origine, tx);
+        return this.ouvrirSession(utilisateurId, origine, { doubleAuthentification, tx });
       }
-      const nouvelle = await this.ouvrirSession(utilisateurId, origine, tx);
+      const nouvelle = await this.ouvrirSession(utilisateurId, origine, {
+        doubleAuthentification,
+        tx,
+      });
       await tx.sessionRafraichissement.update({
         where: { id },
         data: { remplaceParId: nouvelle.sessionId },
@@ -112,18 +140,14 @@ export class JetonsService {
     utilisateurId: string,
     tx: Prisma.TransactionClient = this.prisma,
   ): Promise<void> {
-    // remplaceParId est effacé : le délai de grâce ne doit pas rouvrir de session.
-    await tx.sessionRafraichissement.updateMany({
-      where: { utilisateurId, expireLe: { gt: new Date() } },
-      data: { revoqueLe: new Date(), remplaceParId: null },
-    });
+    await fermerSessions(tx, utilisateurId);
   }
 
-  /** Identifiant de l'utilisateur, ou null si le jeton est invalide ou expiré. */
-  async lireAcces(jeton: string): Promise<string | null> {
+  /** Utilisateur du jeton, ou null si celui-ci est invalide ou expiré. */
+  async lireAcces(jeton: string): Promise<Acces | null> {
     try {
-      const { sub } = await this.jwt.verifyAsync<{ sub?: string }>(jeton);
-      return sub ?? null;
+      const { sub, mfa } = await this.jwt.verifyAsync<{ sub?: string; mfa?: boolean }>(jeton);
+      return sub ? { id: sub, doubleAuthentification: mfa === true } : null;
     } catch {
       return null;
     }

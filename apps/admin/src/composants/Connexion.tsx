@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ouvrirSession, useSession } from '@/api/session';
 import { messageErreur } from '@/outils/messages';
 import { Champ } from './Champ';
+import { EtapeDoubleAuthentification } from './DoubleAuthentification';
 import { Bandeau } from './Elements';
 import { Logo } from './Logo';
 import { MotDePasse } from './MotDePasse';
@@ -13,15 +14,27 @@ import { MotDePasse } from './MotDePasse';
 export function Connexion() {
   const { t } = useTranslation();
   const [oubli, setOubli] = useState(false);
+  const { statut, activer } = useSession();
+  const aVerifier = statut === 'aVerifier';
   return (
     <main className="connexion">
       <div className="carte">
         <Logo />
         <div>
-          <h1>{t(oubli ? 'motDePasse.titre' : 'connexion.titre')}</h1>
+          <h1>
+            {t(
+              aVerifier
+                ? 'doubleAuthentification.titre'
+                : oubli
+                  ? 'motDePasse.titre'
+                  : 'connexion.titre',
+            )}
+          </h1>
           <p className="discret">{t('connexion.intro')}</p>
         </div>
-        {oubli ? (
+        {aVerifier ? (
+          <EtapeDoubleAuthentification activer={activer} />
+        ) : oubli ? (
           <MotDePasse revenir={() => setOubli(false)} />
         ) : (
           <Identification oublier={() => setOubli(true)} />

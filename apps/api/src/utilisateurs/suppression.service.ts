@@ -152,6 +152,7 @@ export class SuppressionService {
       data: { userAgent: null, ip: null },
     });
     await tx.notification.deleteMany({ where: { utilisateurId: id } });
+    await tx.doubleAuthentification.deleteMany({ where: { utilisateurId: id } });
     await tx.appareil.deleteMany({ where: { utilisateurId: id } });
     await tx.cleIdempotence.deleteMany({ where: { utilisateurId: id } });
   }

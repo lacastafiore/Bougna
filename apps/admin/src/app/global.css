@@ -212,6 +212,31 @@ small {
 .connexion .carte {
   padding: 28px;
 }
+.etape {
+  display: grid;
+  gap: 14px;
+}
+.qr-code {
+  width: min(220px, 100%);
+  margin: 0 auto;
+}
+.cle {
+  display: block;
+  margin-top: 4px;
+  color: var(--encre900);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.codes-secours {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+  font-family: monospace;
+  font-size: 16px;
+  text-align: center;
+}
 
 /* Menu : barre en haut sur téléphone, rail sur tablette, colonne sur bureau. */
 .menu {
@@ -227,6 +252,9 @@ small {
   text-decoration: none;
 }
 .menu-logo .logo-nom,
+.menu-pied {
+  display: flex;
+}
 .menu-pied p,
 .menu-pied span {
   display: none;
@@ -395,6 +423,9 @@ small {
 /* Étroit, les boutons passent à la ligne plutôt que d'écraser le nom. */
 .page-liste .ligne-texte {
   flex: 1 1 90px;
+}
+.page-liste.agents .ligne-texte {
+  flex-basis: 260px;
 }
 .page-liste .actions {
   margin-left: auto;
@@ -644,6 +675,9 @@ small {
     gap: 4px;
     padding: 10px 4px;
     font-size: 11px;
+  }
+  .menu-pied {
+    display: block;
   }
   .menu-pied button {
     justify-content: center;

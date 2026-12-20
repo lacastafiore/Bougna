@@ -1,9 +1,7 @@
-import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ApiHeader, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import {
-  API_PREFIX,
   CLIENTS,
-  type ClientApi,
   type Connexion,
   type DemandeOtp,
   EN_TETE_CLIENT,
@@ -22,30 +20,18 @@ import {
   schemaVerificationOtp,
   type VerificationOtp,
 } from '@bougna/shared';
-import type { CookieOptions, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { nonAuthentifie } from '../commun/erreurs';
 import { LimiteParIp } from '../commun/limiteur';
-import { Ip, lireClient } from '../commun/requete';
+import { Ip } from '../commun/requete';
 import { ApiCorps, ApiErreurs, ApiReponse, ValidationZod } from '../commun/zod';
-import { ENV, type Env } from '../config/env';
-import { UtilisateursService } from '../utilisateurs/utilisateurs.service';
-import { AuthService, type SessionOuverte } from './auth.service';
+import { AuthService } from './auth.service';
 import { Public } from './gardes';
-import {
-  DUREE_ACCES_SECONDES,
-  DUREE_SESSION_MS,
-  JetonsService,
-  type Origine,
-} from './jetons.service';
+import { JetonsService } from './jetons.service';
+import { lireOrigine, ReponseSessionService } from './reponse-session.service';
 
 const QUART_HEURE = 15 * 60;
 const HEURE = 60 * 60;
-
-const nomCookie = (client: ClientApi) => `bougna_refresh_${client}`;
-const lireOrigine = (requete: Request): Origine => ({
-  ip: requete.ip ?? 'inconnue',
-  userAgent: requete.header('user-agent'),
-});
 
 @ApiTags('authentification')
 @ApiHeader({
@@ -56,21 +42,11 @@ const lireOrigine = (requete: Request): Origine => ({
 @Public()
 @Controller('auth')
 export class AuthController {
-  private readonly optionsCookie: CookieOptions;
-
   constructor(
     private readonly auth: AuthService,
     private readonly jetons: JetonsService,
-    private readonly utilisateurs: UtilisateursService,
-    @Inject(ENV) env: Env,
-  ) {
-    this.optionsCookie = {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      path: `${API_PREFIX}/auth`,
-    };
-  }
+    private readonly reponses: ReponseSessionService,
+  ) {}
 
   /** Crée un compte inactif et envoie un code par SMS. */
   @Post('register')
@@ -108,7 +84,7 @@ export class AuthController {
     @Res({ passthrough: true }) reponse: Response,
   ): Promise<ReponseSession> {
     const session = await this.auth.verifierInscription(saisie, lireOrigine(requete));
-    return this.repondre(session, requete, reponse);
+    return this.reponses.repondre(session, requete, reponse);
   }
 
   @Post('login')
@@ -123,7 +99,7 @@ export class AuthController {
     @Res({ passthrough: true }) reponse: Response,
   ): Promise<ReponseSession> {
     const session = await this.auth.connecter(saisie, lireOrigine(requete));
-    return this.repondre(session, requete, reponse);
+    return this.reponses.repondre(session, requete, reponse);
   }
 
   /** Échange le jeton de rafraîchissement ; l'ancien ne fonctionne plus. */
@@ -138,10 +114,10 @@ export class AuthController {
     @Req() requete: Request,
     @Res({ passthrough: true }) reponse: Response,
   ): Promise<ReponseSession> {
-    const jeton = this.lireJeton(saisie, requete);
+    const jeton = this.reponses.lireJeton(requete, saisie);
     if (!jeton) throw nonAuthentifie('NON_AUTHENTIFIE', 'Connexion requise.');
     const session = await this.jetons.renouveler(jeton, lireOrigine(requete));
-    return this.repondre(session, requete, reponse);
+    return this.reponses.repondre(session, requete, reponse);
   }
 
   @Post('logout')
@@ -153,10 +129,9 @@ export class AuthController {
     @Req() requete: Request,
     @Res({ passthrough: true }) reponse: Response,
   ): Promise<void> {
-    const jeton = this.lireJeton(saisie, requete);
+    const jeton = this.reponses.lireJeton(requete, saisie);
     if (jeton) await this.jetons.fermer(jeton);
-    const client = lireClient(requete);
-    if (client !== 'mobile') reponse.clearCookie(nomCookie(client), this.optionsCookie);
+    this.reponses.effacerCookie(requete, reponse);
   }
 
   /** Répond toujours 204, que le numéro ait un compte ou non. */
@@ -182,35 +157,5 @@ export class AuthController {
     @Ip() ip: string,
   ): Promise<void> {
     return this.auth.reinitialiser(saisie, ip);
-  }
-
-  /**
-   * Le cookie n'est lu que si l'en-tête X-Bougna-Client est présent : un site
-   * tiers ne peut pas l'ajouter sans accord CORS, ce qui protège du CSRF.
-   */
-  private lireJeton(saisie: Rafraichissement, requete: Request): string | undefined {
-    const client = lireClient(requete);
-    if (client === 'mobile') return saisie.refreshToken;
-    const cookies = requete.cookies as Record<string, string | undefined>;
-    return cookies[nomCookie(client)];
-  }
-
-  private async repondre(
-    { accessToken, refreshToken, utilisateurId }: SessionOuverte,
-    requete: Request,
-    reponse: Response,
-  ): Promise<ReponseSession> {
-    const client = lireClient(requete);
-    const session = {
-      accessToken,
-      expiresIn: DUREE_ACCES_SECONDES,
-      utilisateur: await this.utilisateurs.lire(utilisateurId),
-    };
-    if (client === 'mobile') return { ...session, refreshToken };
-    reponse.cookie(nomCookie(client), refreshToken, {
-      ...this.optionsCookie,
-      maxAge: DUREE_SESSION_MS,
-    });
-    return session;
   }
 }

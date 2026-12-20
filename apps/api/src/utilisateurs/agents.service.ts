@@ -23,6 +23,7 @@ const choix = {
   email: true,
   telephone: true,
   derniereConnexion: true,
+  doubleAuthentification: { select: { activeLe: true } },
   roles: { where: { role: { in: ROLES } }, select: { role: true } },
 } satisfies Prisma.UtilisateurSelect;
 
@@ -39,6 +40,7 @@ const presenter = (compte: Compte): ReponseAgent => ({
   telephone: compte.telephone,
   roles: rolesDe(compte),
   derniereConnexion: compte.derniereConnexion?.toISOString() ?? null,
+  doubleAuthentification: !!compte.doubleAuthentification?.activeLe,
 });
 
 /** Un seul changement d'agents à la fois, jusqu'à la fin de la transaction. */

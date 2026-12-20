@@ -27,6 +27,15 @@ export function useAgents() {
   });
 }
 
+/** Téléphone perdu : l'agent est déconnecté, et en associe un autre. */
+export function useReinitialiserAgent() {
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.appeler<null>(`/admin/agents/${id}/reset-2fa`, { methode: 'POST' }),
+    onSettled: () => clientRequetes.invalidateQueries({ queryKey: ['agents'] }),
+  });
+}
+
 /** Ajoute un agent, ou change les rôles de celui de l'identifiant donné. */
 export function useEnregistrerAgent() {
   return useMutation({

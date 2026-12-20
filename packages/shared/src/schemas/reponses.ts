@@ -46,6 +46,13 @@ export const schemaReponseInscription = z.object({
   telephone: z.string(),
 });
 
+/**
+ * Ce qu'un agent doit encore faire pour entrer dans le back-office (section 20) :
+ * associer son téléphone, saisir un code, ou plus rien.
+ */
+export const ETATS_DOUBLE_AUTHENTIFICATION = ['A_ACTIVER', 'CODE_REQUIS', 'VALIDEE'] as const;
+export type EtatDoubleAuthentification = (typeof ETATS_DOUBLE_AUTHENTIFICATION)[number];
+
 export const schemaReponseSession = z.object({
   accessToken: z.string(),
   /** Durée de validité du jeton d'accès, en secondes. */
@@ -53,6 +60,20 @@ export const schemaReponseSession = z.object({
   /** Absent sur le web, où il est dans un cookie httpOnly. */
   refreshToken: z.string().optional(),
   utilisateur: schemaReponseMoi,
+  /** null pour un client ou un loueur. */
+  doubleAuthentification: z.enum(ETATS_DOUBLE_AUTHENTIFICATION).nullable(),
+});
+
+/** Secret à enregistrer dans une application d'authentification. */
+export const schemaReponsePreparation = z.object({
+  secret: z.string(),
+  /** Contenu du QR code (otpauth://). */
+  adresse: z.string(),
+});
+
+/** Les codes de secours ne sont donnés qu'une fois. */
+export const schemaReponseActivation = schemaReponseSession.extend({
+  codesSecours: z.array(z.string()),
 });
 
 export const schemaReponseDocument = z.object({
@@ -100,6 +121,8 @@ export type ReponseConfig = z.output<typeof schemaReponseConfig>;
 export type ReponseMoi = z.output<typeof schemaReponseMoi>;
 export type ReponseInscription = z.output<typeof schemaReponseInscription>;
 export type ReponseSession = z.output<typeof schemaReponseSession>;
+export type ReponsePreparation = z.output<typeof schemaReponsePreparation>;
+export type ReponseActivation = z.output<typeof schemaReponseActivation>;
 export type ReponseDocument = z.output<typeof schemaReponseDocument>;
 export type ReponseDossierKyc = z.output<typeof schemaReponseDossierKyc>;
 export type ReponseDetailKyc = z.output<typeof schemaReponseDetailKyc>;

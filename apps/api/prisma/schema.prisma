@@ -242,6 +242,7 @@ model Utilisateur {
   notifications          Notification[]
   appareils              Appareil[]
   sessions               SessionRafraichissement[]
+  doubleAuthentification DoubleAuthentification?
   clesIdempotence        CleIdempotence[]
   parametresModifies     Parametre[]
   journalAudit           JournalAudit[]
@@ -774,20 +775,44 @@ model CodeOtp {
 
 /// Jetons de rafraîchissement (30 jours, rotatifs, révocables). Seule l'empreinte est stockée.
 model SessionRafraichissement {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  utilisateurId String    @map("utilisateur_id") @db.Uuid
-  jetonHash     String    @unique @map("jeton_hash")
-  expireLe      DateTime  @map("expire_le") @db.Timestamptz
-  revoqueLe     DateTime? @map("revoque_le") @db.Timestamptz
-  remplaceParId String?   @map("remplace_par_id") @db.Uuid
-  userAgent     String?   @map("user_agent")
-  ip            String?
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  id                     String    @id @default(uuid(7)) @db.Uuid
+  utilisateurId          String    @map("utilisateur_id") @db.Uuid
+  jetonHash              String    @unique @map("jeton_hash")
+  expireLe               DateTime  @map("expire_le") @db.Timestamptz
+  revoqueLe              DateTime? @map("revoque_le") @db.Timestamptz
+  remplaceParId          String?   @map("remplace_par_id") @db.Uuid
+  userAgent              String?   @map("user_agent")
+  ip                     String?
+  /// Ouverte avec un code : la seule qui donne les droits du back-office (section 20)
+  doubleAuthentification Boolean   @default(false) @map("double_authentification")
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
 
   @@index([utilisateurId])
   @@map("session_rafraichissement")
+}
+
+/// Double authentification des agents (section 20), par application (TOTP).
+model DoubleAuthentification {
+  utilisateurId   String    @id @map("utilisateur_id") @db.Uuid
+  /// Secret partagé avec le téléphone, chiffré
+  secretChiffre   String?   @map("secret_chiffre")
+  /// Nouveau téléphone, pas encore confirmé par un code
+  secretEnAttente String?   @map("secret_en_attente")
+  activeLe        DateTime? @map("active_le") @db.Timestamptz
+  /// Pas de temps du dernier code accepté : un code ne sert qu'une fois
+  dernierPas      Int       @default(0) @map("dernier_pas")
+  /// Empreintes des codes de secours restants
+  codesSecours    String[]  @map("codes_secours")
+  echecs          Int       @default(0)
+  bloqueJusqua    DateTime? @map("bloque_jusqua") @db.Timestamptz
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+
+  @@map("double_authentification")
 }
 
 /// Réponses mémorisées pour l'en-tête Idempotency-Key (réservation, paiement, remboursement).

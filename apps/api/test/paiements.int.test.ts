@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { modelesNotification } from '../prisma/modeles';
 import { RemboursementsService } from '../src/paiements/remboursements.service';
 import { VersementsService } from '../src/versements/versements.service';
+import { JetonsService } from '../src/auth/jetons.service';
 import { type Contexte, demarrer } from './outils';
 import { type Compte, ilYA, type Parcours, preparerParcours } from './parcours';
 
@@ -427,7 +428,10 @@ describe('versement', () => {
   it('interdit à un agent de se verser son propre argent', async () => {
     const agent = await p.creerLoueur();
     await c.prisma.utilisateurRole.create({ data: { utilisateurId: agent.id, role: 'FINANCE' } });
-    const refus = await verser(agent.id, 1, agent).expect(403);
+    const { accessToken: jeton } = await c.app
+      .get(JetonsService)
+      .ouvrirSession(agent.id, { ip: '10.0.0.1' }, { doubleAuthentification: true });
+    const refus = await verser(agent.id, 1, { ...agent, jeton }).expect(403);
     expect(refus.body.code).toBe('PROPRE_DOSSIER');
   });
 });

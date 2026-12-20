@@ -8,7 +8,7 @@ import {
 } from '@bougna/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAgents, useEnregistrerAgent } from '@/api/administration';
+import { useAgents, useEnregistrerAgent, useReinitialiserAgent } from '@/api/administration';
 import { useSession } from '@/api/session';
 import { annoncer } from '@/composants/Annonces';
 import { Champ } from '@/composants/Champ';
@@ -16,7 +16,8 @@ import { Badge, Chargement, EtatErreur } from '@/composants/Elements';
 import { Fenetre } from '@/composants/Fenetre';
 import { formaterInstant } from '@/outils/formats';
 
-type Choix = 'nouveau' | { agent: ReponseAgent; retirer: boolean };
+type Action = 'modifier' | 'reinitialiser' | 'retirer';
+type Choix = 'nouveau' | { agent: ReponseAgent; action: Action };
 
 /** Comptes du back-office. L'administrateur ne peut pas changer ses propres rôles. */
 export function Agents() {
@@ -41,7 +42,7 @@ export function Agents() {
         ) : !data ? (
           <EtatErreur erreur={error} reessayer={() => void refetch()} />
         ) : (
-          <ul className="carte page-liste">
+          <ul className="carte page-liste agents">
             {data.map((agent) => (
               <li key={agent.id}>
                 <span className="ligne-texte">
@@ -56,6 +57,8 @@ export function Agents() {
                     {agent.derniereConnexion
                       ? t('agent.connexion', { date: formaterInstant(agent.derniereConnexion) })
                       : t('agent.jamais')}
+                    {' · '}
+                    {t(agent.doubleAuthentification ? 'agent.protege' : 'agent.nonProtege')}
                   </small>
                 </span>
                 {agent.roles.map((role) => (
@@ -65,15 +68,16 @@ export function Agents() {
                 ))}
                 {agent.id !== moi && (
                   <span className="actions">
-                    {([false, true] as const).map((retirer) => {
-                      const libelle = t(retirer ? 'agent.retirer' : 'agent.modifier');
+                    {(['modifier', 'reinitialiser', 'retirer'] as const).map((action) => {
+                      if (action === 'reinitialiser' && !agent.doubleAuthentification) return null;
+                      const libelle = t(`agent.${action}`);
                       return (
                         <button
-                          key={libelle}
+                          key={action}
                           type="button"
                           className="bouton"
                           aria-label={`${libelle} : ${agent.prenom} ${agent.nom}`}
-                          onClick={() => setChoix({ agent, retirer })}
+                          onClick={() => setChoix({ agent, action })}
                         >
                           {libelle}
                         </button>
@@ -87,7 +91,17 @@ export function Agents() {
         )}
       </div>
       {choix === 'nouveau' && <Ajout fermer={() => setChoix(null)} />}
-      {choix && choix !== 'nouveau' && <Modification {...choix} fermer={() => setChoix(null)} />}
+      {choix &&
+        choix !== 'nouveau' &&
+        (choix.action === 'reinitialiser' ? (
+          <Reinitialisation agent={choix.agent} fermer={() => setChoix(null)} />
+        ) : (
+          <Modification
+            agent={choix.agent}
+            retirer={choix.action === 'retirer'}
+            fermer={() => setChoix(null)}
+          />
+        ))}
     </>
   );
 }
@@ -167,6 +181,31 @@ function Ajout({ fermer }: { fermer: () => void }) {
       ))}
       <Roles erreur={erreurs.roles} />
     </Fenetre>
+  );
+}
+
+function Reinitialisation({ agent, fermer }: { agent: ReponseAgent; fermer: () => void }) {
+  const { t } = useTranslation();
+  const { id, prenom, nom } = agent;
+  const reinitialisation = useReinitialiserAgent();
+  return (
+    <Fenetre
+      titre={`${t('agent.reinitialiser')} : ${prenom} ${nom}`}
+      texte={t('agent.reinitialiserTexte')}
+      valider={t('agent.reinitialiserValider')}
+      ton="danger"
+      enCours={reinitialisation.isPending}
+      erreur={reinitialisation.error}
+      envoyer={() =>
+        reinitialisation.mutate(id, {
+          onSuccess: () => {
+            annoncer(t('agent.reinitialise', { prenom }));
+            fermer();
+          },
+        })
+      }
+      fermer={fermer}
+    />
   );
 }
 

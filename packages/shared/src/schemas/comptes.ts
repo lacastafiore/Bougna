@@ -87,11 +87,32 @@ export const schemaReponseAgent = z.object({
   telephone: z.string(),
   roles: z.array(z.enum(ROLES_AGENT)),
   derniereConnexion: z.iso.datetime().nullable(),
+  doubleAuthentification: z.boolean(),
 });
 
 export type AjoutAgent = z.output<typeof schemaAjoutAgent>;
 export type ModificationAgent = z.output<typeof schemaModificationAgent>;
 export type ReponseAgent = z.output<typeof schemaReponseAgent>;
+
+/** Saisi avec ou sans espace, tiret ou majuscule. */
+const codeSaisi = z.string().transform((saisie) => saisie.replace(/[\s-]/g, '').toUpperCase());
+
+export const schemaActivationDoubleAuthentification = z.object({
+  code: codeSaisi.pipe(z.string().regex(/^\d{6}$/, 'Le code contient 6 chiffres')),
+});
+/** Code de l'application (6 chiffres) ou code de secours (10 caractères). */
+export const schemaCodeDoubleAuthentification = z.object({
+  code: codeSaisi.pipe(
+    z
+      .string()
+      .regex(/^(\d{6}|[A-Z2-7]{10})$/, 'Saisissez les 6 chiffres, ou un code de secours complet'),
+  ),
+});
+
+export type ActivationDoubleAuthentification = z.output<
+  typeof schemaActivationDoubleAuthentification
+>;
+export type CodeDoubleAuthentification = z.output<typeof schemaCodeDoubleAuthentification>;
 
 /** Section 20. Le mot de passe est redemandé : l'opération est irréversible. */
 export const schemaSuppressionCompte = z.object({

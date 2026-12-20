@@ -14,6 +14,7 @@
     "dev:mobile": "pnpm --filter \"./packages/*\" build && pnpm --filter @bougna/mobile dev",
     "dev:valider": "pnpm --filter @bougna/api dev:valider",
     "admin:premier": "pnpm --filter @bougna/api admin:premier",
+    "admin:secours": "pnpm --filter @bougna/api admin:secours",
     "build": "pnpm -r build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
