@@ -3,6 +3,9 @@
  * équipements, paramètres métier par défaut (sections 10 et 21.2.4) et un compte
  * de test par rôle. Rejouable : chaque entrée est créée ou mise à jour.
  *
+ * En production (NODE_ENV=production), aucun compte de test n'est créé : le premier
+ * administrateur vient de pnpm admin:premier.
+ *
  * Lancer : pnpm --filter @bougna/api db:seed
  */
 import { existsSync } from 'node:fs';
@@ -19,9 +22,11 @@ if (existsSync(fichierEnv)) {
 }
 
 const urlBase = process.env.DATABASE_URL;
+const production = process.env.NODE_ENV === 'production';
 const motDePasseSeed = process.env.SEED_MOT_DE_PASSE;
-if (!urlBase || !motDePasseSeed) {
-  throw new Error('DATABASE_URL et SEED_MOT_DE_PASSE doivent être définis (voir .env.example).');
+if (!urlBase) throw new Error('DATABASE_URL doit être défini (voir .env.example).');
+if (!production && !motDePasseSeed) {
+  throw new Error('SEED_MOT_DE_PASSE doit être défini (voir .env.example).');
 }
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: urlBase }) });
@@ -220,7 +225,7 @@ async function main(): Promise<void> {
   await seedReferentiels();
   await seedParametres();
   await seedModeles();
-  await seedComptes(motDePasseSeed as string);
+  if (!production) await seedComptes(motDePasseSeed as string);
 
   const [nbVilles, nbZones, nbCategories, nbEquipements, nbParametres, nbComptes] =
     await Promise.all([

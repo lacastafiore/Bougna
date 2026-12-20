@@ -81,6 +81,22 @@ cohérence des dates et des montants. Le script
 [`apps/api/prisma/verifications/contraintes.sql`](apps/api/prisma/verifications/contraintes.sql)
 permet de les vérifier.
 
+### Nouvelle installation en production
+
+Avec `NODE_ENV=production`, `pnpm db:seed` charge les villes, catégories, équipements et paramètres,
+mais ne crée aucun compte de test. Une fois l'API construite (`pnpm build`) :
+
+```bash
+pnpm --filter @bougna/api db:deploy
+pnpm db:seed
+pnpm admin:premier
+```
+
+`pnpm admin:premier` demande le nom, l'email, le téléphone et le mot de passe du tout premier
+administrateur. À lancer dans un terminal (`docker exec -it` dans un conteneur). Elle refuse dès qu'un
+administrateur existe : les agents suivants s'ajoutent dans l'écran Agents, et choisissent leur mot de
+passe avec un code SMS. Il faut donc d'abord brancher un prestataire SMS.
+
 ## Lancer les applications
 
 | Commande          | Effet                                                     |
