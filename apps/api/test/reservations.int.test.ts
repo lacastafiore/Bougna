@@ -427,6 +427,10 @@ describe('back-office', () => {
       .expect(200);
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.text).toContain(reservation.reference);
+    expect(csv.text).toContain('"Taux de commission (%)"');
+    // Les statuts sont écrits en français, jamais sous forme de code.
+    expect(csv.text).not.toMatch(/"[A-Z]+_[A-Z_]+"/);
+    expect(csv.text).toContain('"Confirmée"');
     expect(csv.text).toContain(`"'=HYPERLINK(""x"") Ndong"`);
     for (const compte of [client, await c.creerCompte('MODERATEUR')]) {
       await c.appeler('get', '/admin/bookings', compte.jeton).expect(403);

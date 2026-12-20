@@ -44,6 +44,22 @@ const ACQUISES = [
   StatutReservation.EN_COURS,
   StatutReservation.TERMINEE,
 ];
+
+/** Libellés de l'export, les mêmes que dans le back-office. */
+const LIBELLES_STATUT: Record<StatutReservation, string> = {
+  EN_ATTENTE_PAIEMENT: 'À payer',
+  EN_ATTENTE_LOUEUR: 'En attente du loueur',
+  CONFIRMEE: 'Confirmée',
+  EN_COURS: 'En cours',
+  TERMINEE: 'Terminée',
+  ANNULEE_CLIENT: 'Annulée par le client',
+  ANNULEE_LOUEUR: 'Annulée par le loueur',
+  ANNULEE_ADMIN: 'Annulée par Bougna',
+  REFUSEE: 'Refusée',
+  EXPIREE: 'Expirée',
+  EN_LITIGE: 'En litige',
+};
+
 /** Le reste après remboursement se partage entre Bougna et le loueur. */
 const ANNULEES = [StatutReservation.ANNULEE_CLIENT, StatutReservation.ANNULEE_ADMIN];
 
@@ -197,22 +213,22 @@ export class AdminReservationsService {
       'Référence',
       'Statut',
       'Créée le',
-      'Début',
-      'Fin',
-      'Jours',
+      'Départ',
+      'Retour',
+      'Jours facturés',
       'Véhicule',
       'Client',
       'Loueur',
       'Montant total (XAF)',
-      'Taux commission (%)',
-      'Commission (XAF)',
-      'Net loueur (XAF)',
-      'Remboursé (XAF)',
-      'Part loueur après annulation (XAF)',
+      'Taux de commission (%)',
+      'Commission prévue (XAF)',
+      'Net prévu pour le loueur (XAF)',
+      'Remboursé au client (XAF)',
+      'Part du loueur après annulation (XAF)',
     ];
     const lignes = reservations.map((r) => [
       r.reference,
-      r.statut,
+      LIBELLES_STATUT[r.statut],
       dateTableur.format(r.createdAt),
       dateTableur.format(r.dateDebut),
       dateTableur.format(r.dateFin),
