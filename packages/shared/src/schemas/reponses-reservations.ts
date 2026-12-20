@@ -128,6 +128,8 @@ export const schemaReponseReservationAdmin = resume.extend({
   montantLoueur: z.number(),
   montantRembourse: z.number().nullable(),
   partLoueurAnnulation: z.number().nullable(),
+  /** Ce que Bougna garde, annulation comprise ; null tant que rien n'est acquis. */
+  commissionReelle: z.number().nullable(),
 });
 
 /**

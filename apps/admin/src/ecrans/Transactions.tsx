@@ -316,6 +316,12 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
                   ],
                 ] satisfies [string, string][])),
             [
+              t('transaction.commissionReelle'),
+              transaction.commissionReelle === null
+                ? t('transaction.pasAcquise')
+                : formaterMontant(transaction.commissionReelle),
+            ],
+            [
               t('transaction.versement'),
               versement
                 ? t(`versement.statuts.${versement.statut as StatutVersement}`)

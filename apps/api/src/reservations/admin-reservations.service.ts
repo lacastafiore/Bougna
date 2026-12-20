@@ -333,6 +333,7 @@ export class AdminReservationsService {
       montantLoueur: reservation.montantLoueur,
       montantRembourse: reservation.montantRembourse,
       partLoueurAnnulation: reservation.partLoueurAnnulation,
+      commissionReelle: commissionReelle(reservation),
     };
   }
 }

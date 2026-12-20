@@ -227,6 +227,8 @@ export const fr = {
     caution: 'Caution (réglée hors plateforme)',
     rembourse: 'Remboursé au client',
     partLoueur: 'Part du loueur après annulation',
+    commissionReelle: 'Commission réelle',
+    pasAcquise: 'Pas encore acquise',
     versement: 'Versement au loueur',
     pasVerse: 'Pas encore envoyé',
     paiements: 'Paiements',

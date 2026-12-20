@@ -471,6 +471,10 @@ describe('back-office', () => {
         remboursementPct: 50,
       })
       .expect((reponse) => expect(reponse.status).toBeLessThan(300));
+    expect(await lire(`/${annulee.id}`, {})).toMatchObject({
+      montantCommission: 13_500,
+      commissionReelle: 6_750,
+    });
     await p.reserver(await p.creerClient(), (await p.creerVehicule(loueur.id)).id).expect(201);
     expect(await totaux()).toEqual({
       volume: 135_000,
