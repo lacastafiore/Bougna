@@ -4,9 +4,15 @@ import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
+import {
+  AgentsDoubleAuthentificationController,
+  DoubleAuthentificationController,
+} from './auth/double-authentification.controller';
+import { DoubleAuthentificationService } from './auth/double-authentification.service';
 import { AuthGuard } from './auth/gardes';
 import { DUREE_ACCES_SECONDES, JetonsService } from './auth/jetons.service';
 import { OtpService } from './auth/otp.service';
+import { ReponseSessionService } from './auth/reponse-session.service';
 import { ChiffrementService } from './commun/chiffrement';
 import { FiltreErreurs } from './commun/filtre-erreurs';
 import { LimiteurGuard, LimiteurService } from './commun/limiteur';
@@ -96,8 +102,18 @@ class UtilisateursModule {}
       }),
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, JetonsService, OtpService],
+  controllers: [
+    AuthController,
+    DoubleAuthentificationController,
+    AgentsDoubleAuthentificationController,
+  ],
+  providers: [
+    AuthService,
+    DoubleAuthentificationService,
+    JetonsService,
+    OtpService,
+    ReponseSessionService,
+  ],
   exports: [JetonsService],
 })
 class AuthModule {}

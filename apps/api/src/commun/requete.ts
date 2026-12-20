@@ -6,8 +6,10 @@ import type { NextFunction, Request, Response } from 'express';
 /** Utilisateur de la requête, relu en base par la garde d'authentification. */
 export interface UtilisateurConnecte {
   id: string;
+  /** Sans les rôles d'agent si la session n'a pas passé la double authentification. */
   roles: Role[];
   statutKyc: StatutKyc;
+  doubleAuthentification: boolean;
 }
 
 /** Agent du back-office qui prend une décision. */

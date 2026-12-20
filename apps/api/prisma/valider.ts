@@ -8,6 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { JwtService } from '@nestjs/jwt';
 import type {
   ReponseAnnonceModeration,
   ReponseDetailKyc,
@@ -70,7 +71,11 @@ async function main(): Promise<void> {
     identifiant: 'admin@bougna.test',
     motDePasse,
   });
-  jeton = session.accessToken;
+  // Pas de téléphone ici : le jeton de l'administrateur de test est signé sur place.
+  jeton = new JwtService({ secret: process.env.JWT_SECRET }).sign(
+    { sub: session.utilisateur.id, mfa: true },
+    { expiresIn: '15m' },
+  );
 
   const kyc = await appeler<ReponsePaginee<ReponseDossierKyc>>('/admin/kyc?limit=50');
   for (const { utilisateurId, prenom, nom } of kyc.data) {

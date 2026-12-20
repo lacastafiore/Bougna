@@ -61,6 +61,36 @@ export const fr = {
     revenir: 'Revenir à la connexion',
     change: 'Mot de passe enregistré. Connectez-vous.',
   },
+  doubleAuthentification: {
+    titre: 'Double authentification',
+    intro: 'Ouvrez votre application d’authentification et saisissez le code affiché pour Bougna.',
+    code: 'Code à 6 chiffres',
+    valider: 'Valider',
+    utiliserSecours: 'Je n’ai pas mon téléphone',
+    secoursIntro:
+      'Saisissez un de vos codes de secours. Sans code de secours, demandez à un administrateur de réinitialiser votre double authentification.',
+    secours: 'Code de secours',
+    utiliserCode: 'Utiliser mon téléphone',
+    autreCompte: 'Utiliser un autre compte',
+    activerIntro:
+      'Pour protéger le back-office, un code de votre téléphone est demandé à chaque connexion, en plus du mot de passe.',
+    application:
+      'Installez d’abord une application d’authentification, par exemple Google Authenticator ou Microsoft Authenticator.',
+    commencer: 'Associer mon téléphone',
+    scanner: 'Dans l’application, ajoutez un compte et scannez ce QR code.',
+    qrCode: 'QR code à scanner avec l’application d’authentification',
+    saisirCle: 'Impossible de scanner ? Saisissez cette clé :',
+    activer: 'Activer',
+    codesIntro:
+      'Gardez ces codes de secours en lieu sûr, hors de votre téléphone. Chacun sert une seule fois, si vous perdez votre téléphone. Ils ne seront plus affichés.',
+    copier: 'Copier les codes',
+    copies: 'Codes copiés.',
+    copieImpossible: 'Copie impossible. Notez les codes à la main.',
+    codesNotes: 'J’ai gardé mes codes',
+    changer:
+      'Associez un nouveau téléphone pour remplacer l’actuel et recevoir de nouveaux codes de secours. Vos autres connexions seront fermées.',
+    change: 'Nouveau téléphone associé.',
+  },
   liste: {
     filtres: 'Filtrer par statut',
     aucunChoisi: 'Choisissez un dossier dans la liste.',
@@ -309,6 +339,8 @@ export const fr = {
     vous: 'vous',
     connexion: 'Dernière connexion le {{date}}',
     jamais: 'Jamais connecté',
+    protege: 'Téléphone associé',
+    nonProtege: 'Téléphone pas encore associé',
     ajouter: 'Ajouter un agent',
     ajouterTexte:
       'L’agent choisit son mot de passe avec un code reçu par SMS. S’il a déjà un compte Bougna, saisissez le même email et le même téléphone : il garde son mot de passe.',
@@ -325,6 +357,11 @@ export const fr = {
     aucunRole: 'Choisissez au moins un rôle. Pour tout retirer, utilisez « Retirer l’accès ».',
     modifier: 'Modifier les rôles',
     modifierTexte: 'Le changement s’applique aussitôt.',
+    reinitialiser: 'Téléphone perdu',
+    reinitialiserValider: 'Réinitialiser',
+    reinitialiserTexte:
+      'À faire si cette personne a perdu son téléphone et ses codes de secours. Vérifiez d’abord que la demande vient bien d’elle. Elle sera déconnectée et associera un nouveau téléphone à sa prochaine connexion.',
+    reinitialise: '{{prenom}} associera un nouveau téléphone à sa prochaine connexion.',
     retirer: 'Retirer l’accès',
     retirerTexte:
       'Cette personne n’entrera plus dans le back-office. Son compte client ou loueur, s’il existe, ne change pas.',

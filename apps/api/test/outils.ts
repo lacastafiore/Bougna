@@ -1,11 +1,14 @@
 import { randomInt } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import type { ReponseSession, Role } from '@bougna/shared';
+import { type ReponseSession, type Role, ROLES_AGENT } from '@bougna/shared';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configurer } from '../src/application';
+import type { ReponseActivation } from '@bougna/shared';
+import { JetonsService } from '../src/auth/jetons.service';
 import { type Message, Messager } from '../src/notifications/messager';
+import { codeTotp } from '../src/domaine/totp';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { StockageService } from '../src/stockage/stockage.service';
 
@@ -109,7 +112,24 @@ export async function demarrer() {
     await prisma.utilisateurRole.createMany({
       data: roles.map((role) => ({ utilisateurId: id, role })),
     });
-    return { ...saisie, id, jeton: session.accessToken, refreshToken: session.refreshToken! };
+    const compte = { ...saisie, id };
+    if (!roles.some((role) => (ROLES_AGENT as readonly Role[]).includes(role))) {
+      return { ...compte, jeton: session.accessToken, refreshToken: session.refreshToken! };
+    }
+    // Comme après la double authentification, qui a ses propres tests.
+    const { accessToken, refreshToken } = await app
+      .get(JetonsService)
+      .ouvrirSession(id, { ip: nouvelleIp() }, { doubleAuthentification: true });
+    return { ...compte, jeton: accessToken, refreshToken };
+  };
+
+  /** Associe un téléphone, et rend la session complète avec le secret. */
+  const activerDoubleAuthentification = async (jeton: string) => {
+    const { secret } = (await appeler('post', '/auth/2fa/setup', jeton).expect(200)).body;
+    const reponse = await appeler('post', '/auth/2fa/enable', jeton)
+      .send({ code: codeTotp(secret, new Date()) })
+      .expect(200);
+    return { ...(reponse.body as ReponseActivation), secret: secret as string };
   };
 
   const deposer = (jeton: string, type: string, fichier = PNG, champs: object = {}) =>
@@ -121,7 +141,17 @@ export async function demarrer() {
       })
       .attach('fichier', fichier, 'photo.png');
 
-  return { app, prisma, messager, stockage, appeler, inscription, creerCompte, deposer };
+  return {
+    app,
+    prisma,
+    messager,
+    stockage,
+    appeler,
+    inscription,
+    creerCompte,
+    activerDoubleAuthentification,
+    deposer,
+  };
 }
 
 export type Contexte = Awaited<ReturnType<typeof demarrer>>;

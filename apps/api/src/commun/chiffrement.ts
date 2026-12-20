@@ -5,9 +5,9 @@ import { ENV, type Env } from '../config/env';
 const VERSION = 'v1';
 
 /**
- * Chiffre les numéros d'encaissement (US-LOU-06) en AES-256-GCM. Le contexte
- * (ici le loueur) est authentifié : un numéro recopié sur un autre compte ne se
- * déchiffre pas.
+ * Chiffre en AES-256-GCM les numéros d'encaissement (US-LOU-06) et les secrets de
+ * double authentification. Le contexte (le compte) est authentifié : une valeur
+ * recopiée sur un autre compte ne se déchiffre pas.
  */
 @Injectable()
 export class ChiffrementService {

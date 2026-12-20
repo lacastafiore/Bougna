@@ -4,7 +4,7 @@ import type { ReponseMoi } from '@bougna/shared';
 import { QueryClientProvider, useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import '@/i18n';
 import { clientRequetes } from '@/api';
@@ -15,6 +15,7 @@ import { type EcranAdmin, ecranDe, ecransPermis, rolesAgent } from '@/outils/acc
 import { messageErreur } from '@/outils/messages';
 import { annoncer, Annonces } from './Annonces';
 import { Connexion } from './Connexion';
+import { ChangementTelephone } from './DoubleAuthentification';
 import { Chargement, EtatErreur } from './Elements';
 import { Icone } from './Icone';
 import { Logo } from './Logo';
@@ -31,7 +32,7 @@ export function Cadre({ children }: { children: ReactNode }) {
       {statut === 'injoignable' && (
         <EtatErreur erreur={INJOIGNABLE} reessayer={() => void demarrerSession()} />
       )}
-      {statut === 'visiteur' && <Connexion />}
+      {(statut === 'visiteur' || statut === 'aVerifier') && <Connexion />}
       {statut === 'connecte' && moi && <Espace moi={moi}>{children}</Espace>}
       <Annonces />
     </QueryClientProvider>
@@ -42,6 +43,7 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
   const { t } = useTranslation();
   const ecran = ecranDe(usePathname());
   const permis = ecransPermis(moi.roles);
+  const [changement, setChangement] = useState(false);
   const sortie = useMutation({
     mutationFn: fermerSession,
     onError: (erreur) => annoncer(messageErreur(erreur)),
@@ -69,6 +71,15 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
           </p>
           <button
             type="button"
+            onClick={() => setChangement(true)}
+            aria-label={t('doubleAuthentification.titre')}
+            title={t('doubleAuthentification.titre')}
+          >
+            <Icone nom="cle" />
+            <span>{t('doubleAuthentification.titre')}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => sortie.mutate()}
             disabled={sortie.isPending}
             aria-label={t('commun.seDeconnecter')}
@@ -91,6 +102,7 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
           children
         )}
       </main>
+      {changement && <ChangementTelephone fermer={() => setChangement(false)} />}
     </div>
   );
 }

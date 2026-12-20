@@ -6,10 +6,9 @@
  */
 import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
-import { createInterface } from 'node:readline';
-import { Writable } from 'node:stream';
 import { hash } from '@node-rs/argon2';
 import { schemaAjoutAgent, schemaMotDePasse } from '@bougna/shared';
+import { lancer, ouvrirSaisie } from './commun/terminal';
 import { chargerEnv } from './config/env';
 import { PrismaService } from './prisma/prisma.service';
 import {
@@ -17,54 +16,7 @@ import {
   refuserSiAdministrateur,
 } from './utilisateurs/premier-administrateur';
 
-interface Schema<T> {
-  safeParse(
-    valeur: unknown,
-  ): { success: true; data: T } | { success: false; error: { issues: { message: string }[] } };
-}
-
 const { prenom, nom, email, telephone } = schemaAjoutAgent.shape;
-
-/** Pose les questions une à une ; la frappe d'un mot de passe n'est pas affichée. */
-function ouvrirSaisie() {
-  let masque = false;
-  const sortie = new Writable({
-    write(morceau: Buffer, _encodage, suite) {
-      if (!masque) process.stdout.write(morceau);
-      suite();
-    },
-  });
-  const lecture = createInterface({
-    input: process.stdin,
-    output: sortie,
-    terminal: true,
-    historySize: 0,
-  });
-  const lignes = lecture[Symbol.asyncIterator]();
-
-  const lire = async (question: string, secret = false): Promise<string> => {
-    // Levé seulement ici : une frappe en avance après un mot de passe reste cachée.
-    masque = false;
-    lecture.setPrompt(question);
-    lecture.prompt();
-    masque = secret;
-    const { value, done } = await lignes.next();
-    if (secret) process.stdout.write('\n');
-    if (done) throw new Error('Abandon : rien n’a été créé.');
-    return value;
-  };
-
-  /** Une réponse invalide est redemandée. */
-  const demander = async <T>(question: string, schema: Schema<T>, secret = false): Promise<T> => {
-    for (;;) {
-      const resultat = schema.safeParse(await lire(question, secret));
-      if (resultat.success) return resultat.data;
-      console.log(`  ${resultat.error.issues[0]?.message ?? 'Réponse invalide'}`);
-    }
-  };
-
-  return { lire, demander, fermer: () => lecture.close() };
-}
 
 async function choisirMotDePasse(saisie: ReturnType<typeof ouvrirSaisie>): Promise<string> {
   for (;;) {
@@ -79,9 +31,6 @@ async function choisirMotDePasse(saisie: ReturnType<typeof ouvrirSaisie>): Promi
 }
 
 async function main(): Promise<void> {
-  if (!process.stdin.isTTY) {
-    throw new Error('Cette commande pose des questions : lancez-la dans un terminal.');
-  }
   const env = chargerEnv();
   const prisma = new PrismaService(env);
   const saisie = ouvrirSaisie();
@@ -122,7 +71,4 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((erreur: unknown) => {
-  console.error(`\n${erreur instanceof Error ? erreur.message : String(erreur)}`);
-  process.exitCode = 1;
-});
+lancer(main);

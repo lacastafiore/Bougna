@@ -27,7 +27,12 @@ describe('agents du back-office', () => {
   it('crée un compte dont l’agent choisit le mot de passe par SMS', async () => {
     const corps = saisie();
     const { body } = await ajouter(corps).expect(201);
-    expect(body).toEqual({ ...corps, id: body.id, derniereConnexion: null });
+    expect(body).toEqual({
+      ...corps,
+      id: body.id,
+      derniereConnexion: null,
+      doubleAuthentification: false,
+    });
     const { telephone } = corps;
     await c.appeler('post', '/auth/password/forgot').send({ telephone }).expect(204);
     await expect
@@ -42,7 +47,9 @@ describe('agents du back-office', () => {
       .appeler('post', '/auth/login')
       .send({ identifiant: corps.email, motDePasse: MOT_DE_PASSE })
       .expect(200);
-    const { accessToken } = session.body;
+    // Le mot de passe seul ne suffit pas : l'agent associe d'abord son téléphone.
+    expect(session.body.doubleAuthentification).toBe('A_ACTIVER');
+    const { accessToken } = await c.activerDoubleAuthentification(session.body.accessToken);
     await c.appeler('get', '/admin/kyc', accessToken).expect(200);
     await c.appeler('get', '/admin/agents', accessToken).expect(403);
 

@@ -58,6 +58,7 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - Admin finance: `Decision` sends an `Idempotency-Key` for `bookings`, `payouts` and `refunds` (same key while the request is unchanged) and re-reads all finance lists whatever the outcome. Totals come from `GET /admin/bookings/totals` (same criteria as the list: volume = commission + owners' share, refunds deducted); never add amounts up in the screen. A search text (name, phone) never goes into the page address. Build forms and confirmations on `composants/Fenetre.tsx` and `Champ.tsx`.
 - Settings: adding a key also needs a migration that inserts its row (a missing key stops the API), plus a label in `parametre.noms` (`i18n/fr.ts`, checked by a test). `contact.telephone` and `contact.email` may be empty; they reach the app through `/config` (`ecrans/Contact.tsx`).
 - Agents (`/admin/agents`, ADMIN only, `agents.service.ts`): an agent is a user with a back-office role. New accounts get an unknown random password, replaced through "mot de passe oublié". Role changes are serialised by an advisory lock, and nobody changes their own roles, so one administrator always remains. The very first one comes from `pnpm admin:premier` (`src/premier-administrateur.ts`, run from `dist/`): it asks for the password in the terminal, because no SMS leaves in production yet, and refuses once an administrator exists. With `NODE_ENV=production` the seed creates no test account.
+- Two-factor login (`src/auth/double-authentification.service.ts`, TOTP in `domaine/totp.ts`): mandatory for every back-office role. A password alone opens a session whose token lacks `mfa`; `AuthGuard` then drops the agent roles (403 `DOUBLE_AUTHENTIFICATION_REQUISE`) but keeps the client and owner ones. `/auth/2fa/enable` and `/auth/2fa/verify` replace it with a full session, and the flag follows each refresh. Secrets are encrypted, recovery codes hashed, attempts counted in the database. Lost phone: recovery code, then another administrator (`reset-2fa`), then `pnpm admin:secours`. In the integration tests, `creerCompte` with an agent role returns a full session.
 - Vehicle brands: the `marque` table, seeded once by its migration (not by the seed, which would bring back a renamed brand), managed at `/admin/brands` by ADMIN only. `vehicule.marque` stays the brand name, with a foreign key on `marque.nom` in `ON UPDATE CASCADE`: renaming a brand fixes its listings. Brands are hidden (`actif`), never deleted; a hidden brand stays valid on the listings that already have it. `marque_nom_minuscule_key` (hand-written) makes names unique regardless of case.
 - Mobile sheets (`composants/Feuille.tsx`): the scroll area gets a computed `maxHeight`. Do not go back to `flexShrink`: on Android it collapsed to zero when the keyboard opened.
 - `next.config.ts` takes only `NEXT_PUBLIC_API_URL` from the root `.env`.
@@ -118,7 +119,7 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Paiement : seul l'adaptateur MOCK au MVP ; remboursements via la même interface PaymentProvider.
 - Annulation : pas de frais de service ; entre 48 h et 24 h, 50 % remboursés au client, les 50 % restants répartis 85 % loueur / 15 % Bougna.
 - Jours facturés à la réservation = ceil(heures / 24) ; la tolérance d'1 h ne joue qu'à la restitution ; pas de frais de retard au MVP.
-- Auth : OTP SMS à l'inscription et pour la réinitialisation ; connexion par téléphone ou email + mot de passe ; 2FA back-office reportée en V1.1.
+- Auth : OTP SMS à l'inscription et pour la réinitialisation ; connexion par téléphone ou email + mot de passe ; 2FA back-office d'abord reportée en V1.1, puis ajoutée avant la mise en production (voir ÉTAPE 6).
 - Rôles : uniquement via `utilisateur_role` (un compte peut être client et loueur) ; rôles back-office au MVP : ADMIN, MODERATEUR, FINANCE.
 - Recherche : par ville de référence ou par rayon PostGIS autour de la position du véhicule.
 - Tarifs : le service de prix gère BASE / SAISON / WEEKEND, mais seul le tarif de base est saisissable au MVP.
@@ -183,6 +184,7 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - Contact de Bougna (téléphone, email) : deux paramètres modifiables dans ADM-05, affichés dans l'application s'ils sont remplis.
 - Totaux : réservations payées et acceptées, remboursements déduits, sur la date de départ. « Reste à verser » = déjà dû (location commencée, ou part due après annulation) et pas encore reçu par le loueur.
 - Comptes des agents : écran réservé à l'administrateur, ajouté au lot 2 à la demande de l'utilisateur (hors MVP initial).
+- Double authentification (section 20), avancée avant la mise en production : code d'une application à chaque connexion au back-office, pour tous les agents ; 10 codes de secours ; l'application mobile n'en demande pas, mais n'y donne aucun droit d'agent.
 
 ## Références
 

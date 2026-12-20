@@ -61,6 +61,12 @@ Le back-office valide les pièces d'identité et les annonces, suit les transact
 et règle les paramètres. Un agent ajouté dans l'écran Agents choisit son mot de passe avec « Première
 connexion » ; en développement, le code SMS s'affiche dans la console de l'API.
 
+À la première connexion au back-office, chaque agent associe une application d'authentification (Google
+Authenticator, Microsoft Authenticator…) en scannant un QR code, puis garde ses codes de secours. Un code
+est ensuite demandé à chaque connexion, en développement aussi. Téléphone perdu : un code de secours, ou
+« Téléphone perdu » dans l'écran Agents par un autre administrateur. En dernier recours,
+`pnpm admin:secours` efface la double authentification d'un agent depuis le serveur.
+
 Pour aller plus vite en testant le parcours loueur, `pnpm dev:valider` remplace le back-office, avec l'API démarrée : la commande valide les pièces d'identité et les annonces en attente,
 puis verse ce qui est dû aux loueurs. Elle ne s'adresse qu'à l'API de cet ordinateur et refuse
 `NODE_ENV=production`.
@@ -95,7 +101,8 @@ pnpm admin:premier
 `pnpm admin:premier` demande le nom, l'email, le téléphone et le mot de passe du tout premier
 administrateur. À lancer dans un terminal (`docker exec -it` dans un conteneur). Elle refuse dès qu'un
 administrateur existe : les agents suivants s'ajoutent dans l'écran Agents, et choisissent leur mot de
-passe avec un code SMS. Il faut donc d'abord brancher un prestataire SMS.
+passe avec un code SMS. Il faut donc d'abord brancher un prestataire SMS. Prévoir au moins deux
+administrateurs : l'un peut aider l'autre s'il perd son téléphone.
 
 ## Lancer les applications
 
