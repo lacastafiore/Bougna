@@ -158,6 +158,18 @@ export const parametres: {
     description: 'Délai minimal entre deux envois de code OTP',
   },
   {
+    cle: 'contact.telephone',
+    valeur: '',
+    type: TypeParametre.TEXTE,
+    description: "Téléphone de Bougna affiché dans l'application, vide pour ne rien afficher",
+  },
+  {
+    cle: 'contact.email',
+    valeur: '',
+    type: TypeParametre.TEXTE,
+    description: "Email de Bougna affiché dans l'application, vide pour ne rien afficher",
+  },
+  {
     cle: 'document.taille_max_mo',
     valeur: '10',
     type: TypeParametre.ENTIER,

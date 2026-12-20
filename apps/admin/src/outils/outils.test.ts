@@ -1,11 +1,19 @@
-import { Role } from '@bougna/shared';
+import { Role, type StatutReservation } from '@bougna/shared';
 import { describe, expect, it } from 'vitest';
 import { ErreurApi, ErreurReseau } from '@/api/client';
-import { ecranDe, ecransPermis, estAgent } from './acces';
-import { actionsAnnonce, actionsDocument, actionsKyc, documentsEnAttente } from './actions';
+import { ECRANS, ecranDe, ecransPermis, estAgent } from './acces';
+import {
+  actionsAnnonce,
+  actionsDocument,
+  actionsKyc,
+  annulationPossible,
+  documentsEnAttente,
+} from './actions';
 import { ecrireFiltre, lireFiltre } from './filtre';
 import {
+  debutDuJour,
   estPdf,
+  finDuJour,
   formaterInstant,
   formaterJour,
   formaterMontant,
@@ -31,7 +39,11 @@ describe('accès par rôle', () => {
       'annonces',
     ]);
     expect(ecransPermis([Role.ADMIN]).map(({ cle }) => cle)).toContain('marques');
-    expect(ecransPermis([Role.FINANCE])).toEqual([]);
+    expect(ecransPermis([Role.FINANCE]).map(({ cle }) => cle)).toEqual([
+      'transactions',
+      'versements',
+    ]);
+    expect(ecransPermis([Role.ADMIN])).toHaveLength(ECRANS.length);
     expect(estAgent([Role.FINANCE])).toBe(true);
     expect(estAgent([Role.CLIENT, Role.LOUEUR])).toBe(false);
   });
@@ -52,6 +64,10 @@ describe('filtre dans l’adresse', () => {
       filtre,
     );
     expect(ecrireFiltre({ statut: 'EN_ATTENTE', page: 1, dossier: null }, 'EN_ATTENTE')).toBe('?');
+    const periode = { ...filtre, du: '2026-12-01', au: '2026-12-31' };
+    expect(lireFiltre(new URLSearchParams(ecrireFiltre(periode, 'EN_ATTENTE')), STATUTS)).toEqual(
+      periode,
+    );
   });
 
   it('ignore une valeur inconnue', () => {
@@ -98,6 +114,15 @@ describe('décisions proposées', () => {
     expect(actions('SUSPENDUE', 'BOUGNA')).toEqual(['retablir']);
   });
 
+  it('réserve l’annulation d’une réservation à l’administrateur', () => {
+    const choix = (statut: StatutReservation, role: Role = Role.ADMIN) =>
+      annulationPossible({ statut }, [role]);
+    expect(choix('CONFIRMEE')).toBe('libre');
+    expect(choix('EN_ATTENTE_LOUEUR')).toBe('integrale');
+    expect(choix('EN_COURS')).toBeNull();
+    expect(choix('CONFIRMEE', Role.FINANCE)).toBeNull();
+  });
+
   it('valide un document seul uniquement après la publication', () => {
     const attente = document('EN_ATTENTE');
     expect(actionsDocument({ statut: 'EN_MODERATION' }, attente)).toEqual(['rejeter']);
@@ -114,6 +139,11 @@ describe('affichage', () => {
     expect(formaterInstant('2026-07-26T23:30:00.000Z')).toContain('00:30');
     // Une date sans heure, comme une échéance, reste la même.
     expect(formaterJour('2026-07-26')).toBe('26/07/2026');
+  });
+
+  it('couvre un jour entier de Libreville', () => {
+    expect(debutDuJour('2026-12-20')).toBe('2026-12-19T23:00:00.000Z');
+    expect(finDuJour('2026-12-20')).toBe('2026-12-20T22:59:59.999Z');
   });
 
   it('met en forme les montants, les initiales et les documents', () => {

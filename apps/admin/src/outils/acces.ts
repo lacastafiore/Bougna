@@ -1,7 +1,8 @@
-import { Role } from '@bougna/shared';
+import { Role, ROLES_AGENT } from '@bougna/shared';
 
 export interface EcranAdmin {
-  cle: 'identites' | 'annonces' | 'marques';
+  cle:
+    'identites' | 'annonces' | 'transactions' | 'versements' | 'marques' | 'agents' | 'parametres';
   chemin: string;
   roles: readonly Role[];
 }
@@ -13,11 +14,13 @@ export interface EcranAdmin {
 export const ECRANS: readonly EcranAdmin[] = [
   { cle: 'identites', chemin: '/identites', roles: [Role.MODERATEUR, Role.ADMIN] },
   { cle: 'annonces', chemin: '/annonces', roles: [Role.MODERATEUR, Role.ADMIN] },
+  { cle: 'transactions', chemin: '/transactions', roles: [Role.FINANCE, Role.ADMIN] },
+  { cle: 'versements', chemin: '/versements', roles: [Role.FINANCE, Role.ADMIN] },
   // Les référentiels relèvent de l'administrateur seul (section 13).
   { cle: 'marques', chemin: '/marques', roles: [Role.ADMIN] },
+  { cle: 'agents', chemin: '/agents', roles: [Role.ADMIN] },
+  { cle: 'parametres', chemin: '/parametres', roles: [Role.ADMIN] },
 ];
-
-const ROLES_AGENT = [Role.ADMIN, Role.MODERATEUR, Role.FINANCE] as const;
 
 export const rolesAgent = (roles: readonly Role[]) => ROLES_AGENT.filter((r) => roles.includes(r));
 export const estAgent = (roles: readonly Role[]) => rolesAgent(roles).length > 0;

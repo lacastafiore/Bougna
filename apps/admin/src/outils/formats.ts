@@ -20,6 +20,10 @@ export const formaterInstant = (date: string): string => instant.format(new Date
 export const formaterNombre = (valeur: number): string => nombre.format(valeur);
 export const formaterMontant = (montant: number): string => `${nombre.format(montant)}\u00a0FCFA`;
 
+/** Premier ou dernier instant d'un jour de Libreville (UTC+1, sans heure d'été). */
+export const debutDuJour = (jour: string) => new Date(`${jour}T00:00:00+01:00`).toISOString();
+export const finDuJour = (jour: string) => new Date(`${jour}T23:59:59.999+01:00`).toISOString();
+
 export const initiales = (nom: string): string =>
   nom
     .split(/\s+/)

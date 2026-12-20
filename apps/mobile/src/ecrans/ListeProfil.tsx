@@ -10,6 +10,7 @@ import { BandeauErreur } from '@/composants/Bandeau';
 import { EtatErreur, Squelette } from '@/composants/Etats';
 import { GroupeReglages, LigneReglage } from '@/composants/Reglages';
 import { Texte } from '@/composants/Texte';
+import { Contact } from './Contact';
 import { estConducteurPret } from './Conducteur';
 
 const ACCUEILS = { client: '/', loueur: '/annonces' } as const;
@@ -106,6 +107,7 @@ export function ListeProfil() {
         />
       </GroupeReglages>
       <BandeauErreur erreur={ajout.error} />
+      <Contact />
       <GroupeReglages titre={t('profil.autres')}>
         <LigneReglage
           icone="document"

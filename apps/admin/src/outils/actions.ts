@@ -1,11 +1,13 @@
 import {
   OrigineSuspension,
+  type ReponseDetailReservationAdmin,
   type ReponseDetailKyc,
   type ReponseDetailModeration,
   Role,
   StatutAnnonce,
   StatutDocument,
   StatutKyc,
+  StatutReservation,
 } from '@bougna/shared';
 
 /**
@@ -62,4 +64,17 @@ export function actionsDocument(
   const enLigne =
     statutAnnonce === StatutAnnonce.PUBLIEE || statutAnnonce === StatutAnnonce.SUSPENDUE;
   return enLigne ? ['rejeter', 'valider'] : [];
+}
+
+/**
+ * Annulation exceptionnelle, réservée à l'administrateur. « libre » : il choisit la
+ * part remboursée. Tant que le loueur n'a pas accepté, elle est de 100 %.
+ */
+export function annulationPossible(
+  { statut }: Pick<ReponseDetailReservationAdmin, 'statut'>,
+  roles: readonly Role[],
+): 'libre' | 'integrale' | null {
+  if (!roles.includes(Role.ADMIN)) return null;
+  if (statut === StatutReservation.CONFIRMEE) return 'libre';
+  return statut === StatutReservation.EN_ATTENTE_LOUEUR ? 'integrale' : null;
 }

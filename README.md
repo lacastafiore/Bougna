@@ -57,9 +57,11 @@ migrations dans `apps/api/prisma/migrations/`.
 | `pnpm db:reset`   | Vide la base et rejoue toutes les migrations (puis relancer le seed et la démonstration)     |
 | `pnpm db:studio`  | Ouvre Prisma Studio pour explorer les données                                                |
 
-Le back-office valide les pièces d'identité et les annonces ; les versements y arrivent bientôt
-(ÉTAPE 6, lot 2). Pour aller plus vite en testant le parcours loueur, `pnpm dev:valider` le
-remplace, avec l'API démarrée : la commande valide les pièces d'identité et les annonces en attente,
+Le back-office valide les pièces d'identité et les annonces, suit les transactions, verse aux loueurs
+et règle les paramètres. Un agent ajouté dans l'écran Agents choisit son mot de passe avec « Première
+connexion » ; en développement, le code SMS s'affiche dans la console de l'API.
+
+Pour aller plus vite en testant le parcours loueur, `pnpm dev:valider` remplace le back-office, avec l'API démarrée : la commande valide les pièces d'identité et les annonces en attente,
 puis verse ce qui est dû aux loueurs. Elle ne s'adresse qu'à l'API de cet ordinateur et refuse
 `NODE_ENV=production`.
 

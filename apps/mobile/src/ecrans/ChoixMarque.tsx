@@ -8,6 +8,7 @@ import { Feuille } from '@/composants/Feuille';
 import { Icone } from '@/composants/Icone';
 import { Texte } from '@/composants/Texte';
 import { simplifier } from '@/outils/texte';
+import { Contact } from './Contact';
 
 /** Liste déroulante des marques, tenue à jour par l'administrateur de Bougna. */
 export function ChoixMarque({
@@ -113,6 +114,7 @@ function ListeMarques({
         ))}
       </View>
       <Texte variante="petit">{t(trouvees.length > 0 ? 'marque.absente' : 'marque.aucune')}</Texte>
+      <Contact />
     </Feuille>
   );
 }

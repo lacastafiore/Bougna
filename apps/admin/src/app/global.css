@@ -33,6 +33,7 @@ h3 {
 }
 button,
 input,
+select,
 textarea {
   font: inherit;
   color: inherit;
@@ -178,6 +179,7 @@ small {
   font-weight: 600;
 }
 .champ input,
+.champ select,
 .champ textarea {
   width: 100%;
   padding: 10px 12px;
@@ -199,10 +201,15 @@ small {
   place-items: center;
   padding: 16px;
 }
-.connexion form {
+.connexion .carte {
   width: min(400px, 100%);
+}
+.connexion .carte,
+.connexion form {
   display: grid;
   gap: 18px;
+}
+.connexion .carte {
   padding: 28px;
 }
 
@@ -228,6 +235,8 @@ small {
   display: flex;
   gap: 4px;
   margin-right: auto;
+  min-width: 0;
+  overflow-x: auto;
 }
 .menu nav a,
 .menu-pied button {
@@ -358,25 +367,25 @@ small {
   font-weight: 600;
 }
 
-.marques {
+.page {
   display: grid;
   gap: 16px;
   max-width: 760px;
 }
-.marques-outils {
+.page-outils {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
 }
-.marques-outils .champ {
+.page-outils .champ {
   flex: 1 1 220px;
 }
-.marques-liste {
+.page-liste {
   padding: 4px 18px;
   list-style: none;
 }
-.marques-liste li {
+.page-liste li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -384,14 +393,89 @@ small {
   padding: 10px 0;
 }
 /* Étroit, les boutons passent à la ligne plutôt que d'écraser le nom. */
-.marques-liste .ligne-texte {
+.page-liste .ligne-texte {
   flex: 1 1 90px;
 }
-.marques-liste .actions {
+.page-liste .actions {
   margin-left: auto;
 }
-.marques-liste li + li {
+.page-liste li + li {
   border-top: 1px solid var(--trait);
+}
+
+.page-liste summary {
+  cursor: pointer;
+  color: var(--bleu700);
+  font-size: 13px;
+}
+.page-liste details {
+  flex-basis: 100%;
+}
+.page h2 {
+  margin-bottom: 8px;
+}
+.montant {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.totaux {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.totaux .carte {
+  padding: 14px 16px;
+}
+.totaux dd {
+  font:
+    700 18px/1.4 'Manrope Variable',
+    system-ui,
+    sans-serif;
+}
+.totaux-note {
+  margin-bottom: 16px;
+}
+.filtres {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.filtres .large {
+  grid-column: 1 / -1;
+}
+.recherche {
+  display: flex;
+  gap: 8px;
+}
+.cases {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+.cases legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.cases label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cases input {
+  margin-top: 4px;
+}
+.paliers {
+  display: grid;
+  gap: 8px;
+}
+.palier {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
 }
 
 .dossier {
@@ -636,4 +720,31 @@ small {
     max-height: calc(100vh - 118px);
     overflow-y: auto;
   }
+}
+
+.recherche {
+  align-items: flex-end;
+}
+.recherche .champ {
+  flex: 1;
+}
+.ligne-montant {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.valeur {
+  padding: 0;
+  list-style: none;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+/* Sous-listes : réservations d'un versement, paliers d'annulation. */
+.page-liste li li {
+  padding: 4px 0;
+  border: 0;
+  justify-content: space-between;
+}
+.page-liste details ul {
+  padding: 4px 0 0;
 }

@@ -1,11 +1,13 @@
 'use client';
 
 import { type ReponseMarque, schemaCreationMarque } from '@bougna/shared';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEnregistrerMarque, useMarques } from '@/api/requetes';
 import { annoncer } from '@/composants/Annonces';
-import { Badge, Bandeau, Chargement, EtatErreur } from '@/composants/Elements';
+import { Champ } from '@/composants/Champ';
+import { Badge, Chargement, EtatErreur } from '@/composants/Elements';
+import { Fenetre } from '@/composants/Fenetre';
 import { messageErreur } from '@/outils/messages';
 import { simplifier } from '@/outils/formats';
 
@@ -35,8 +37,8 @@ export function Marques() {
         <h1>{t('marque.titre')}</h1>
         <p className="discret">{t('marque.sousTitre')}</p>
       </header>
-      <div className="marques">
-        <div className="marques-outils">
+      <div className="page">
+        <div className="page-outils">
           <div className="champ">
             <label htmlFor="cherche">{t('marque.chercher')}</label>
             <input
@@ -58,7 +60,7 @@ export function Marques() {
         ) : trouvees.length === 0 ? (
           <p className="etat">{t('marque.aucune')}</p>
         ) : (
-          <ul className="carte marques-liste">
+          <ul className="carte page-liste">
             {trouvees.map((marque) => (
               <li key={marque.id}>
                 <span className="ligne-texte">
@@ -102,17 +104,11 @@ export function Marques() {
 
 function Formulaire({ marque, fermer }: { marque?: ReponseMarque; fermer: () => void }) {
   const { t } = useTranslation();
-  const dialogue = useRef<HTMLDialogElement>(null);
   const [invalide, setInvalide] = useState<string>();
   const enregistrement = useEnregistrerMarque();
-  useEffect(() => dialogue.current?.showModal(), []);
 
-  function enregistrer(evenement: FormEvent<HTMLFormElement>) {
-    evenement.preventDefault();
-    if (enregistrement.isPending) return;
-    const lu = schemaCreationMarque.safeParse({
-      nom: new FormData(evenement.currentTarget).get('nom'),
-    });
+  function enregistrer(champs: FormData) {
+    const lu = schemaCreationMarque.safeParse({ nom: champs.get('nom') });
     setInvalide(lu.error?.issues[0]?.message);
     if (!lu.success) return;
     enregistrement.mutate(
@@ -126,60 +122,26 @@ function Formulaire({ marque, fermer }: { marque?: ReponseMarque; fermer: () => 
     );
   }
 
-  const titre = marque ? t('marque.renommerTitre', { nom: marque.nom }) : t('marque.ajouter');
   return (
-    <dialog
-      ref={dialogue}
-      className="dialogue"
-      aria-labelledby="marque-titre"
-      onCancel={(evenement) => {
-        if (enregistrement.isPending) evenement.preventDefault();
-      }}
-      onClose={fermer}
+    <Fenetre
+      titre={marque ? t('marque.renommerTitre', { nom: marque.nom }) : t('marque.ajouter')}
+      texte={
+        marque ? t('marque.renommerTexte', { count: marque.nbAnnonces }) : t('marque.ajouterTexte')
+      }
+      valider={t(marque ? 'marque.renommer' : 'marque.ajouter')}
+      enCours={enregistrement.isPending}
+      erreur={enregistrement.error}
+      envoyer={enregistrer}
+      fermer={fermer}
     >
-      <form onSubmit={enregistrer} noValidate>
-        <h2 id="marque-titre">{titre}</h2>
-        <p>
-          {marque
-            ? t('marque.renommerTexte', { count: marque.nbAnnonces })
-            : t('marque.ajouterTexte')}
-        </p>
-        <div className="champ">
-          <label htmlFor="nom">{t('marque.nom')}</label>
-          <input
-            id="nom"
-            name="nom"
-            maxLength={60}
-            autoComplete="off"
-            defaultValue={marque?.nom}
-            aria-invalid={!!invalide}
-            aria-describedby={invalide ? 'nom-erreur' : undefined}
-          />
-          {invalide && (
-            <p id="nom-erreur" className="champ-erreur">
-              {invalide}
-            </p>
-          )}
-        </div>
-        {enregistrement.isError && (
-          <Bandeau ton="rouge">{messageErreur(enregistrement.error)}</Bandeau>
-        )}
-        <div className="actions">
-          <button
-            type="button"
-            className="bouton"
-            onClick={fermer}
-            disabled={enregistrement.isPending}
-          >
-            {t('commun.annuler')}
-          </button>
-          <button type="submit" className="bouton principal" disabled={enregistrement.isPending}>
-            {enregistrement.isPending
-              ? t('commun.chargement')
-              : t(marque ? 'marque.renommer' : 'marque.ajouter')}
-          </button>
-        </div>
-      </form>
-    </dialog>
+      <Champ
+        nom="nom"
+        libelle={t('marque.nom')}
+        erreur={invalide}
+        maxLength={60}
+        autoComplete="off"
+        defaultValue={marque?.nom}
+      />
+    </Fenetre>
   );
 }

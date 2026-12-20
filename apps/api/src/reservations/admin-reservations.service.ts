@@ -6,16 +6,19 @@ import {
   type ReponseDetailReservationAdmin,
   type ReponsePaginee,
   type ReponseReservationAdmin,
+  type ReponseTotaux,
   StatutReservation,
+  StatutVersement,
 } from '@bougna/shared';
 import { interdit, introuvable, invalide } from '../commun/erreurs';
 import { dateTableur, EXPORT_MAX, versCsv } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { journaliser } from '../commun/tracabilite';
-import { annulationAdmin } from '../domaine/annulation';
+import { annulationAdmin, commissionReelle } from '../domaine/annulation';
 import type { Prisma } from '../generated/prisma/client';
 import { presenterRemboursement } from '../paiements/remboursements.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { DUE_AU_LOUEUR } from '../versements/versements.service';
 import { nomVehicule } from '../vehicules/annonce';
 import { PresentationReservationService } from './presentation-reservation.service';
 import { inclusReservation, type Reservation } from './reservation';
@@ -34,6 +37,57 @@ const inclusDetail = {
   },
   versement: { include: { versement: true } },
 } satisfies Prisma.ReservationInclude;
+
+/** Payées et acceptées : l'argent est acquis, sauf annulation. */
+const ACQUISES = [
+  StatutReservation.CONFIRMEE,
+  StatutReservation.EN_COURS,
+  StatutReservation.TERMINEE,
+];
+
+/** Libellés de l'export, les mêmes que dans le back-office. */
+const LIBELLES_STATUT: Record<StatutReservation, string> = {
+  EN_ATTENTE_PAIEMENT: 'À payer',
+  EN_ATTENTE_LOUEUR: 'En attente du loueur',
+  CONFIRMEE: 'Confirmée',
+  EN_COURS: 'En cours',
+  TERMINEE: 'Terminée',
+  ANNULEE_CLIENT: 'Annulée par le client',
+  ANNULEE_LOUEUR: 'Annulée par le loueur',
+  ANNULEE_ADMIN: 'Annulée par Bougna',
+  REFUSEE: 'Refusée',
+  EXPIREE: 'Expirée',
+  EN_LITIGE: 'En litige',
+};
+
+/** Le reste après remboursement se partage entre Bougna et le loueur. */
+const ANNULEES = [StatutReservation.ANNULEE_CLIENT, StatutReservation.ANNULEE_ADMIN];
+
+/** Chaque mot doit se trouver dans la référence, ou dans le nom ou le téléphone d'une partie. */
+function motsCherches(recherche = ''): Prisma.ReservationWhereInput[] {
+  // « 077 00 00 01 » est un seul numéro, enregistré sous la forme +24177000001.
+  const numero = /^[+\d\s.-]+$/.test(recherche) && recherche.replace(/\D/g, '');
+  const mots = numero && numero.length >= 6 ? [numero] : recherche.split(/\s+/).filter(Boolean);
+  return mots.map((mot) => {
+    const contient = { contains: mot, mode: 'insensitive' as const };
+    const chiffres = mot.replace(/^(00241|0)/, '');
+    const personne = {
+      OR: [
+        { prenom: contient },
+        { nom: contient },
+        ...(/^\d{6,}$/.test(chiffres) ? [{ telephone: { contains: chiffres } }] : []),
+      ],
+    };
+    return {
+      OR: [
+        { reference: contient },
+        { client: personne },
+        { loueur: personne },
+        { loueur: { loueurProfil: { raisonSociale: contient } } },
+      ],
+    };
+  });
+}
 
 /** US-ADM-03 : suivi, export et annulation exceptionnelle. */
 @Injectable()
@@ -58,6 +112,43 @@ export class AdminReservationsService {
       this.prisma.reservation.count({ where }),
     ]);
     return { data: reservations.map((r) => this.presenter(r)), meta: { page, limit, total } };
+  }
+
+  async totaliser(criteres: CriteresReservations): Promise<ReponseTotaux> {
+    const where = this.filtrer(criteres);
+    const sommer = (autre: Prisma.ReservationWhereInput) =>
+      this.prisma.reservation.aggregate({
+        where: { AND: [where, autre] },
+        _sum: {
+          montantTotal: true,
+          montantLoueur: true,
+          montantRembourse: true,
+          partLoueurAnnulation: true,
+        },
+      });
+    const nonVersees: Prisma.ReservationWhereInput = {
+      ...DUE_AU_LOUEUR,
+      NOT: { versement: { versement: { statut: StatutVersement.EFFECTUE } } },
+    };
+    const [acquises, annulees, duesAcquises, duesAnnulees] = await this.prisma.$transaction([
+      sommer({ statut: { in: ACQUISES } }),
+      sommer({ statut: { in: ANNULEES } }),
+      sommer({ AND: [nonVersees, { statut: { in: ACQUISES } }] }),
+      sommer({ AND: [nonVersees, { statut: { in: ANNULEES } }] }),
+    ]);
+    const volume =
+      (acquises._sum.montantTotal ?? 0) +
+      (annulees._sum.montantTotal ?? 0) -
+      (annulees._sum.montantRembourse ?? 0);
+    const partLoueurs =
+      (acquises._sum.montantLoueur ?? 0) + (annulees._sum.partLoueurAnnulation ?? 0);
+    return {
+      volume,
+      commission: volume - partLoueurs,
+      partLoueurs,
+      resteAVerser:
+        (duesAcquises._sum.montantLoueur ?? 0) + (duesAnnulees._sum.partLoueurAnnulation ?? 0),
+    };
   }
 
   async consulter(id: string): Promise<ReponseDetailReservationAdmin> {
@@ -122,22 +213,23 @@ export class AdminReservationsService {
       'Référence',
       'Statut',
       'Créée le',
-      'Début',
-      'Fin',
-      'Jours',
+      'Départ',
+      'Retour',
+      'Jours facturés',
       'Véhicule',
       'Client',
       'Loueur',
       'Montant total (XAF)',
-      'Taux commission (%)',
-      'Commission (XAF)',
-      'Net loueur (XAF)',
-      'Remboursé (XAF)',
-      'Part loueur après annulation (XAF)',
+      'Taux de commission (%)',
+      'Commission prévue (XAF)',
+      'Net prévu pour le loueur (XAF)',
+      'Remboursé au client (XAF)',
+      'Part du loueur après annulation (XAF)',
+      'Commission réelle (XAF)',
     ];
     const lignes = reservations.map((r) => [
       r.reference,
-      r.statut,
+      LIBELLES_STATUT[r.statut],
       dateTableur.format(r.createdAt),
       dateTableur.format(r.dateDebut),
       dateTableur.format(r.dateFin),
@@ -151,6 +243,7 @@ export class AdminReservationsService {
       r.montantLoueur,
       r.montantRembourse,
       r.partLoueurAnnulation,
+      commissionReelle(r),
     ]);
     return versCsv([entetes, ...lignes]);
   }
@@ -209,8 +302,9 @@ export class AdminReservationsService {
   }
 
   private filtrer(criteres: CriteresReservations): Prisma.ReservationWhereInput {
-    const { statut, du, au, loueurId, clientId, reference } = criteres;
+    const { statut, du, au, loueurId, clientId, reference, recherche } = criteres;
     return {
+      AND: motsCherches(recherche),
       deletedAt: null,
       statut,
       loueurId,
@@ -239,6 +333,7 @@ export class AdminReservationsService {
       montantLoueur: reservation.montantLoueur,
       montantRembourse: reservation.montantRembourse,
       partLoueurAnnulation: reservation.partLoueurAnnulation,
+      commissionReelle: commissionReelle(reservation),
     };
   }
 }

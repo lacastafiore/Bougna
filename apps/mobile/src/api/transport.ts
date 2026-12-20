@@ -19,9 +19,15 @@ const DELAI_MS = 20_000;
 /** Une photo peut être longue à envoyer sur un réseau mobile. */
 const DELAI_FICHIER_MS = 120_000;
 
-function lireCorps(texte: string, type: string | null): unknown {
+/**
+ * La lecture d'une réponse retire la marque UTF-8 du début. Sans elle, Excel lit mal
+ * les accents d'un CSV.
+ */
+const avecMarqueUtf8 = (csv: string) => `\ufeff${csv.replace(/^\ufeff/, '')}`;
+
+export function lireCorps(texte: string, type: string | null): unknown {
   if (!texte) return null;
-  if (type?.startsWith('text/csv')) return texte;
+  if (type?.startsWith('text/csv')) return avecMarqueUtf8(texte);
   try {
     return JSON.parse(texte);
   } catch {
