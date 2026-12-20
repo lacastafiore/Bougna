@@ -4,6 +4,7 @@ import { useSession } from '@/api/session';
 import { Bouton } from '@/composants/Bouton';
 import { Ecran } from '@/composants/Ecran';
 import { EtatVide } from '@/composants/Etats';
+import { Contact } from '@/ecrans/Contact';
 import { Informations } from '@/ecrans/Informations';
 import { ListeProfil } from '@/ecrans/ListeProfil';
 import { useFormat } from '@/outils/ecran';
@@ -39,6 +40,7 @@ export default function Profil() {
         />
         <Bouton genre="lien" titre={t('profil.cgu')} onPress={() => router.push('/cgu')} />
       </EtatVide>
+      <Contact />
     </Ecran>
   );
 }

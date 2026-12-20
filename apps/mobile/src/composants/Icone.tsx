@@ -97,6 +97,7 @@ const traces = {
       <Path d="M21 16l-5-5-9 9" />
     </>
   ),
+  message: <Path d="M3 5h18v14H3zM3 6l9 7 9-7" />,
   plus: <Path d="M12 5v14M5 12h14" />,
   telecharger: <Path d="M12 3v12M7 10l5 5 5-5M4 20h16" />,
   revenus: (

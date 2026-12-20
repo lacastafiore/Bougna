@@ -685,6 +685,11 @@ export const fr = {
     },
     echec: 'Vérifiez votre moyen d’encaissement. Bougna relancera ce versement.',
   },
+  contact: {
+    titre: 'Contacter Bougna',
+    appeler: 'Appeler',
+    ecrire: 'Envoyer un email',
+  },
   profil: {
     titre: 'Profil',
     visiteurTitre: 'Votre espace Bougna',
