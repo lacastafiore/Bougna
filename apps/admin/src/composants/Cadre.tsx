@@ -52,7 +52,7 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
     <div className="espace">
       <aside className="menu">
         <Link href="/" className="menu-logo" aria-label="Bougna">
-          <Logo />
+          <Logo clair />
         </Link>
         <nav aria-label={t('navigation.principale')}>
           {permis.map((lien) => (

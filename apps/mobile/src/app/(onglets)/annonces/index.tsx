@@ -1,18 +1,24 @@
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 import { useAnnonces, useLoueurAJour } from '@/api/loueur';
 import { useMoi } from '@/api/requetes';
+import { Badge } from '@/composants/Badge';
 import { Bandeau } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
 import { EcranListe } from '@/composants/EcranListe';
 import { EtatVide } from '@/composants/Etats';
+import { Logo } from '@/composants/Logo';
 import { Texte } from '@/composants/Texte';
 import { CarteAnnonce } from '@/ecrans/CarteAnnonce';
+import { useFormat } from '@/outils/ecran';
 
 /** LOU-02 : annonces du loueur. */
 export default function MesAnnonces() {
   const { t } = useTranslation();
   const router = useRouter();
+  // Ailleurs, le menu porte déjà le logo.
+  const mobile = useFormat() === 'mobile';
   const { data: moi } = useMoi();
   useLoueurAJour();
   const requete = useAnnonces(true);
@@ -27,6 +33,18 @@ export default function MesAnnonces() {
       rendre={(annonce, vertical) => <CarteAnnonce annonce={annonce} vertical={vertical} />}
       entete={
         <>
+          {mobile && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Logo />
+              <Badge ton="info" texte={t('annonces.espace')} />
+            </View>
+          )}
           <Texte variante="titre">{t('annonces.titre')}</Texte>
           {moi && moi.statutKyc !== 'VALIDE' && (
             <>

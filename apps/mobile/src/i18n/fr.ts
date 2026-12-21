@@ -370,6 +370,7 @@ export const fr = {
   },
   annonces: {
     titre: 'Mes annonces',
+    espace: 'Espace loueur',
     nouvelle: 'Nouvelle annonce',
     aucune: 'Aucune annonce pour l’instant',
     aucuneTexte:

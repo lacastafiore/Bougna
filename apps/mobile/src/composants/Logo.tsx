@@ -1,27 +1,31 @@
-import { couleurs } from '@bougna/ui';
+import { couleurs, logo } from '@bougna/ui';
 import { View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
-import { Texte } from './Texte';
+import Svg, { Path } from 'react-native-svg';
 
-/** Roue et nom, comme dans les maquettes. */
-export function Logo({ clair, sansNom }: { clair?: boolean; sansNom?: boolean }) {
+/** Logo de Bougna. « clair » : lettres blanches, sur fond sombre ; « sansNom » : le « b » seul. */
+export function Logo({
+  clair,
+  sansNom,
+  hauteur = 38,
+}: {
+  clair?: boolean;
+  sansNom?: boolean;
+  hauteur?: number;
+}) {
+  const largeur = hauteur * (sansNom ? logo.proportionSymbole : logo.proportion);
   return (
-    <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel="Bougna"
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-    >
-      <Svg width={26} height={26} viewBox="0 0 22 22" aria-hidden>
-        <Circle cx="11" cy="11" r="11" fill={couleurs.bleu500} />
-        <Circle cx="11" cy="11" r="5" fill="none" stroke="#fff" strokeWidth="2" />
-        <Circle cx="11" cy="11" r="2" fill="#fff" />
+    <View accessible accessibilityRole="image" accessibilityLabel="Bougna">
+      <Svg
+        width={largeur}
+        height={hauteur}
+        viewBox={sansNom ? logo.cadreSymbole : logo.cadre}
+        aria-hidden
+      >
+        <Path d={logo.symbole} fill={logo.bleu} fillRule="evenodd" />
+        {!sansNom && (
+          <Path d={logo.lettres} fill={clair ? couleurs.carte : logo.encre} fillRule="evenodd" />
+        )}
       </Svg>
-      {!sansNom && (
-        <Texte variante="sousTitre" accessibilityRole="none" couleur={clair ? 'carte' : 'encre900'}>
-          bougna
-        </Texte>
-      )}
     </View>
   );
 }
