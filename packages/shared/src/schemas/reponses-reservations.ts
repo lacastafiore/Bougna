@@ -272,6 +272,8 @@ export const schemaReponseNotification = z.object({
   evenement: z.string(),
   titre: z.string(),
   contenu: z.string(),
+  /** Page de l'application à ouvrir ; null s'il n'y a rien à faire dans l'application. */
+  lien: z.string().nullable(),
   lu: z.boolean(),
   date: instant,
 });

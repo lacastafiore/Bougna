@@ -80,8 +80,6 @@ const agir = (jeton: string, id: string, action: string) =>
   c.appeler('post', `/owner/vehicles/${id}/${action}`, jeton);
 const moderer = (id: string, action: string, corps: object = {}, jeton = moderateur.jeton) =>
   c.appeler('post', `/admin/vehicles/${id}/${action}`, jeton).send(corps);
-const recus = (email: string, texte: string) =>
-  c.messager.messages.filter((m) => m.destinataire === email && m.contenu.includes(texte));
 
 /** Annonce complète, envoyée en modération. */
 async function annonceSoumise(modif: object = {}, loueurDonne?: Compte) {
@@ -343,7 +341,7 @@ describe('modération', () => {
     const annonce = await lire(loueur.jeton, id);
     expect(annonce.statut).toBe('PUBLIEE');
     expect(annonce.documents.every((d: { statut: string }) => d.statut === 'VALIDE')).toBe(true);
-    expect(recus(loueur.email, 'est acceptée')).toHaveLength(1);
+    expect(await c.recus(loueur.email, 'est acceptée')).toHaveLength(1);
     await c.appeler('get', `/vehicles/${id}`).expect(200);
     const historique = await c.prisma.historiqueStatut.findMany({
       where: { entite: 'VEHICULE', entiteId: id },
@@ -388,7 +386,7 @@ describe('modération', () => {
     await agir(loueur.jeton, id, 'resume').expect(409);
     await agir(loueur.jeton, id, 'pause').expect(409);
     await agir(loueur.jeton, id, 'submit').expect(409);
-    expect(recus(loueur.email, 'Annonce trompeuse')).toHaveLength(1);
+    expect(await c.recus(loueur.email, 'Annonce trompeuse')).toHaveLength(1);
     await moderer(id, 'reinstate', { motif: 'Corrigé' }).expect(204);
     await visible(200);
   });
@@ -430,7 +428,9 @@ describe('échéance des documents du véhicule', () => {
       aCompleter: { documentsManquants: ['ASSURANCE'] },
     });
     expect(await trouves({ villeId })).toEqual([]);
-    expect(recus(loueur.email, "l'assurance de votre Toyota RAV4 a expiré")).toHaveLength(1);
+    expect(await c.recus(loueur.email, "l'assurance de votre Toyota RAV4 a expiré")).toHaveLength(
+      1,
+    );
     await agir(loueur.jeton, id, 'resume').expect(409);
 
     const { body } = await deposer(loueur.jeton, id, 'ASSURANCE').expect(201);
@@ -457,7 +457,7 @@ describe('échéance des documents du véhicule', () => {
     await expirerDans(documentIds[3]!, 15);
     await controler();
     await controler();
-    expect(recus(loueur.email, 'expire dans 15 jours')).toHaveLength(1);
+    expect(await c.recus(loueur.email, 'expire dans 15 jours')).toHaveLength(1);
     const { body } = await deposer(loueur.jeton, id, 'CARTE_EXTINCTEUR').expect(201);
     const { body: file } = await c
       .appeler('get', '/admin/vehicles?limit=50', moderateur.jeton)

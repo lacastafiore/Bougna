@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { StatutReservation } from '@bougna/shared';
 import { formaterInstant } from '../commun/format';
+import { rappelDu } from '../domaine/rappel';
 import { ajouterMinutes } from '../domaine/temps';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaiementsService } from '../paiements/paiements.service';
@@ -45,6 +46,8 @@ export class TraitementsService {
       await this.tenter('expirations', () => this.expirerNonPayees());
       await this.tenter('demandes', () => this.expirerDemandes());
       await this.tenter('rappels', () => this.rappelerLoueurs());
+      await this.tenter('rappels de départ', () => this.rappelerDeparts());
+      await this.tenter('rappels de retour', () => this.rappelerRetours());
       await this.tenter('remboursements', () => this.remboursements.reprendre());
       await this.tenter('versements', () => this.versements.reprendre());
     } finally {
@@ -109,6 +112,71 @@ export class TraitementsService {
         ...variablesReservation(demande),
         echeance: formaterInstant(demande.reponseLoueurAvant),
       });
+    }
+  }
+
+  /** Client et loueur, avant la remise du véhicule (section 16). */
+  private async rappelerDeparts(): Promise<void> {
+    const maintenant = new Date();
+    const avances = (await this.parametres.lire())['rappel.depart_minutes'];
+    const statut = StatutReservation.CONFIRMEE;
+    const reservations = await this.prisma.reservation.findMany({
+      where: {
+        statut,
+        deletedAt: null,
+        dateDebut: { gt: maintenant, lte: ajouterMinutes(maintenant, Math.max(0, ...avances)) },
+      },
+      include: {
+        vehicule: true,
+        historique: { where: { nouveauStatut: statut }, orderBy: { date: 'desc' }, take: 1 },
+      },
+      orderBy: { dateDebut: 'asc' },
+    });
+    for (const reservation of reservations) {
+      const { id, dateDebut: echeance, rappelDepartLe, historique } = reservation;
+      const situation = {
+        echeance,
+        dernierRappelLe: rappelDepartLe,
+        connuLe: historique[0]?.date ?? null,
+      };
+      if (!rappelDu(situation, avances, maintenant)) continue;
+      const { count } = await this.prisma.reservation.updateMany({
+        where: { id, statut, rappelDepartLe },
+        data: { rappelDepartLe: maintenant },
+      });
+      if (count === 0) continue;
+      const variables = variablesReservation(reservation);
+      await this.notifications.notifier(reservation.clientId, 'RAPPEL_DEPART', variables);
+      await this.notifications.notifier(reservation.loueurId, 'RAPPEL_DEPART_LOUEUR', variables);
+    }
+  }
+
+  /** Client et loueur, avant la restitution (section 16). */
+  private async rappelerRetours(): Promise<void> {
+    const maintenant = new Date();
+    const avances = (await this.parametres.lire())['rappel.retour_minutes'];
+    const statut = StatutReservation.EN_COURS;
+    const reservations = await this.prisma.reservation.findMany({
+      where: {
+        statut,
+        deletedAt: null,
+        dateFin: { gt: maintenant, lte: ajouterMinutes(maintenant, Math.max(0, ...avances)) },
+      },
+      include: { vehicule: true },
+      orderBy: { dateFin: 'asc' },
+    });
+    for (const reservation of reservations) {
+      const { id, dateFin: echeance, rappelRetourLe } = reservation;
+      const situation = { echeance, dernierRappelLe: rappelRetourLe, connuLe: null };
+      if (!rappelDu(situation, avances, maintenant)) continue;
+      const { count } = await this.prisma.reservation.updateMany({
+        where: { id, statut, rappelRetourLe },
+        data: { rappelRetourLe: maintenant },
+      });
+      if (count === 0) continue;
+      const variables = variablesReservation(reservation);
+      await this.notifications.notifier(reservation.clientId, 'RAPPEL_RETOUR', variables);
+      await this.notifications.notifier(reservation.loueurId, 'RAPPEL_RETOUR_LOUEUR', variables);
     }
   }
 

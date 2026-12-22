@@ -557,6 +557,9 @@ model Reservation {
   reponseLoueurAvant   DateTime?         @map("reponse_loueur_avant") @db.Timestamptz
   /// Rappel envoyé au loueur avant la fin de son délai (US-SYS-02)
   rappelLoueurLe       DateTime?         @map("rappel_loueur_le") @db.Timestamptz
+  /// Dernier rappel avant le départ, puis avant le retour (section 16)
+  rappelDepartLe       DateTime?         @map("rappel_depart_le") @db.Timestamptz
+  rappelRetourLe       DateTime?         @map("rappel_retour_le") @db.Timestamptz
   /// Paliers de remboursement acceptés par le client (10.4)
   politiqueAnnulation  Json              @map("politique_annulation")
   motifAnnulation      String?           @map("motif_annulation")
@@ -580,6 +583,8 @@ model Reservation {
   @@index([loueurId, statut])
   @@index([statut, expireLe])
   @@index([statut, reponseLoueurAvant])
+  @@index([statut, dateDebut])
+  @@index([statut, dateFin])
   @@map("reservation")
 }
 
@@ -864,24 +869,28 @@ model VersementReservation {
 // ───────────────────────────── Notifications ─────────────────────────────
 
 model Notification {
-  id            String            @id @default(uuid(7)) @db.Uuid
-  utilisateurId String            @map("utilisateur_id") @db.Uuid
-  evenement     String
-  canal         CanalNotification
-  titre         String
-  contenu       String
-  lien          String?
-  lu            Boolean           @default(false)
-  envoyeLe      DateTime?         @map("envoye_le") @db.Timestamptz
-  statutEnvoi   StatutEnvoi       @default(EN_ATTENTE) @map("statut_envoi")
-  erreur        String?
-  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt     DateTime?         @map("deleted_at") @db.Timestamptz
+  id              String            @id @default(uuid(7)) @db.Uuid
+  utilisateurId   String            @map("utilisateur_id") @db.Uuid
+  evenement       String
+  canal           CanalNotification
+  titre           String
+  contenu         String
+  lien            String?
+  lu              Boolean           @default(false)
+  envoyeLe        DateTime?         @map("envoye_le") @db.Timestamptz
+  statutEnvoi     StatutEnvoi       @default(EN_ATTENTE) @map("statut_envoi")
+  erreur          String?
+  tentatives      Int               @default(0)
+  /// Rempli tant que l'envoi reste à faire (EnvoisService)
+  prochainEssaiLe DateTime?         @map("prochain_essai_le") @db.Timestamptz
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt       DateTime?         @map("deleted_at") @db.Timestamptz
 
   utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
 
   @@index([utilisateurId, lu])
+  @@index([statutEnvoi, prochainEssaiLe])
   @@map("notification")
 }
 

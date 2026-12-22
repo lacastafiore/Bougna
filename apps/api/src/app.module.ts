@@ -25,6 +25,7 @@ import { AdminLitigesService } from './litiges/admin-litiges.service';
 import { AdminLitigesController, LitigesController } from './litiges/litiges.controller';
 import { AvertissementsService } from './litiges/avertissements.service';
 import { LitigesService } from './litiges/litiges.service';
+import { EnvoisService } from './notifications/envois.service';
 import { Messager, MessagerSimule } from './notifications/messager';
 import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationsService } from './notifications/notifications.service';
@@ -79,6 +80,7 @@ const socle = [
   ParametresService,
   LimiteurService,
   StockageService,
+  EnvoisService,
   NotificationsService,
   ChiffrementService,
   { provide: PaymentProvider, useClass: PrestataireMock },

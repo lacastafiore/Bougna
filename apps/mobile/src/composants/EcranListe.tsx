@@ -26,6 +26,7 @@ export function EcranListe<T extends { id: string }>({
   requete,
   entete,
   avant = [],
+  uneColonne = false,
   vide,
   rendre,
 }: {
@@ -33,12 +34,15 @@ export function EcranListe<T extends { id: string }>({
   entete: ReactNode;
   /** Éléments placés en tête, venus d'une autre requête. */
   avant?: T[];
+  /** Texte à lire de haut en bas, quelle que soit la largeur. */
+  uneColonne?: boolean;
   vide: ReactElement;
   rendre: (element: T, vertical: boolean) => ReactElement;
 }) {
   const { t } = useTranslation();
   const { top, bottom } = useSafeAreaInsets();
-  const colonnes = COLONNES[useFormat()];
+  const format = useFormat();
+  const colonnes = uneColonne ? 1 : COLONNES[format];
   // Seulement au geste de l'utilisateur : les actualisations de fond sont silencieuses.
   const [tiree, setTiree] = useState(false);
   const { data, error, hasNextPage, isFetchingNextPage, isFetchNextPageError } = requete;
@@ -94,6 +98,7 @@ export function EcranListe<T extends { id: string }>({
       style={styles.page}
       contentContainerStyle={[
         styles.contenu,
+        uneColonne && { maxWidth: 720 },
         { paddingTop: top + espaces.l, paddingBottom: bottom + espaces.xl },
       ]}
     />

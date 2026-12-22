@@ -138,14 +138,16 @@ export async function prendreReservation(
   return trouverReservation(tx, id, acces);
 }
 
-/** Variables communes aux messages de réservation. */
+/** Variables communes aux messages de réservation ; l'identifiant sert au lien. */
 export function variablesReservation(reservation: {
+  id: string;
   reference: string;
   dateDebut: Date;
   dateFin: Date;
   vehicule: { marque: string; modele: string };
 }): Record<string, string> {
   return {
+    reservation_id: reservation.id,
     reference: reservation.reference,
     vehicule: nomVehicule(reservation.vehicule),
     date_debut: formaterInstant(reservation.dateDebut),

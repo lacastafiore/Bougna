@@ -246,7 +246,7 @@ describe('réponse du loueur', () => {
     expect(paiement.statut).toBe('REMBOURSE');
     await agirLoueur(loueur, id, 'accept').expect(409);
     expect(await p.evenements(client.id)).toEqual(['PAIEMENT_REUSSI', 'RESERVATION_REFUSEE']);
-    const message = c.messager.messages.findLast((m) => m.destinataire === client.email);
+    const message = (await c.recus(client.email)).at(-1);
     expect(message?.contenu).toContain('Vous êtes remboursé de 90 000 FCFA');
   });
 

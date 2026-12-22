@@ -5,19 +5,27 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Espace } from '@/api/espace';
 import { useNombreDemandes } from '@/api/loueur';
+import { useNonLues } from '@/api/notifications';
 import { useSession } from '@/api/session';
 import { useFormat } from '@/outils/ecran';
+import { Compteur } from './Compteur';
 import { Icone, type NomIcone } from './Icone';
 import { Logo } from './Logo';
 import { familles, Texte } from './Texte';
 
 interface Onglet {
   href: Href & string;
-  titre: `navigation.${'accueil' | 'recherche' | 'reservations' | 'annonces' | 'calendrier' | 'revenus' | 'profil'}`;
+  titre: `navigation.${'accueil' | 'recherche' | 'reservations' | 'annonces' | 'calendrier' | 'revenus' | 'notifications' | 'profil'}`;
   icone: NomIcone;
 }
 
 const PROFIL: Onglet = { href: '/profil', titre: 'navigation.profil', icone: 'profil' };
+/** Sur mobile, la barre est pleine : la cloche est en haut de l'accueil. */
+const NOTIFICATIONS: Onglet = {
+  href: '/notifications',
+  titre: 'navigation.notifications',
+  icone: 'cloche',
+};
 const ONGLETS: Record<Espace, Onglet[]> = {
   client: [
     { href: '/', titre: 'navigation.accueil', icone: 'accueil' },
@@ -48,7 +56,10 @@ export function Navigation() {
   const { espace, statut } = useSession();
   const demandes = useNombreDemandes(statut === 'connecte' && espace === 'loueur');
   const { top, bottom, left } = useSafeAreaInsets();
+  const nonLues = useNonLues();
   const bas = format === 'mobile';
+  const onglets = [...ONGLETS[espace]];
+  if (!bas && statut === 'connecte') onglets.splice(-1, 0, NOTIFICATIONS);
   if (bas && PLEIN_ECRAN.test(chemin)) return null;
   const marges = bas
     ? { paddingBottom: bottom + espaces.xs }
@@ -64,9 +75,18 @@ export function Navigation() {
           <Logo clair sansNom={format === 'tablette'} />
         </View>
       )}
-      {ONGLETS[espace].map(({ href, titre, icone }) => {
+      {onglets.map(({ href, titre, icone }) => {
         const actif = estActif(href, chemin);
-        const nombre = espace === 'loueur' && href === '/reservations' ? demandes : 0;
+        const nombre =
+          href === NOTIFICATIONS.href
+            ? nonLues
+            : espace === 'loueur' && href === '/reservations'
+              ? demandes
+              : 0;
+        const annonce =
+          href === NOTIFICATIONS.href
+            ? t('notifications.nonLues', { count: nombre })
+            : t('recues.nombre', { nombre });
         const couleur = bas
           ? couleurs[actif ? 'bleu600' : 'encre500']
           : actif
@@ -76,24 +96,18 @@ export function Navigation() {
           <Link key={href} href={href} asChild>
             <Pressable
               accessibilityRole="link"
-              accessibilityLabel={
-                nombre > 0 ? `${t(titre)}, ${t('recues.nombre', { nombre })}` : t(titre)
-              }
+              accessibilityLabel={nombre > 0 ? `${t(titre)}, ${annonce}` : t(titre)}
               accessibilityState={{ selected: actif }}
               aria-current={actif ? 'page' : undefined}
               style={StyleSheet.flatten([
                 styles.onglet,
-                onglets[format],
+                formats[format],
                 !bas && actif && { backgroundColor: couleurs.bleu600 },
               ])}
             >
               <View>
                 <Icone nom={icone} couleur={couleur} />
-                {nombre > 0 && (
-                  <View style={styles.compteur}>
-                    <Texte style={styles.nombre}>{nombre > 9 ? '9+' : nombre}</Texte>
-                  </View>
-                )}
+                <Compteur nombre={nombre} />
               </View>
               <Texte
                 numberOfLines={1}
@@ -127,23 +141,10 @@ const styles = StyleSheet.create({
   tablette: { width: 88, alignItems: 'center', gap: espaces.s },
   bureau: { width: 248, paddingRight: espaces.l, gap: espaces.xs },
   logo: { paddingBottom: espaces.l, paddingHorizontal: espaces.s },
-  compteur: {
-    position: 'absolute',
-    top: -6,
-    left: 12,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: couleurs.rouge700,
-  },
-  nombre: { color: couleurs.carte, fontFamily: familles.fort, fontSize: 11, lineHeight: 14 },
   onglet: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });
 
-const onglets = StyleSheet.create({
+const formats = StyleSheet.create({
   mobile: { flex: 1, gap: 2 },
   tablette: { width: 76, minHeight: 60, borderRadius: 12, gap: espaces.xs },
   bureau: {

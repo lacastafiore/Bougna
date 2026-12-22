@@ -4,11 +4,11 @@ import {
   type Pagination,
   type ReponseNotifications,
   Role,
-  StatutEnvoi,
 } from '@bougna/shared';
 import { introuvable } from '../commun/erreurs';
 import { PrismaService } from '../prisma/prisma.service';
-import { Messager } from './messager';
+import { EnvoisService } from './envois.service';
+import { lienNotification } from './liens';
 
 export type Evenement =
   | 'KYC_VALIDE'
@@ -30,6 +30,10 @@ export type Evenement =
   | 'DOCUMENT_VEHICULE_EXPIRE'
   | 'NOUVELLE_DEMANDE'
   | 'RAPPEL_DEMANDE'
+  | 'RAPPEL_DEPART'
+  | 'RAPPEL_DEPART_LOUEUR'
+  | 'RAPPEL_RETOUR'
+  | 'RAPPEL_RETOUR_LOUEUR'
   | 'RESERVATION_RECUE'
   | 'RESERVATION_CONFIRMEE'
   | 'RESERVATION_REFUSEE'
@@ -80,13 +84,13 @@ export class NotificationsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly messager: Messager,
+    private readonly envois: EnvoisService,
   ) {}
 
   /**
-   * Envoie un événement sur chaque canal qui a un modèle actif, et trace le
-   * résultat (US-SYS-03). À appeler après la transaction métier : un échec
-   * d'envoi ne doit jamais annuler l'opération.
+   * Enregistre un événement pour chaque canal qui a un modèle actif, puis l'envoie
+   * en arrière-plan (US-SYS-03). À appeler après la transaction métier : un échec
+   * ne doit jamais annuler l'opération.
    */
   async notifier(
     utilisateurId: string,
@@ -96,7 +100,7 @@ export class NotificationsService {
     try {
       const utilisateur = await this.prisma.utilisateur.findFirst({
         where: { id: utilisateurId, deletedAt: null },
-        include: { appareils: { where: { deletedAt: null } } },
+        select: { prenom: true, langue: true },
       });
       if (!utilisateur) return;
       const modeles = await this.prisma.modeleNotification.findMany({
@@ -105,21 +109,22 @@ export class NotificationsService {
       if (modeles.length === 0) this.logger.warn(`Aucun modèle pour ${evenement}`);
 
       const valeurs = { prenom: utilisateur.prenom, ...variables };
-      for (const modele of modeles) {
-        const titre = remplirModele(modele.titre, valeurs);
-        const contenu = remplirModele(modele.contenu, valeurs);
-        const notification = await this.prisma.notification.create({
-          data: { utilisateurId, evenement, canal: modele.canal, titre, contenu },
-        });
-        const destinataires = {
-          [CanalNotification.EMAIL]: [utilisateur.email],
-          [CanalNotification.SMS]: [utilisateur.telephone],
-          [CanalNotification.PUSH]: utilisateur.appareils.map((a) => a.pushToken),
-        }[modele.canal];
-        await this.envoyer(notification.id, modele.canal, destinataires, titre, contenu);
-      }
+      const lien = lienNotification(evenement, variables);
+      const notifications = await this.prisma.notification.createManyAndReturn({
+        data: modeles.map(({ canal, titre, contenu }) => ({
+          utilisateurId,
+          evenement,
+          canal,
+          titre: remplirModele(titre, valeurs),
+          contenu: remplirModele(contenu, valeurs),
+          lien,
+          prochainEssaiLe: new Date(),
+        })),
+        select: { id: true },
+      });
+      this.envois.lancer(notifications.map(({ id }) => id));
     } catch (erreur) {
-      this.logger.error(`Notification ${evenement} non envoyée : ${String(erreur)}`);
+      this.logger.error(`Notification ${evenement} non enregistrée : ${String(erreur)}`);
     }
   }
 
@@ -159,11 +164,12 @@ export class NotificationsService {
       this.prisma.notification.count({ where: { ...where, lu: false } }),
     ]);
     return {
-      data: notifications.map(({ id, evenement, titre, contenu, lu, createdAt }) => ({
+      data: notifications.map(({ id, evenement, titre, contenu, lien, lu, createdAt }) => ({
         id,
         evenement,
         titre,
         contenu,
+        lien,
         lu,
         date: createdAt.toISOString(),
       })),
@@ -180,28 +186,10 @@ export class NotificationsService {
     if (count === 0) throw introuvable('Notification introuvable.');
   }
 
-  private async envoyer(
-    id: string,
-    canal: CanalNotification,
-    destinataires: string[],
-    titre: string,
-    contenu: string,
-  ): Promise<void> {
-    const resultats = await Promise.allSettled(
-      destinataires.map((destinataire) =>
-        this.messager.envoyer({ canal, destinataire, titre, contenu }),
-      ),
-    );
-    const envoye = resultats.some((r) => r.status === 'fulfilled');
-    const echec = resultats.find((r) => r.status === 'rejected');
-    await this.prisma.notification.update({
-      where: { id },
-      data: envoye
-        ? { statutEnvoi: StatutEnvoi.ENVOYE, envoyeLe: new Date() }
-        : {
-            statutEnvoi: StatutEnvoi.ECHOUE,
-            erreur: echec ? String(echec.reason) : 'Aucun destinataire pour ce canal',
-          },
+  async marquerToutLu(utilisateurId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { utilisateurId, lu: false, deletedAt: null },
+      data: { lu: true },
     });
   }
 }

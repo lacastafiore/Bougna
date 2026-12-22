@@ -111,6 +111,30 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
       'Bonjour {prenom}, la demande {reference} pour votre {vehicule} expire le {echeance}. Acceptez-la ou refusez-la depuis vos réservations.',
   },
   {
+    evenement: 'RAPPEL_DEPART',
+    titre: 'Votre location commence bientôt',
+    contenu:
+      "Bonjour {prenom}, votre location {reference} commence le {date_debut} : {vehicule}. Prévoyez votre permis de conduire et la caution, si le loueur en demande une. L'adresse est dans votre réservation.",
+  },
+  {
+    evenement: 'RAPPEL_DEPART_LOUEUR',
+    titre: 'Un départ approche',
+    contenu:
+      "Bonjour {prenom}, votre {vehicule} part en location le {date_debut} ({reference}). Préparez le véhicule et ses papiers : vous remplirez l'état des lieux dans l'application au moment de la remise.",
+  },
+  {
+    evenement: 'RAPPEL_RETOUR',
+    titre: 'Pensez à rendre le véhicule',
+    contenu:
+      "Bonjour {prenom}, {vehicule} est à rendre le {date_fin} ({reference}). En cas d'imprévu, prévenez le loueur dès maintenant.",
+  },
+  {
+    evenement: 'RAPPEL_RETOUR_LOUEUR',
+    titre: 'Un retour approche',
+    contenu:
+      "Bonjour {prenom}, votre {vehicule} doit revenir le {date_fin} ({reference}). Une fois le véhicule rendu, confirmez le retour dans l'application.",
+  },
+  {
     evenement: 'RESERVATION_RECUE',
     titre: 'Nouvelle réservation confirmée',
     contenu:

@@ -1,3 +1,4 @@
+import { espaces } from '@bougna/ui';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -11,6 +12,7 @@ import { EtatVide } from '@/composants/Etats';
 import { Logo } from '@/composants/Logo';
 import { Texte } from '@/composants/Texte';
 import { CarteAnnonce } from '@/ecrans/CarteAnnonce';
+import { Cloche } from '@/ecrans/Cloche';
 import { Sanctions } from '@/ecrans/Sanctions';
 import { useFormat } from '@/outils/ecran';
 
@@ -43,7 +45,10 @@ export default function MesAnnonces() {
               }}
             >
               <Logo />
-              <Badge ton="info" texte={t('annonces.espace')} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaces.m }}>
+                <Badge ton="info" texte={t('annonces.espace')} />
+                <Cloche />
+              </View>
             </View>
           )}
           <Texte variante="titre">{t('annonces.titre')}</Texte>

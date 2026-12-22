@@ -1,4 +1,4 @@
-import { Controller, Get, HttpCode, Param, Patch, Query } from '@nestjs/common';
+import { Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import {
   type Pagination,
@@ -25,6 +25,13 @@ export class NotificationsController {
     @Query(new ValidationZod(schemaPagination)) pagination: Pagination,
   ): Promise<ReponseNotifications> {
     return this.notifications.lister(id, pagination);
+  }
+
+  @Post('read-all')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  marquerToutLu(@Connecte() { id }: UtilisateurConnecte): Promise<void> {
+    return this.notifications.marquerToutLu(id);
   }
 
   @Patch(':id/read')

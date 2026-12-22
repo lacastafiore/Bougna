@@ -277,6 +277,7 @@ export class ModerationService {
     variables: Record<string, string> = {},
   ): Promise<void> {
     return this.notifications.notifier(annonce.loueurId, evenement, {
+      vehicule_id: annonce.id,
       vehicule: nomVehicule(annonce),
       ...variables,
     });

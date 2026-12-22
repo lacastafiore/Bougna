@@ -499,6 +499,8 @@ export const fr = {
       reservation_delai_paiement_minutes: 'Temps pour payer une réservation (minutes)',
       reservation_delai_reponse_loueur_minutes: 'Temps de réponse du loueur (minutes)',
       reservation_rappel_loueur_minutes: 'Rappel au loueur avant la fin de ce temps (minutes)',
+      rappel_depart_minutes: 'Rappels avant le départ (minutes)',
+      rappel_retour_minutes: 'Rappels avant le retour (minutes)',
       reservation_tampon_minutes: 'Pause entre deux locations (minutes)',
       reservation_prevenance_minutes: 'Temps minimum avant le départ, à la réservation (minutes)',
       reservation_duree_min_heures: 'Durée minimale d’une location (heures)',

@@ -137,6 +137,7 @@ export class EcheancesVehiculesService {
     variables: Record<string, string> = {},
   ): Promise<void> {
     return this.notifications.notifier(vehicule.loueurId, evenement, {
+      vehicule_id: vehicule.id,
       vehicule: nomVehicule(vehicule),
       document: LIBELLES[type] ?? 'un document',
       ...variables,

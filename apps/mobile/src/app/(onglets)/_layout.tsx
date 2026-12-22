@@ -26,6 +26,7 @@ export default function MiseEnPageOnglets() {
           <Tabs.Screen name="annonces" />
           <Tabs.Screen name="calendrier" />
           <Tabs.Screen name="revenus" />
+          <Tabs.Screen name="notifications" />
           <Tabs.Screen name="profil" />
         </Tabs>
       </View>
