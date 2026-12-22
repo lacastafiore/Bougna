@@ -30,7 +30,7 @@ export function MoyensEncaissement() {
       {moyens ? (
         <>
           {moyens.length === 0 ? (
-            <Bandeau ton="attente">{t('revenus.moyenManquant')}</Bandeau>
+            <Bandeau ton="attention">{t('revenus.moyenManquant')}</Bandeau>
           ) : (
             moyens.map((moyen) => <Moyen key={moyen.id} moyen={moyen} />)
           )}

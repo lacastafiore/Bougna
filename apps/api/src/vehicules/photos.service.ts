@@ -1,43 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { ReponsePhoto } from '@bougna/shared';
-import sharp from 'sharp';
 import { conflit, introuvable, invalide } from '../commun/erreurs';
 import type { Prisma } from '../generated/prisma/client';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { cleMiniature, convertirImage, TYPE_IMAGE } from '../stockage/images';
 import { StockageService } from '../stockage/stockage.service';
 import { DocumentsService } from '../utilisateurs/documents.service';
 import type { Annonce } from './annonce';
 import { AnnoncesService, STATUTS_SOUMIS } from './annonces.service';
-import { cleMiniature, PresentationService } from './presentation.service';
-
-const COTE_MAX = 1600;
-const COTE_MINIATURE = 480;
-/** Refuse les images piégées : petit fichier, immense une fois décodé. */
-const PIXELS_MAX = 50_000_000;
-const TYPE = 'image/webp';
-
-/**
- * Deux tailles en WebP, légères pour les connexions mobiles (section 20). Les
- * métadonnées, dont la position GPS de prise de vue, ne sont pas conservées.
- */
-async function convertir(contenu: Buffer): Promise<{ grande: Buffer; miniature: Buffer }> {
-  const redimensionner = (cote: number) =>
-    sharp(contenu, { limitInputPixels: PIXELS_MAX })
-      .rotate()
-      .resize({ width: cote, height: cote, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toBuffer();
-  try {
-    return {
-      grande: await redimensionner(COTE_MAX),
-      miniature: await redimensionner(COTE_MINIATURE),
-    };
-  } catch {
-    throw invalide('PHOTO_ILLISIBLE', 'Cette photo est illisible ou trop grande.');
-  }
-}
+import { PresentationService } from './presentation.service';
 
 @Injectable()
 export class PhotosService {
@@ -65,12 +38,12 @@ export class PhotosService {
     if (format.extension === 'pdf') {
       throw invalide('FORMAT_FICHIER', 'Formats acceptés : JPEG, PNG ou WebP.');
     }
-    const { grande, miniature } = await convertir(contenu);
+    const { grande, miniature } = await convertirImage(contenu);
 
     const cle = `vehicules/${id}/${randomUUID()}.webp`;
     try {
-      await this.stockage.deposerPublic(cle, grande, TYPE);
-      await this.stockage.deposerPublic(cleMiniature(cle), miniature, TYPE);
+      await this.stockage.deposerPublic(cle, grande, TYPE_IMAGE);
+      await this.stockage.deposerPublic(cleMiniature(cle), miniature, TYPE_IMAGE);
       await this.annonces.agir(loueurId, id, async (tx, annonce) => {
         controler(annonce);
         const photo = await tx.vehiculePhoto.create({ data: { vehiculeId: id, url: cle } });

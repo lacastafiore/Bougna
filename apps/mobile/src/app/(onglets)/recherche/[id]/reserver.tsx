@@ -233,7 +233,7 @@ function Tunnel({
             ) : (
               !devis.error && <Squelette hauteurs={[24, 24, 40]} />
             )}
-            {etape === 'conducteur' && <Texte variante="petit">{t('tunnel.blocage')}</Texte>}
+            {etape === 'conducteur' && <Bandeau ton="attention">{t('tunnel.blocage')}</Bandeau>}
             {!mobile && bouton}
           </Carte>
         }
@@ -252,7 +252,7 @@ function Conducteur({ moi }: { moi: ReponseMoi }) {
       {pret && <Bandeau ton="succes">{t('tunnel.conducteurPret')}</Bandeau>}
       {modifier || !pret ? (
         <>
-          {!pret && <Texte>{t('tunnel.conducteurManque')}</Texte>}
+          {!pret && <Bandeau ton="attention">{t('tunnel.conducteurManque')}</Bandeau>}
           <DatesConducteur moi={moi} />
           <PermisConducteur depose={moi.photoPermisDeposee} />
         </>

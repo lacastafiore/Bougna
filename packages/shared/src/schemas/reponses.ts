@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Role, StatutDocument, StatutKyc, TypeDocument } from '../enums';
+import { Role, StatutDocument, StatutKyc, TypeDocument, TypeSanction } from '../enums';
 import { schemaId } from './communs';
 
 /** Réponses de l'API : elles alimentent OpenAPI et typent les applications. */
@@ -23,6 +23,11 @@ export const schemaReponseConfig = z.object({
   conducteurAgeMin: z.number(),
   /** Le loueur est suspendu à la n-ième annulation (10.4). */
   annulationsAvantSuspension: z.number(),
+  /** Le compte est suspendu au n-ième avertissement en cours. */
+  avertissementsAvantSuspension: z.number(),
+  /** État des lieux : photos par personne, et alerte avant la prochaine vidange. */
+  etatPhotosMax: z.number(),
+  alerteVidangeKm: z.number(),
   /** Contact de Bougna, null s'il n'est pas renseigné. */
   contactTelephone: z.string().nullable(),
   contactEmail: z.string().nullable(),
@@ -39,6 +44,17 @@ export const schemaReponseMoi = z.object({
   dateNaissance: jour.nullable(),
   datePermis: jour.nullable(),
   photoPermisDeposee: z.boolean(),
+  /** Sanctions en cours ; une suspension sans fin dure jusqu'à la décision de Bougna. */
+  sanctions: z.array(
+    z.object({
+      id: schemaId,
+      type: z.enum(TypeSanction),
+      motif: z.string(),
+      finLe: instant.nullable(),
+      /** Avertissement : locations sans litige avant son retrait. */
+      locationsRestantes: z.number().nullable(),
+    }),
+  ),
 });
 
 export const schemaReponseInscription = z.object({

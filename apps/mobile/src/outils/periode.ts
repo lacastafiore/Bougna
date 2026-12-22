@@ -1,5 +1,6 @@
 import type { ReponseConfig, ReponseDevis, ReponsePeriodes } from '@bougna/shared';
-import { ajouterJours, jourLocal, versInstant } from './dates';
+import type { JoursChoisis } from './calendrier';
+import { ajouterJours, heureLocale, jourLocal, versInstant } from './dates';
 
 /** Instants ISO, tels qu'attendus par l'API. */
 export interface Periode {
@@ -47,6 +48,48 @@ export function periodeParDefaut(maintenant: Date, regles: ReglesPeriode): Perio
   while (versInstant(jour, HEURE_PAR_DEFAUT).getTime() < auPlusTot) jour = ajouterJours(jour, 1);
   const duree = Math.max(2, Math.ceil(regles.dureeMinHeures / 24));
   return creerPeriode([jour, HEURE_PAR_DEFAUT], [ajouterJours(jour, duree), HEURE_PAR_DEFAUT]);
+}
+
+/**
+ * Location correspondant à des jours touchés dans le calendrier du client : du premier au
+ * dernier, ou jusqu'au lendemain pour un seul. Départ à 9 h, ou à la première heure encore
+ * possible ce jour-là ; null s'il n'y en a plus.
+ */
+export function periodeDesJours(
+  { premier, dernier }: JoursChoisis,
+  maintenant: Date,
+  regles: ReglesPeriode,
+): Periode | null {
+  const retour =
+    premier === dernier
+      ? ajouterJours(premier, Math.max(1, Math.ceil(regles.dureeMinHeures / 24)))
+      : dernier;
+  for (let heure = HEURE_PAR_DEFAUT; heure < 24; heure++) {
+    const periode = creerPeriode([premier, heure], [retour, heure]);
+    if (!controlerPeriode(periode, maintenant, regles).includes('PREVENANCE_INSUFFISANTE')) {
+      return periode;
+    }
+  }
+  return null;
+}
+
+/**
+ * Tranche de 24 h entamée (10.2) : elle est due en entier, et le client doit le savoir avant
+ * de valider. Null si la durée tombe juste. `retourPlein` évite le dernier jour.
+ */
+export function trancheEntamee({ debut, fin }: Periode) {
+  const heures = Math.round((Date.parse(fin) - Date.parse(debut)) / HEURE_MS);
+  const joursPleins = Math.floor(heures / 24);
+  if (joursPleins < 1 || heures % 24 === 0) return null;
+  return {
+    heures,
+    nbJours: joursPleins + 1,
+    joursPleins,
+    retourPlein: versInstant(
+      ajouterJours(jourLocal(debut), joursPleins),
+      heureLocale(debut),
+    ).toISOString(),
+  };
 }
 
 /** Un jour n'est grisé que s'il est occupé en entier : on peut louer à partir de midi. */

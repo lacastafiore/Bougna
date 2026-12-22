@@ -1,11 +1,27 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  UploadedFile,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
 import {
   type Annulation,
   type AnnulationLoueur,
+  type ConfirmationDepart,
+  type CorrectionDepart,
   type CreationReservation,
+  type EtatDepartSaisi,
   type EtatDesLieuxSaisi,
   type FiltreReservations,
+  type PeriodeCalendrier,
+  type PhotoEtatSaisie,
   type RefusReservation,
   type ReponseDecompte,
   type ReponsePaginee,
@@ -14,19 +30,28 @@ import {
   Role,
   schemaAnnulation,
   schemaAnnulationLoueur,
+  schemaConfirmationDepart,
+  schemaCorrectionDepart,
   schemaCreationReservation,
+  schemaEtatDepart,
   schemaEtatDesLieux,
   schemaFiltreReservations,
   schemaPage,
+  schemaPeriodeCalendrier,
+  schemaPhotoEtat,
   schemaRefusReservation,
   schemaReponseDecompte,
   schemaReponseReservation,
   schemaReponseResumeReservation,
+  TypeEtatDesLieux,
 } from '@bougna/shared';
 import { Roles } from '../auth/gardes';
 import { Idempotent } from '../commun/idempotence';
+import { LimiteParIp } from '../commun/limiteur';
 import { Connecte, type UtilisateurConnecte } from '../commun/requete';
 import { ApiCorps, ApiErreurs, ApiFiltres, ApiReponse, IdPipe, ValidationZod } from '../commun/zod';
+import { DepotFichier, exigerFichier } from '../stockage/depot';
+import { EtatsDesLieuxService } from './etats-des-lieux.service';
 import { ReservationsService } from './reservations.service';
 
 @ApiTags('réservations')
@@ -35,7 +60,10 @@ import { ReservationsService } from './reservations.service';
 @Roles(Role.CLIENT)
 @Controller('bookings')
 export class ReservationsController {
-  constructor(private readonly reservations: ReservationsService) {}
+  constructor(
+    private readonly reservations: ReservationsService,
+    private readonly etats: EtatsDesLieuxService,
+  ) {}
 
   /** US-CLI-05 : bloque le véhicule le temps de payer (15 min par défaut). */
   @Post()
@@ -58,6 +86,18 @@ export class ReservationsController {
     @Query(new ValidationZod(schemaFiltreReservations)) filtre: FiltreReservations,
   ): Promise<ReponsePaginee<ReponseResumeReservation>> {
     return this.reservations.lister(id, 'client', filtre);
+  }
+
+  /** Calendrier du client : ses locations de la période, sans celles qui n'ont pas eu lieu. */
+  @Get('calendar')
+  @ApiFiltres(schemaPeriodeCalendrier)
+  @ApiReponse(200, z.array(schemaReponseResumeReservation))
+  @ApiErreurs(422)
+  lireCalendrier(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Query(new ValidationZod(schemaPeriodeCalendrier)) periode: PeriodeCalendrier,
+  ): Promise<ReponseResumeReservation[]> {
+    return this.reservations.listerPeriode(id, periode);
   }
 
   /** Vue du client ou du loueur, selon qui la demande. */
@@ -96,19 +136,32 @@ export class ReservationsController {
     return this.reservations.annulerParClient(id, reservationId, saisie);
   }
 
-  /** Remise du véhicule, à confirmer par le client et par le loueur (US-LOU-05). */
+  /** Le client accepte l'état des lieux rempli par le loueur : la location commence (US-LOU-05). */
   @Post(':id/checkin')
   @HttpCode(200)
-  @Roles(Role.CLIENT, Role.LOUEUR)
-  @ApiCorps(schemaEtatDesLieux)
+  @ApiCorps(schemaConfirmationDepart)
   @ApiReponse(200, schemaReponseReservation)
   @ApiErreurs(404, 409, 422)
-  confirmerDepart(
+  accepterDepart(
     @Connecte() { id }: UtilisateurConnecte,
     @Param('id', IdPipe) reservationId: string,
-    @Body(new ValidationZod(schemaEtatDesLieux)) saisie: EtatDesLieuxSaisi,
+    @Body(new ValidationZod(schemaConfirmationDepart)) saisie: ConfirmationDepart,
   ): Promise<ReponseReservation> {
-    return this.reservations.confirmerDepart(id, reservationId, saisie);
+    return this.etats.accepterDepart(id, reservationId, saisie);
+  }
+
+  /** Le client n'est pas d'accord : le loueur doit refaire l'état des lieux. */
+  @Post(':id/checkin/correction')
+  @HttpCode(200)
+  @ApiCorps(schemaCorrectionDepart)
+  @ApiReponse(200, schemaReponseReservation)
+  @ApiErreurs(404, 409, 422)
+  demanderCorrection(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+    @Body(new ValidationZod(schemaCorrectionDepart)) { motif }: CorrectionDepart,
+  ): Promise<ReponseReservation> {
+    return this.etats.demanderCorrection(id, reservationId, motif);
   }
 
   /** Restitution, confirmée par le loueur seul au MVP. */
@@ -123,7 +176,38 @@ export class ReservationsController {
     @Param('id', IdPipe) reservationId: string,
     @Body(new ValidationZod(schemaEtatDesLieux)) saisie: EtatDesLieuxSaisi,
   ): Promise<ReponseReservation> {
-    return this.reservations.confirmerRetour(id, reservationId, saisie);
+    return this.etats.confirmerRetour(id, reservationId, saisie);
+  }
+
+  /** Photo de l'état des lieux, visible des deux parties. */
+  @Post(':id/photos')
+  @Roles(Role.CLIENT, Role.LOUEUR)
+  @LimiteParIp({ nom: 'depot-photo-etat', max: 300, fenetreSecondes: 60 * 60 })
+  @DepotFichier('JPEG, PNG ou WebP', {
+    type: { type: 'string', enum: Object.values(TypeEtatDesLieux) },
+    legende: { type: 'string', maxLength: 100 },
+  })
+  @ApiReponse(201, schemaReponseReservation)
+  @ApiErreurs(404, 409, 413, 422, 429)
+  ajouterPhoto(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+    @Body(new ValidationZod(schemaPhotoEtat)) saisie: PhotoEtatSaisie,
+    @UploadedFile() fichier: Express.Multer.File | undefined,
+  ): Promise<ReponseReservation> {
+    return this.etats.ajouterPhoto(id, reservationId, saisie, exigerFichier(fichier));
+  }
+
+  @Delete(':id/photos/:photoId')
+  @Roles(Role.CLIENT, Role.LOUEUR)
+  @ApiReponse(200, schemaReponseReservation)
+  @ApiErreurs(404, 409)
+  supprimerPhoto(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+    @Param('photoId', IdPipe) photoId: string,
+  ): Promise<ReponseReservation> {
+    return this.etats.supprimerPhoto(id, reservationId, photoId);
   }
 }
 
@@ -134,7 +218,10 @@ export class ReservationsController {
 @Roles(Role.LOUEUR)
 @Controller('owner/bookings')
 export class ReservationsLoueurController {
-  constructor(private readonly reservations: ReservationsService) {}
+  constructor(
+    private readonly reservations: ReservationsService,
+    private readonly etats: EtatsDesLieuxService,
+  ) {}
 
   /** Une réservation n'apparaît qu'une fois payée. */
   @Get()
@@ -170,6 +257,20 @@ export class ReservationsLoueurController {
     @Body(new ValidationZod(schemaRefusReservation)) { motif }: RefusReservation,
   ): Promise<void> {
     return this.reservations.refuser(id, reservationId, motif);
+  }
+
+  /** Remise du véhicule : le loueur remplit l'état des lieux, que le client contrôle ensuite. */
+  @Post(':id/checkin')
+  @HttpCode(200)
+  @ApiCorps(schemaEtatDepart)
+  @ApiReponse(200, schemaReponseReservation)
+  @ApiErreurs(404, 409, 422)
+  etablirDepart(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+    @Body(new ValidationZod(schemaEtatDepart)) saisie: EtatDepartSaisi,
+  ): Promise<ReponseReservation> {
+    return this.etats.etablirDepart(id, reservationId, saisie);
   }
 
   /** Remboursement intégral du client et pénalité pour le loueur (10.4). */

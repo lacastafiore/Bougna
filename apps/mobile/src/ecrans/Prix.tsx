@@ -2,6 +2,7 @@ import type { PolitiqueAnnulation, ReponseDevis, ReponseReservation } from '@bou
 import { couleurs, espaces } from '@bougna/ui';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
+import { Bandeau } from '@/composants/Bandeau';
 import { Texte } from '@/composants/Texte';
 import { nommerJours } from '@/outils/messages';
 import { formaterMontant } from '@/outils/montants';
@@ -62,12 +63,12 @@ export function Prix({
           />
           <LignePrix libelle={t('prix.retenu')} montant={montantTotal - montantRembourse} />
         </>
+      ) : caution > 0 ? (
+        <Bandeau ton="attention" titre={t('prix.caution', { montant: formaterMontant(caution) })}>
+          {t('prix.cautionTexte')}
+        </Bandeau>
       ) : (
-        <Texte variante="petit">
-          {caution > 0
-            ? t('prix.caution', { montant: formaterMontant(caution) })
-            : t('prix.sansCaution')}
-        </Texte>
+        <Texte variante="petit">{t('prix.sansCaution')}</Texte>
       )}
     </View>
   );

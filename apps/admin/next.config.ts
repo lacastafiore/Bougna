@@ -10,6 +10,8 @@ const racine = existsSync(fichierEnv) ? parseEnv(readFileSync(fichierEnv, 'utf8'
 const nextConfig: NextConfig = {
   transpilePackages: ['@bougna/shared', '@bougna/ui'],
   poweredByHeader: false,
+  // En développement, le bouton de Next cachait « Se déconnecter ».
+  devIndicators: { position: 'bottom-right' },
   // « next dev » n'écrit pas de consignes pour assistants dans le dépôt.
   agentRules: false,
   experimental: { agentUpgrade: false },

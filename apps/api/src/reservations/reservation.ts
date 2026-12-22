@@ -1,4 +1,4 @@
-import { StatutReservation } from '@bougna/shared';
+import { StatutReservation, TypeEtatDesLieux } from '@bougna/shared';
 import { introuvable } from '../commun/erreurs';
 import { formaterInstant } from '../commun/format';
 import { verrouillerReservation } from '../commun/tracabilite';
@@ -21,17 +21,36 @@ export const inclusReservation = {
       ville: true,
       zone: true,
       photos: { where: { deletedAt: null }, orderBy: [{ ordre: 'asc' }, { id: 'asc' }], take: 1 },
+      equipements: { include: { equipement: true } },
     },
   },
   client: { select: selectionPartie },
   loueur: {
     select: { ...selectionPartie, loueurProfil: { select: { raisonSociale: true } } },
   },
-  etatsDesLieux: { where: { deletedAt: null }, orderBy: { type: 'asc' } },
+  etatsDesLieux: {
+    where: { deletedAt: null },
+    include: {
+      photos: { where: { deletedAt: null }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+    },
+    orderBy: { type: 'asc' },
+  },
   paiements: { where: { deletedAt: null }, orderBy: { date: 'desc' } },
+  litiges: {
+    where: { deletedAt: null },
+    include: {
+      messages: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      photos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+    },
+    orderBy: { createdAt: 'desc' },
+  },
 } satisfies Prisma.ReservationInclude;
 
 export type Reservation = Prisma.ReservationGetPayload<{ include: typeof inclusReservation }>;
+
+/** Retour confirmé par le loueur ; null tant que le véhicule n'est pas rendu. */
+export const dateRetour = ({ etatsDesLieux }: Pick<Reservation, 'etatsDesLieux'>): Date | null =>
+  etatsDesLieux.find(({ type }) => type === TypeEtatDesLieux.RETOUR)?.confirmeLoueurLe ?? null;
 
 /** La réservation engage les deux parties : elles peuvent se contacter (US-CLI-07). */
 export const STATUTS_CONFIRMES: readonly StatutReservation[] = [
@@ -40,6 +59,22 @@ export const STATUTS_CONFIRMES: readonly StatutReservation[] = [
   StatutReservation.TERMINEE,
   StatutReservation.EN_LITIGE,
 ];
+
+/** Le loueur ne voit une réservation qu'une fois payée. */
+export const accesLoueur = (loueurId: string) =>
+  ({
+    loueurId,
+    NOT: {
+      OR: [
+        { statut: StatutReservation.EN_ATTENTE_PAIEMENT },
+        { statut: StatutReservation.EXPIREE, reponseLoueurAvant: null },
+      ],
+    },
+  }) satisfies Prisma.ReservationWhereInput;
+
+export const accesPartie = (id: string): Prisma.ReservationWhereInput => ({
+  OR: [{ clientId: id }, accesLoueur(id)],
+});
 
 /** Change le statut et l'historise (section 11). Sans auteur, la décision vient du système. */
 export async function changerStatutReservation(

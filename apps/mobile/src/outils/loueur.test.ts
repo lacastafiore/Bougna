@@ -130,11 +130,15 @@ describe('calendrier : cas limites', () => {
 
 describe('réservation reçue', () => {
   it("surveille ce qui dépend de l'autre partie", () => {
-    const depart = { type: 'DEPART' } as ReponseReservation['etatsDesLieux'][number];
-    expect(attendAutrePartie({ statut: 'EN_ATTENTE_LOUEUR', etatsDesLieux: [] })).toBe(true);
-    expect(attendAutrePartie({ statut: 'CONFIRMEE', etatsDesLieux: [] })).toBe(false);
-    expect(attendAutrePartie({ statut: 'CONFIRMEE', etatsDesLieux: [depart] })).toBe(true);
-    expect(attendAutrePartie({ statut: 'EN_COURS', etatsDesLieux: [depart] })).toBe(false);
+    const attend = (statut: ReponseReservation['statut'], maintenant = '2027-03-10T09:00:00Z') =>
+      attendAutrePartie(
+        { statut, debut: '2027-03-10T08:00:00Z', litigeOuvert: false },
+        new Date(maintenant),
+      );
+    expect(attend('EN_ATTENTE_LOUEUR')).toBe(true);
+    expect(attend('CONFIRMEE', '2027-03-09T09:00:00Z')).toBe(false);
+    expect(attend('CONFIRMEE')).toBe(true);
+    expect(attend('EN_COURS')).toBe(false);
   });
 
   it('compte le temps restant pour répondre', () => {
@@ -159,19 +163,20 @@ describe('réservation reçue', () => {
     ).toBe(0);
   });
 
-  it('suit la confirmation de chaque côté', () => {
-    const vue = (vuePar: 'client' | 'loueur') =>
+  it('passe l’état des lieux du loueur au client', () => {
+    const vue = (vuePar: 'client' | 'loueur', confirmeLoueurLe: string | null) =>
       remise(
         {
           vuePar,
           statut: 'CONFIRMEE',
           debut: '2027-03-10T08:00:00Z',
-          etatsDesLieux: [
-            { type: 'DEPART', confirmeClientLe: '2027-03-10T08:00:00Z', confirmeLoueurLe: null },
-          ],
+          etatsDesLieux: [{ type: 'DEPART', confirmeLoueurLe }],
         } as ReponseReservation,
         new Date('2027-03-10T09:00:00Z'),
       );
-    expect([vue('client'), vue('loueur')]).toEqual(['confirmee', 'a_confirmer']);
+    // Des photos seules, ou une correction demandée : le loueur doit encore confirmer.
+    expect([vue('client', null), vue('loueur', null)]).toEqual(['attendue', 'a_confirmer']);
+    const rempli = '2027-03-10T08:00:00Z';
+    expect([vue('client', rempli), vue('loueur', rempli)]).toEqual(['a_confirmer', 'confirmee']);
   });
 });

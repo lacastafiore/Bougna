@@ -5,6 +5,7 @@ import {
   schemaRefusReservation,
 } from '@bougna/shared';
 import { couleurs, espaces } from '@bougna/ui';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -21,6 +22,7 @@ import { Puces } from '@/composants/Puces';
 import { Texte } from '@/composants/Texte';
 import { lireNombre } from '@/outils/annonce';
 import { formaterInstant } from '@/outils/dates';
+import { type Niveau, NIVEAUX, trouverEtat } from '@/outils/etat';
 import { useFormulaire } from '@/outils/formulaire';
 import { annoncer } from '@/outils/memoire';
 import { nommerJours } from '@/outils/messages';
@@ -32,8 +34,11 @@ import {
   tempsRestant,
   TONS_RESERVATION,
 } from '@/outils/reservation';
+import { CarteEtats } from './Etat';
+import { CarteLitige } from './Litige';
+import { PhotosEtat } from './PhotosEtat';
 
-type Fenetre = 'refuse' | 'cancel' | 'checkin' | 'checkout';
+type Fenetre = 'refuse' | 'cancel' | 'checkout';
 
 /** LOU-04 : une demande ou une location, vue par le loueur. */
 export function ReservationLoueur({ reservation: r }: { reservation: ReponseReservation }) {
@@ -41,7 +46,6 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
   const { vehicule, contact } = r;
   const { telephone } = contact;
-  const releves = r.etatsDesLieux.filter(({ confirmeLoueurLe }) => confirmeLoueurLe !== null);
   return (
     <DeuxColonnes
       principale={
@@ -75,26 +79,8 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
               />
             )}
           </Carte>
-          {releves.length > 0 && (
-            <Carte titre={t('recues.releve')}>
-              {releves.map(({ type, kilometrage, niveauCarburant, remarques }) => (
-                <Ligne
-                  key={type}
-                  libelle={t(`recues.etats.${type}`)}
-                  valeur={
-                    [
-                      kilometrage !== null &&
-                        t('recues.km', { nombre: kilometrage.toLocaleString('fr-FR') }),
-                      niveauCarburant !== null && t('recues.pct', { pct: niveauCarburant }),
-                      remarques,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || t('recues.nonReleve')
-                  }
-                />
-              ))}
-            </Carte>
-          )}
+          <CarteEtats reservation={r} />
+          <CarteLitige reservation={r} />
         </>
       }
       laterale={
@@ -126,9 +112,7 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
           {(fenetre === 'refuse' || fenetre === 'cancel') && (
             <Motiver id={r.id} action={fenetre} onFermer={() => setFenetre(null)} />
           )}
-          {(fenetre === 'checkin' || fenetre === 'checkout') && (
-            <EtatVehicule id={r.id} action={fenetre} onFermer={() => setFenetre(null)} />
-          )}
+          {fenetre === 'checkout' && <Retour reservation={r} onFermer={() => setFenetre(null)} />}
         </>
       }
     />
@@ -143,12 +127,11 @@ function Suivi({
   onOuvrir: (fenetre: Fenetre) => void;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const accord = useAgirReservation(r.id);
   const maintenant = new Date();
   const etatRemise = remise(r, maintenant);
-  const clientPret = r.etatsDesLieux.some(
-    ({ type, confirmeClientLe }) => type === 'DEPART' && confirmeClientLe !== null,
-  );
+  const correction = trouverEtat(r, 'DEPART')?.demandeCorrection;
   const duree = r.reponseLoueurAvant && tempsRestant(r.reponseLoueurAvant, maintenant);
   return (
     <Carte>
@@ -160,7 +143,7 @@ function Suivi({
       )}
       {r.statut === 'EN_ATTENTE_LOUEUR' && r.reponseLoueurAvant && (
         <>
-          <Bandeau ton="attente">
+          <Bandeau ton="attention">
             {duree
               ? t('recues.avant', { date: formaterInstant(r.reponseLoueurAvant), duree })
               : t('recues.delaiFini')}
@@ -190,11 +173,22 @@ function Suivi({
       <BandeauErreur erreur={accord.error} />
       {etatRemise === 'a_confirmer' && (
         <>
-          {clientPret && <Bandeau ton="info">{t('recues.departClient')}</Bandeau>}
-          <Bouton titre={t('recues.depart')} onPress={() => onOuvrir('checkin')} />
+          {correction ? (
+            <Bandeau ton="attention" titre={t('etat.correctionDemandee')}>
+              {correction}
+            </Bandeau>
+          ) : (
+            <Bandeau ton="attention">{t('recues.departAide')}</Bandeau>
+          )}
+          <Bouton
+            titre={t('recues.depart')}
+            onPress={() =>
+              router.push({ pathname: '/reservations/[id]/etat', params: { id: r.id } })
+            }
+          />
         </>
       )}
-      {etatRemise === 'confirmee' && <Bandeau ton="info">{t('recues.departFait')}</Bandeau>}
+      {etatRemise === 'confirmee' && <Bandeau ton="attention">{t('recues.departFait')}</Bandeau>}
       {r.statut === 'EN_COURS' && (
         <Bouton titre={t('recues.retour')} onPress={() => onOuvrir('checkout')} />
       )}
@@ -241,9 +235,12 @@ function Revenu({ reservation: r }: { reservation: ReponseReservation }) {
         </Texte>
       )}
       {r.caution > 0 && !sansSuite && (
-        <Texte variante="petit">
-          {t('recues.caution', { montant: formaterMontant(r.caution) })}
-        </Texte>
+        <Bandeau
+          ton="attention"
+          titre={t('recues.caution', { montant: formaterMontant(r.caution) })}
+        >
+          {t('recues.cautionTexte')}
+        </Bandeau>
       )}
     </Carte>
   );
@@ -311,11 +308,11 @@ function Motiver({
         </>
       }
     >
-      <Texte>
+      <Bandeau ton="attention">
         {action === 'refuse' || !regles
           ? t('recues.refuserTexte')
           : t('recues.annulerTexte', { nombre: regles.annulationsAvantSuspension })}
-      </Texte>
+      </Bandeau>
       <Champ
         libelle={t('recues.motif')}
         value={formulaire.valeurs.motif}
@@ -328,42 +325,23 @@ function Motiver({
   );
 }
 
-const NIVEAUX = ['0', '25', '50', '75', '100'] as const;
-
-const TEXTES_ETAT = {
-  checkin: {
-    titre: 'recues.departTitre',
-    texte: 'recues.departTexte',
-    valider: 'recues.depart',
-    fait: 'recues.departEnvoye',
-  },
-  checkout: {
-    titre: 'recues.retourTitre',
-    texte: 'recues.retourTexte',
-    valider: 'recues.retour',
-    fait: 'recues.retourEnvoye',
-  },
-} as const;
-
-/** US-LOU-05 : remise et retour. Kilométrage et carburant facultatifs au MVP. */
-function EtatVehicule({
-  id,
-  action,
+/** US-LOU-05 : relevé et photos facultatifs, à comparer avec le départ. */
+function Retour({
+  reservation,
   onFermer,
 }: {
-  id: string;
-  action: 'checkin' | 'checkout';
+  reservation: ReponseReservation;
   onFermer: () => void;
 }) {
   const { t } = useTranslation();
-  const confirmation = useAgirReservation(id);
+  const confirmation = useAgirReservation(reservation.id);
+  const depart = trouverEtat(reservation, 'DEPART');
   const formulaire = useFormulaire({
     kilometrage: '',
-    niveau: undefined as (typeof NIVEAUX)[number] | undefined,
+    niveau: undefined as Niveau | undefined,
     remarques: '',
   });
   const { valeurs, erreurs, changer } = formulaire;
-  const textes = TEXTES_ETAT[action];
   const valider = () => {
     const etat = formulaire.valider(schemaEtatDesLieux, {
       kilometrage: lireNombre(valeurs.kilometrage) ?? undefined,
@@ -372,10 +350,10 @@ function EtatVehicule({
     });
     if (!etat) return;
     confirmation.mutate(
-      { action, etat },
+      { action: 'checkout', etat },
       {
         onSuccess: () => {
-          annoncer(t(textes.fait));
+          annoncer(t('recues.retourEnvoye'));
           onFermer();
         },
       },
@@ -383,17 +361,25 @@ function EtatVehicule({
   };
   return (
     <Feuille
-      titre={t(textes.titre)}
+      titre={t('recues.retourTitre')}
       onFermer={onFermer}
       pied={
         <>
           <BandeauErreur erreur={confirmation.error} />
-          <Bouton titre={t(textes.valider)} enCours={confirmation.isPending} onPress={valider} />
+          <Bouton titre={t('recues.retour')} enCours={confirmation.isPending} onPress={valider} />
           <Bouton genre="lien" titre={t('commun.fermer')} onPress={onFermer} />
         </>
       }
     >
-      <Texte>{t(textes.texte)}</Texte>
+      <Bandeau ton="attention">{t('recues.retourTexte')}</Bandeau>
+      {depart && depart.kilometrage !== null && depart.niveauCarburant !== null && (
+        <Texte>
+          {t('recues.rappelDepart', {
+            nombre: depart.kilometrage.toLocaleString('fr-FR'),
+            pct: depart.niveauCarburant,
+          })}
+        </Texte>
+      )}
       <Champ
         libelle={t('recues.kilometrage')}
         value={valeurs.kilometrage}
@@ -409,6 +395,7 @@ function EtatVehicule({
         valeur={valeurs.niveau}
         onChange={(niveau) => changer('niveau', niveau)}
       />
+      <PhotosEtat reservation={reservation} type="RETOUR" modifiable />
       <Champ
         libelle={t('recues.remarques')}
         value={valeurs.remarques}

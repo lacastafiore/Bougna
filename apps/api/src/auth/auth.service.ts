@@ -9,9 +9,11 @@ import {
   Role,
   type VerificationOtp,
 } from '@bougna/shared';
+import { ChiffrementService } from '../commun/chiffrement';
 import { conflit, interdit, invalide, nonAuthentifie } from '../commun/erreurs';
 import { LimiteurService } from '../commun/limiteur';
 import { journaliser } from '../commun/tracabilite';
+import { reprendreSanctions } from '../litiges/retour';
 import { ParametresService } from '../parametres/parametres.service';
 import { estDoublon, PrismaService } from '../prisma/prisma.service';
 import { type Jetons, JetonsService, type Origine } from './jetons.service';
@@ -36,6 +38,7 @@ export class AuthService {
     private readonly otp: OtpService,
     private readonly jetons: JetonsService,
     private readonly limiteur: LimiteurService,
+    private readonly chiffrement: ChiffrementService,
   ) {}
 
   /** US-GEN-01 : le compte reste inactif jusqu'à la vérification du téléphone. */
@@ -105,17 +108,20 @@ export class AuthService {
   ): Promise<SessionOuverte> {
     const inscription = await this.prisma.utilisateur.findFirst({
       where: { id: inscriptionId, telephoneVerifieLe: null },
-      select: { telephone: true },
+      select: { id: true, telephone: true, email: true },
     });
     if (!inscription) throw inscriptionCaduque();
     await this.otp.verifier(inscription.telephone, ObjetOtp.INSCRIPTION, code);
 
     const maintenant = new Date();
-    const { count } = await this.prisma.utilisateur.updateMany({
-      where: { id: inscriptionId, telephoneVerifieLe: null },
-      data: { telephoneVerifieLe: maintenant, derniereConnexion: maintenant },
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.utilisateur.updateMany({
+        where: { id: inscriptionId, telephoneVerifieLe: null },
+        data: { telephoneVerifieLe: maintenant, derniereConnexion: maintenant },
+      });
+      if (count === 0) throw inscriptionCaduque();
+      await reprendreSanctions(tx, this.chiffrement, inscription);
     });
-    if (count === 0) throw inscriptionCaduque();
     const jetons = await this.jetons.ouvrirSession(inscriptionId, origine);
     return { ...jetons, utilisateurId: inscriptionId };
   }

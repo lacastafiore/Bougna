@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import '@/i18n';
 import { clientRequetes } from '@/api';
 import { ErreurReseau } from '@/api/client';
-import { type Domaine, useNombreEnAttente } from '@/api/requetes';
+import { type DomaineAttente, useNombreEnAttente } from '@/api/requetes';
 import { demarrerSession, fermerSession, useSession } from '@/api/session';
 import { type EcranAdmin, ecranDe, ecransPermis, rolesAgent } from '@/outils/acces';
 import { messageErreur } from '@/outils/messages';
@@ -61,7 +61,7 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
         </nav>
         <div className="menu-pied">
           <p>
-            {t('navigation.connecte')}
+            <small>{t('navigation.connecte')}</small>
             <b>
               {moi.prenom} {moi.nom}
             </b>
@@ -108,9 +108,10 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
 }
 
 /** Écrans où des dossiers attendent une décision. */
-const FILES: Partial<Record<EcranAdmin['cle'], Domaine>> = {
+const FILES: Partial<Record<EcranAdmin['cle'], DomaineAttente>> = {
   identites: 'kyc',
   annonces: 'vehicles',
+  litiges: 'disputes',
 };
 
 function LienMenu({ ecran, actif }: { ecran: EcranAdmin; actif: boolean }) {

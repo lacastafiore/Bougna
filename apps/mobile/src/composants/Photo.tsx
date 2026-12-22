@@ -8,11 +8,14 @@ import { Icone } from './Icone';
 /** Photo d'un véhicule. Absente ou illisible, un dessin la remplace. */
 export function Photo({
   adresse,
+  cle,
   description,
   entiere = false,
   style,
 }: {
   adresse: string | null;
+  /** Photo privée : son adresse change à chaque lecture, pas l'image gardée sous cette clé. */
+  cle?: string;
   /** Sans description, la photo est décorative : le texte voisin nomme le véhicule. */
   description?: string;
   /** Montrée en entier, sans être recadrée. */
@@ -24,7 +27,7 @@ export function Photo({
     <View style={[styles.cadre, style]}>
       {adresse && adresse !== illisible ? (
         <Image
-          source={depuisAppareil(adresse)}
+          source={{ uri: depuisAppareil(adresse), cacheKey: cle }}
           contentFit={entiere ? 'contain' : 'cover'}
           transition={150}
           accessible={description !== undefined}

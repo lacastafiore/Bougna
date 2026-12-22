@@ -99,17 +99,6 @@ export const schemaFiltreVersements = schemaPagination.extend({
 /** US-LOU-04 : un refus est toujours motivé. */
 export const schemaRefusReservation = z.object({ motif: schemaMotif });
 
-/** US-LOU-05 : kilométrage et carburant facultatifs au MVP. */
-export const schemaEtatDesLieux = z.object({
-  kilometrage: z
-    .int('Kilométrage invalide')
-    .nonnegative('Kilométrage invalide')
-    .max(5_000_000, 'Kilométrage invalide')
-    .optional(),
-  niveauCarburant: z.int().min(0).max(100).optional(),
-  remarques: z.string().trim().max(1000).optional(),
-});
-
 /** US-CLI-06. Comme pour la réservation, aucun montant n'est accepté. */
 export const schemaInitiationPaiement = z.strictObject({
   reservationId: schemaId,
@@ -149,6 +138,5 @@ export type DeclenchementVersement = z.output<typeof schemaDeclenchementVersemen
 export type FiltreRemboursements = z.output<typeof schemaFiltreRemboursements>;
 export type FiltreVersements = z.output<typeof schemaFiltreVersements>;
 export type RefusReservation = z.output<typeof schemaRefusReservation>;
-export type EtatDesLieuxSaisi = z.output<typeof schemaEtatDesLieux>;
 export type InitiationPaiement = z.output<typeof schemaInitiationPaiement>;
 export type MoyenEncaissementSaisi = z.output<typeof schemaMoyenEncaissement>;

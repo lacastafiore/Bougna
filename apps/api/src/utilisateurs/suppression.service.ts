@@ -5,10 +5,12 @@ import {
   type MotifRefusSuppression,
   Role,
   StatutAnnonce,
+  StatutLitige,
   StatutRemboursement,
   type SuppressionCompte,
 } from '@bougna/shared';
 import { JetonsService } from '../auth/jetons.service';
+import { ChiffrementService } from '../commun/chiffrement';
 import { conflit, interdit, invalide } from '../commun/erreurs';
 import { LimiteurService } from '../commun/limiteur';
 import {
@@ -17,6 +19,8 @@ import {
   verrouillerVehicule,
 } from '../commun/tracabilite';
 import type { Prisma } from '../generated/prisma/client';
+import { empreintesDuCompteSanctionne } from '../litiges/retour';
+import { sanctionsActives } from '../litiges/sanctions';
 import { PrismaService } from '../prisma/prisma.service';
 import { StockageService } from '../stockage/stockage.service';
 import { changerStatutAnnonce, reservationsActives } from '../vehicules/annonce';
@@ -37,6 +41,7 @@ export class SuppressionService {
     private readonly jetons: JetonsService,
     private readonly stockage: StockageService,
     private readonly limiteur: LimiteurService,
+    private readonly chiffrement: ChiffrementService,
   ) {}
 
   async supprimer(id: string, { motDePasse }: SuppressionCompte, ip: string): Promise<void> {
@@ -68,7 +73,8 @@ export class SuppressionService {
         where: { utilisateurId: id },
         select: { fichierCle: true },
       });
-      await this.anonymiser(tx, id);
+      const empreintes = await empreintesDuCompteSanctionne(tx, this.chiffrement, id, compte);
+      await this.anonymiser(tx, id, empreintes);
       await tx.codeOtp.deleteMany({ where: { telephone: compte.telephone } });
       await this.jetons.fermerToutes(id, tx);
       await journaliser(tx, {
@@ -103,6 +109,18 @@ export class SuppressionService {
     });
     if (remboursements > 0) motifs.push('REMBOURSEMENT_EN_COURS');
     if (await attendVersement(tx, id)) motifs.push('VERSEMENT_EN_COURS');
+    const litiges = await tx.litige.count({
+      where: {
+        statut: StatutLitige.OUVERT,
+        deletedAt: null,
+        reservation: { OR: [{ clientId: id }, { loueurId: id }] },
+      },
+    });
+    if (litiges > 0) motifs.push('LITIGE_OUVERT');
+    const sanctions = await tx.sanction.count({
+      where: { utilisateurId: id, ...sanctionsActives(new Date()) },
+    });
+    if (sanctions > 0) motifs.push('COMPTE_SANCTIONNE');
     return motifs;
   }
 
@@ -117,7 +135,11 @@ export class SuppressionService {
     await tx.vehicule.updateMany({ where: { loueurId: id }, data: { adresse: null } });
   }
 
-  private async anonymiser(tx: Prisma.TransactionClient, id: string): Promise<void> {
+  private async anonymiser(
+    tx: Prisma.TransactionClient,
+    id: string,
+    empreintes: Prisma.UtilisateurUpdateInput,
+  ): Promise<void> {
     const deletedAt = new Date();
     await tx.utilisateur.update({
       where: { id },
@@ -131,6 +153,7 @@ export class SuppressionService {
         dateNaissance: null,
         datePermis: null,
         photoUrl: null,
+        ...empreintes,
         deletedAt,
       },
     });

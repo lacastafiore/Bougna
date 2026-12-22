@@ -111,6 +111,20 @@ export const useReservations = (etat: EtatReservation, connecte: boolean) =>
     gcTime: Infinity,
   });
 
+/** Locations d'un mois AAAA-MM, hors annulées et refusées. */
+export const useReservationsDuMois = (mois: string) =>
+  useQuery({
+    queryKey: [...CLE_RESERVATIONS, 'calendrier', mois],
+    queryFn: () => {
+      const debut = versInstant(`${mois}-01`, 0).toISOString();
+      const fin = versInstant(`${decalerMois(mois, 1)}-01`, 0).toISOString();
+      return api.appeler<ReponseResumeReservation[]>(
+        `/bookings/calendar?debut=${debut}&fin=${fin}`,
+      );
+    },
+    gcTime: Infinity,
+  });
+
 export const useReservation = (id: string, connecte: boolean) =>
   useQuery({
     queryKey: [...CLE_RESERVATIONS, 'detail', id],
@@ -120,7 +134,9 @@ export const useReservation = (id: string, connecte: boolean) =>
     // L'autre partie a pu agir depuis : la fiche est relue à chaque ouverture.
     staleTime: 0,
     refetchInterval: ({ state }) =>
-      state.data && attendAutrePartie(state.data) ? INTERROGATION_RESERVATION_MS : false,
+      state.data && attendAutrePartie(state.data, new Date())
+        ? INTERROGATION_RESERVATION_MS
+        : false,
   });
 
 /**
@@ -199,18 +215,5 @@ export function useAnnuler(reservationId: string) {
     mutationFn: (corps: { montantRembourseAttendu: number; motif?: string }) =>
       api.appeler<null>(`/bookings/${reservationId}/cancel`, { methode: 'POST', corps }),
     onSettled: () => actualiser(requetes),
-  });
-}
-
-/** US-LOU-05, côté client. */
-export function useConfirmerDepart(reservationId: string) {
-  const requetes = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      api.appeler<ReponseReservation>(`/bookings/${reservationId}/checkin`, {
-        methode: 'POST',
-        corps: {},
-      }),
-    onSettled: () => requetes.invalidateQueries({ queryKey: CLE_RESERVATIONS }),
   });
 }

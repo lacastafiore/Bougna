@@ -1,13 +1,15 @@
 'use client';
 
-import type {
-  ReponseDetailReservationAdmin,
-  StatutPaiement,
-  StatutRemboursement,
-  StatutReservation,
-  StatutVersement,
+import {
+  type ReponseDetailReservationAdmin,
+  Role,
+  type StatutPaiement,
+  type StatutRemboursement,
+  type StatutReservation,
+  type StatutVersement,
 } from '@bougna/shared';
 import { useMutation } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -43,8 +45,9 @@ import {
 import { messageErreur } from '@/outils/messages';
 import { telecharger } from '@/outils/telecharger';
 import { useFiltre } from '@/outils/useFiltre';
+import { EtatDesLieux } from './EtatDesLieux';
 
-/** Les litiges sont hors du MVP : aucun dossier ne peut avoir ce statut. */
+/** Sans EN_LITIGE : un litige ne change pas le statut de la réservation. */
 const STATUTS = [
   'TOUS',
   'EN_ATTENTE_PAIEMENT',
@@ -356,6 +359,29 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
           />
         ))}
       </Section>
+      {transaction.etatsDesLieux.map((etat) => (
+        <EtatDesLieux key={etat.type} etat={etat} />
+      ))}
+      {transaction.litiges.length > 0 && (
+        <Section titre={t('litige.titre')}>
+          <ol className="historique">
+            {transaction.litiges.map((litige) => (
+              <li key={litige.id}>
+                <b>{t(`litige.motifs.${litige.motif}`)}</b>
+                <small>
+                  {formaterInstant(litige.ouvertLe)} · {t(`litige.statuts.${litige.statut}`)}
+                </small>
+                {/* La finance sait qu'il existe ; seul l'administrateur ouvre le dossier. */}
+                {roles.includes(Role.ADMIN) && (
+                  <Link href={`/litiges?statut=${litige.statut}&dossier=${litige.id}`}>
+                    {t('litige.ouvrir')}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </Section>
+      )}
       <Section titre={t('kyc.historique')}>
         <ol className="historique">
           {transaction.historique.map(({ date, nouveauStatut, auteur, commentaire }) => (

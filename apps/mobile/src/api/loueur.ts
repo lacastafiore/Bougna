@@ -216,9 +216,9 @@ export const useNombreDemandes = (actif: boolean) =>
 type ActionReservation =
   | { action: 'accept' }
   | { action: 'refuse' | 'cancel'; motif: string }
-  | { action: 'checkin' | 'checkout'; etat: EtatDesLieuxSaisi };
+  | { action: 'checkout'; etat: EtatDesLieuxSaisi };
 
-/** Réponse à une demande, annulation, départ et retour (US-LOU-04 et 05). */
+/** Réponse à une demande, annulation et retour (US-LOU-04 et 05). Le départ est dans etat.ts. */
 export function useAgirReservation(id: string) {
   const requetes = useQueryClient();
   return useMutation({

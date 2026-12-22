@@ -2,7 +2,7 @@ import { type ReponseReservation, schemaAnnulation } from '@bougna/shared';
 import { useTranslation } from 'react-i18next';
 import { ErreurApi } from '@/api/erreurs';
 import { useAnnuler, useDecompte } from '@/api/location';
-import { BandeauErreur } from '@/composants/Bandeau';
+import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
 import { Champ } from '@/composants/Champ';
 import { EtatErreur, Squelette } from '@/composants/Etats';
@@ -66,16 +66,18 @@ export function AnnulerReservation({
       }
     >
       {data ? (
-        <Texte>
-          {impayee
-            ? t('reservation.renoncerTexte')
-            : data.montantRembourse > 0
+        impayee ? (
+          <Texte>{t('reservation.renoncerTexte')}</Texte>
+        ) : (
+          <Bandeau ton={data.remboursementPct < 100 ? 'attention' : 'info'}>
+            {data.montantRembourse > 0
               ? t('reservation.rendu', {
                   montant: formaterMontant(data.montantRembourse),
                   pct: data.remboursementPct,
                 })
               : t('reservation.nonRendu')}
-        </Texte>
+          </Bandeau>
+        )
       ) : decompte.error ? (
         <EtatErreur erreur={decompte.error} reessayer={() => void decompte.refetch()} />
       ) : (

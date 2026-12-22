@@ -21,6 +21,10 @@ import { HealthController } from './health/health.controller';
 import { EcheancesService } from './kyc/echeances.service';
 import { KycController } from './kyc/kyc.controller';
 import { KycService } from './kyc/kyc.service';
+import { AdminLitigesService } from './litiges/admin-litiges.service';
+import { AdminLitigesController, LitigesController } from './litiges/litiges.controller';
+import { AvertissementsService } from './litiges/avertissements.service';
+import { LitigesService } from './litiges/litiges.service';
 import { Messager, MessagerSimule } from './notifications/messager';
 import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationsService } from './notifications/notifications.service';
@@ -40,6 +44,7 @@ import {
   ReservationsController,
   ReservationsLoueurController,
 } from './reservations/reservations.controller';
+import { EtatsDesLieuxService } from './reservations/etats-des-lieux.service';
 import { ReservationsService } from './reservations/reservations.service';
 import { TraitementsService } from './reservations/traitements.service';
 import { StockageService } from './stockage/stockage.service';
@@ -158,16 +163,25 @@ class PaiementsModule {}
 class VersementsModule {}
 
 @Module({
-  imports: [VehiculesModule, PaiementsModule, VersementsModule],
+  imports: [UtilisateursModule, VehiculesModule, PaiementsModule, VersementsModule],
   controllers: [ReservationsController, ReservationsLoueurController, AdminReservationsController],
   providers: [
     ReservationsService,
+    EtatsDesLieuxService,
     AdminReservationsService,
     PresentationReservationService,
     TraitementsService,
   ],
+  exports: [ReservationsService, PresentationReservationService],
 })
 class ReservationsModule {}
+
+@Module({
+  imports: [UtilisateursModule, ReservationsModule],
+  controllers: [LitigesController, AdminLitigesController],
+  providers: [LitigesService, AdminLitigesService, AvertissementsService],
+})
+class LitigesModule {}
 
 @Module({
   imports: [AuthModule],
@@ -187,6 +201,7 @@ class SuppressionModule {}
     PaiementsModule,
     VersementsModule,
     ReservationsModule,
+    LitigesModule,
     SuppressionModule,
   ],
   controllers: [HealthController, ConfigController, ReglagesController, NotificationsController],

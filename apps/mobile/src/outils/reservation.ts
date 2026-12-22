@@ -22,6 +22,25 @@ export const TONS_RESERVATION: Record<StatutReservation, TonStatut> = {
   EN_LITIGE: 'erreur',
 };
 
+/** Impayée, une réservation s'ouvre directement sur le paiement. */
+export const adresseReservation = ({ id, statut }: Pick<ReponseReservation, 'id' | 'statut'>) => ({
+  pathname:
+    statut === 'EN_ATTENTE_PAIEMENT'
+      ? ('/reservations/[id]/paiement' as const)
+      : ('/reservations/[id]' as const),
+  params: { id },
+});
+
+export type Moment = 'en_cours' | 'a_venir' | 'passee';
+
+/** Couleur d'une location dans le calendrier du client. */
+export const momentDe = (statut: StatutReservation): Moment =>
+  statut === 'EN_COURS' || statut === 'EN_LITIGE'
+    ? 'en_cours'
+    : statut === 'TERMINEE'
+      ? 'passee'
+      : 'a_venir';
+
 /** Demande envoyée sur le téléphone, sans réponse de l'opérateur pour l'instant. */
 export const enAttenteOperateur = (statut: StatutPaiement | undefined): boolean =>
   statut === 'INITIE' || statut === 'EN_ATTENTE_CONFIRMATION';
@@ -33,15 +52,20 @@ export const estSansSuite = (statut: StatutReservation): boolean =>
 export const estAnnulable = (statut: StatutReservation): boolean =>
   ['EN_ATTENTE_PAIEMENT', 'EN_ATTENTE_LOUEUR', 'CONFIRMEE'].includes(statut);
 
-/** US-LOU-05 : chacun confirme la remise du véhicule, à partir du jour du départ. */
+/**
+ * US-LOU-05, à partir du jour du départ : le loueur remplit l'état des lieux, puis le
+ * client le contrôle. « attendue » : le client attend le loueur.
+ */
 export function remise(
   { statut, debut, etatsDesLieux, vuePar }: ReponseReservation,
   maintenant: Date,
-): 'non' | 'a_confirmer' | 'confirmee' {
+): 'non' | 'attendue' | 'a_confirmer' | 'confirmee' {
   if (statut !== 'CONFIRMEE' || jourLocal(maintenant) < jourLocal(debut)) return 'non';
-  const depart = etatsDesLieux.find(({ type }) => type === 'DEPART');
-  const faite = vuePar === 'client' ? depart?.confirmeClientLe : depart?.confirmeLoueurLe;
-  return faite ? 'confirmee' : 'a_confirmer';
+  const pret = etatsDesLieux.some(
+    ({ type, confirmeLoueurLe }) => type === 'DEPART' && confirmeLoueurLe !== null,
+  );
+  if (vuePar === 'client') return pret ? 'a_confirmer' : 'attendue';
+  return pret ? 'confirmee' : 'a_confirmer';
 }
 
 /** Temps restant pour répondre à une demande : « 3 h » ou « 12 min » ; null s'il est écoulé. */
@@ -91,10 +115,12 @@ export function lignesPolitique(politique: PolitiqueAnnulation): LignePolitique[
 }
 
 /** La suite vient d'ailleurs (opérateur, loueur ou client) : l'écran se tient à jour seul. */
-export const attendAutrePartie = ({
-  statut,
-  etatsDesLieux,
-}: Pick<ReponseReservation, 'statut' | 'etatsDesLieux'>): boolean =>
+export const attendAutrePartie = (
+  { statut, debut, litigeOuvert }: Pick<ReponseReservation, 'statut' | 'debut' | 'litigeOuvert'>,
+  maintenant: Date,
+): boolean =>
   statut === 'EN_ATTENTE_PAIEMENT' ||
   statut === 'EN_ATTENTE_LOUEUR' ||
-  (statut === 'CONFIRMEE' && etatsDesLieux.length > 0);
+  litigeOuvert ||
+  // Le jour du départ, l'état des lieux passe de l'un à l'autre.
+  (statut === 'CONFIRMEE' && jourLocal(maintenant) >= jourLocal(debut));

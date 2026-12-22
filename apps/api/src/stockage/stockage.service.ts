@@ -7,6 +7,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ENV, type Env } from '../config/env';
+import { adresseVueDeLAppareil } from './hote';
 
 const DUREE_LIEN_SECONDES = 5 * 60;
 
@@ -20,10 +21,15 @@ export class StockageService {
   private readonly s3: S3Client;
 
   constructor(@Inject(ENV) private readonly env: Env) {
-    this.s3 = new S3Client({
-      endpoint: env.S3_ENDPOINT,
-      region: env.S3_REGION,
-      credentials: { accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY },
+    this.s3 = this.ouvrir(env.S3_ENDPOINT);
+  }
+
+  private ouvrir(endpoint: string): S3Client {
+    const { S3_REGION: region, S3_ACCESS_KEY, S3_SECRET_KEY } = this.env;
+    return new S3Client({
+      endpoint,
+      region,
+      credentials: { accessKeyId: S3_ACCESS_KEY, secretAccessKey: S3_SECRET_KEY },
       forcePathStyle: true,
     });
   }
@@ -77,8 +83,10 @@ export class StockageService {
   }
 
   lienPrive(cle: string): Promise<string> {
+    const { S3_ENDPOINT } = this.env;
+    const adresse = adresseVueDeLAppareil(S3_ENDPOINT);
     return getSignedUrl(
-      this.s3,
+      adresse === S3_ENDPOINT ? this.s3 : this.ouvrir(adresse),
       new GetObjectCommand({ Bucket: this.env.S3_BUCKET_PRIVE, Key: cle }),
       { expiresIn: DUREE_LIEN_SECONDES },
     );

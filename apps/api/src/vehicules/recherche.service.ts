@@ -27,6 +27,7 @@ import { positionApproximative } from '../domaine/position';
 import { calculerPrix, type Prix } from '../domaine/prix';
 import type { Periode } from '../domaine/temps';
 import { Prisma } from '../generated/prisma/client';
+import { sanctionsActives } from '../litiges/sanctions';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { type Annonce, inclusAnnonce, reservationsActives } from './annonce';
@@ -53,11 +54,17 @@ const POSITION_APPROXIMATIVE = geographie(
  */
 const LISTE_BLOQUANTS = Prisma.raw(STATUTS_BLOQUANTS.map((statut) => `'${statut}'`).join(', '));
 
-const VISIBLE = {
-  deletedAt: null,
-  statut: StatutAnnonce.PUBLIEE,
-  loueur: { statutKyc: StatutKyc.VALIDE, deletedAt: null },
-} satisfies Prisma.VehiculeWhereInput;
+/** Mêmes conditions dans la requête de `chercher`. */
+const visible = () =>
+  ({
+    deletedAt: null,
+    statut: StatutAnnonce.PUBLIEE,
+    loueur: {
+      statutKyc: StatutKyc.VALIDE,
+      deletedAt: null,
+      sanctions: { none: sanctionsActives(new Date()) },
+    },
+  }) satisfies Prisma.VehiculeWhereInput;
 
 /** US-CLI-01 à 03 : ce que voit un visiteur, connecté ou non. */
 @Injectable()
@@ -114,6 +121,11 @@ export class RechercheService {
     const filtres = [
       sql`v.statut = 'PUBLIEE' AND v.deleted_at IS NULL`,
       sql`l.statut_kyc = 'VALIDE' AND l.deleted_at IS NULL`,
+      sql`NOT EXISTS (
+        SELECT 1 FROM sanction s
+        WHERE s.utilisateur_id = l.id AND s.type <> 'AVERTISSEMENT' AND s.levee_le IS NULL
+          AND (s.fin_le IS NULL OR s.fin_le > ${maintenant})
+      )`,
       sql`NOT EXISTS (
         SELECT 1 FROM reservation r
         WHERE r.vehicule_id = v.id AND r.deleted_at IS NULL
@@ -196,7 +208,7 @@ export class RechercheService {
   /** Sans adresse, ni immatriculation, ni position exacte (arbitrage ÉTAPE 4). */
   async consulter(id: string): Promise<ReponseFiche> {
     const annonce = await this.prisma.vehicule.findFirst({
-      where: { id, ...VISIBLE },
+      where: { id, ...visible() },
       include: { ...inclusAnnonce, loueur: { include: { loueurProfil: true } } },
     });
     if (!annonce) throw introuvable('Véhicule introuvable.');
@@ -292,7 +304,7 @@ export class RechercheService {
 
   private async trouver(id: string, tx: Prisma.TransactionClient = this.prisma): Promise<Annonce> {
     const annonce = await tx.vehicule.findFirst({
-      where: { id, ...VISIBLE },
+      where: { id, ...visible() },
       include: inclusAnnonce,
     });
     if (!annonce) throw introuvable('Véhicule introuvable.');

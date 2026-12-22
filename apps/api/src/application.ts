@@ -5,12 +5,14 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { tracer } from './commun/requete';
 import { ENV, type Env } from './config/env';
+import { retenirHote } from './stockage/hote';
 
 /** Réglages HTTP communs au démarrage et aux tests d'intégration. */
 export function configurer(app: NestExpressApplication): Env {
   const env = app.get<Env>(ENV);
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(tracer);
+  if (env.NODE_ENV === 'development') app.use(retenirHote);
   app.use(helmet());
   app.use(cookieParser());
   app.setGlobalPrefix(API_PREFIX.replace(/^\//, ''));

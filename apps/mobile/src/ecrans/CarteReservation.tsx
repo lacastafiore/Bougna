@@ -8,7 +8,13 @@ import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { formaterInstant, formaterPeriode } from '@/outils/dates';
 import { formaterMontant } from '@/outils/montants';
-import { estSansSuite, netLoueur, tempsRestant, TONS_RESERVATION } from '@/outils/reservation';
+import {
+  adresseReservation,
+  estSansSuite,
+  netLoueur,
+  tempsRestant,
+  TONS_RESERVATION,
+} from '@/outils/reservation';
 
 /**
  * CLI-05 et LOU-04 : une réservation de la liste. Impayée, elle ouvre directement le
@@ -32,13 +38,7 @@ export function CarteReservation({
       ? 'recues.revenuNet'
       : 'recues.recevrez';
   return (
-    <Link
-      href={{
-        pathname: aPayer ? '/reservations/[id]/paiement' : '/reservations/[id]',
-        params: { id: r.id },
-      }}
-      asChild
-    >
+    <Link href={adresseReservation(r)} asChild>
       <Pressable
         accessibilityRole="link"
         style={StyleSheet.flatten([styles.carte, !vertical && styles.horizontale])}
@@ -49,6 +49,7 @@ export function CarteReservation({
             ton={TONS_RESERVATION[r.statut]}
             texte={t(recue ? `recues.statuts.${r.statut}` : `reservations.statuts.${r.statut}`)}
           />
+          {r.litigeOuvert && <Badge ton="erreur" texte={t('litige.enCours')} />}
           <Texte variante="fort" numberOfLines={1}>
             {`${r.vehicule.marque} ${r.vehicule.modele} ${r.vehicule.annee}`}
           </Texte>

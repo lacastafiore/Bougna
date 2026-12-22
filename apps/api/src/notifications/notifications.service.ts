@@ -12,6 +12,8 @@ import { Messager } from './messager';
 
 export type Evenement =
   | 'KYC_VALIDE'
+  | 'ETAT_DES_LIEUX_PRET'
+  | 'ETAT_DES_LIEUX_A_CORRIGER'
   | 'KYC_REJETE'
   | 'KYC_SUSPENDU'
   | 'KYC_RETABLI'
@@ -46,7 +48,19 @@ export type Evenement =
   | 'VERSEMENT_EFFECTUE'
   | 'VERSEMENT_ECHOUE'
   | 'MOYEN_ENCAISSEMENT_MODIFIE'
-  | 'ALERTE_FINANCE';
+  | 'ALERTE_FINANCE'
+  | 'RETOUR_CONFIRME'
+  | 'LITIGE_OUVERT'
+  | 'LITIGE_MESSAGE'
+  | 'LITIGE_MESSAGE_BOUGNA'
+  | 'LITIGE_CLOS'
+  | 'LITIGE_A_TRAITER'
+  | 'SANCTION_AVERTISSEMENT'
+  | 'SANCTION_SUSPENSION'
+  | 'SANCTION_SUSPENSION_AUTO'
+  | 'SANCTION_EXCLUSION'
+  | 'AVERTISSEMENT_RETIRE'
+  | 'SANCTION_LEVEE';
 
 /** Arguments de notifier(), à garder jusqu'à la fin de la transaction. */
 export type Message = [
@@ -110,12 +124,25 @@ export class NotificationsService {
   }
 
   /** Prévient l'équipe finance et les administrateurs qu'une opération est à reprendre. */
-  async alerterFinance(variables: { operation: string; identifiant: string }): Promise<void> {
+  alerterFinance(variables: { operation: string; identifiant: string }): Promise<void> {
+    return this.alerter([Role.FINANCE, Role.ADMIN], 'ALERTE_FINANCE', variables);
+  }
+
+  /** Un litige attend un médiateur. */
+  alerterAdministrateurs(variables: { reference: string }): Promise<void> {
+    return this.alerter([Role.ADMIN], 'LITIGE_A_TRAITER', variables);
+  }
+
+  private async alerter(
+    roles: Role[],
+    evenement: Evenement,
+    variables: Record<string, string>,
+  ): Promise<void> {
     const agents = await this.prisma.utilisateur.findMany({
-      where: { deletedAt: null, roles: { some: { role: { in: [Role.FINANCE, Role.ADMIN] } } } },
+      where: { deletedAt: null, roles: { some: { role: { in: roles } } } },
       select: { id: true },
     });
-    for (const { id } of agents) await this.notifier(id, 'ALERTE_FINANCE', variables);
+    for (const { id } of agents) await this.notifier(id, evenement, variables);
   }
 
   /** Chaque événement est enregistré une fois par canal : la liste suit le canal push. */

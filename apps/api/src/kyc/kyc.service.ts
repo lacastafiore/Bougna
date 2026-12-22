@@ -17,6 +17,7 @@ import type { Prisma } from '../generated/prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsService } from '../utilisateurs/documents.service';
+import { suspensionKyc } from './suspension';
 
 const pieceIdentite = {
   where: { type: TypeDocument.PIECE_IDENTITE, deletedAt: null },
@@ -94,7 +95,7 @@ export class KycService {
       const ancien = dossier.statutKyc;
       const activer =
         ancien === StatutKyc.EN_ATTENTE ||
-        (ancien === StatutKyc.SUSPENDU && (await this.estSuspenduParExpiration(tx, id)));
+        (ancien === StatutKyc.SUSPENDU && (await suspensionKyc(tx, id))?.auteurId === null);
       await this.deciderDocument(tx, dossier, documentId, StatutDocument.VALIDE, agent);
       if (activer) await this.changerStatut(tx, dossier, StatutKyc.VALIDE, agent);
       return activer;
@@ -194,18 +195,6 @@ export class KycService {
       throw conflit('DOCUMENT_REMPLACE', 'Le document a été remplacé. Rouvrez le dossier.');
     }
     await this.documents.decider(tx, document, statut, agent, motif);
-  }
-
-  /** Une suspension sans auteur vient du contrôle automatique des échéances. */
-  private async estSuspenduParExpiration(
-    tx: Prisma.TransactionClient,
-    utilisateurId: string,
-  ): Promise<boolean> {
-    const derniere = await tx.historiqueStatut.findFirst({
-      where: { entite: 'UTILISATEUR_KYC', entiteId: utilisateurId },
-      orderBy: { date: 'desc' },
-    });
-    return derniere?.nouveauStatut === StatutKyc.SUSPENDU && derniere.auteurId === null;
   }
 
   private async trouver(tx: Prisma.TransactionClient, id: string): Promise<Dossier> {

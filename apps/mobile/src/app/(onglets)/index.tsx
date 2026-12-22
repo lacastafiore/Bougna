@@ -14,6 +14,7 @@ import { Logo } from '@/composants/Logo';
 import { Texte } from '@/composants/Texte';
 import { CarteVehicule } from '@/ecrans/CarteVehicule';
 import { ChampsRecherche } from '@/ecrans/ChampsRecherche';
+import { Sanctions } from '@/ecrans/Sanctions';
 import type { Criteres } from '@/outils/criteres';
 import { useFormat } from '@/outils/ecran';
 import { modifierRecherche, nommerLieu, useRecherche } from '@/outils/recherche';
@@ -43,6 +44,7 @@ export default function Accueil() {
         </Texte>
         <Texte variante="titre">{t('accueil.question')}</Texte>
       </View>
+      <Sanctions />
       {criteres && regles ? (
         <>
           <Carte>

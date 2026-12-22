@@ -4,16 +4,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReservations, useReservationsAJour } from '@/api/location';
 import { useSession } from '@/api/session';
+import { Bascule } from '@/composants/Bascule';
 import { Bouton } from '@/composants/Bouton';
 import { Ecran } from '@/composants/Ecran';
 import { EcranListe } from '@/composants/EcranListe';
 import { EtatVide } from '@/composants/Etats';
 import { Puces } from '@/composants/Puces';
 import { Texte } from '@/composants/Texte';
+import { CalendrierReservations } from '@/ecrans/CalendrierReservations';
 import { CarteReservation } from '@/ecrans/CarteReservation';
 import { ReservationsRecues } from '@/ecrans/ReservationsRecues';
 import { seConnecter } from '@/outils/memoire';
 
+const VUES = ['liste', 'calendrier'] as const;
 const ONGLETS = [
   'a_venir',
   'en_cours',
@@ -32,6 +35,7 @@ function MesReservations() {
   const { t } = useTranslation();
   const router = useRouter();
   const connecte = useSession((s) => s.statut === 'connecte');
+  const [vue, setVue] = useState<(typeof VUES)[number]>('liste');
   const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>('a_venir');
   useReservationsAJour();
   const requete = useReservations(onglet, connecte);
@@ -53,6 +57,25 @@ function MesReservations() {
       </Ecran>
     );
   }
+  const entete = (
+    <>
+      <Texte variante="titre">{t('reservations.titre')}</Texte>
+      <Bascule
+        titre={t('reservations.vue')}
+        options={VUES.map((valeur) => ({ valeur, libelle: t(`reservations.vues.${valeur}`) }))}
+        valeur={vue}
+        onChange={setVue}
+      />
+    </>
+  );
+  if (vue === 'calendrier') {
+    return (
+      <Ecran largeur={1000}>
+        {entete}
+        <CalendrierReservations />
+      </Ecran>
+    );
+  }
   const aVenir = onglet === 'a_venir';
   return (
     <EcranListe
@@ -67,7 +90,7 @@ function MesReservations() {
       )}
       entete={
         <>
-          <Texte variante="titre">{t('reservations.titre')}</Texte>
+          {entete}
           <Puces
             defilant
             titre={t('reservations.titre')}

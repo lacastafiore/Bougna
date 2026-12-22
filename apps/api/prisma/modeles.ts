@@ -201,6 +201,18 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
       "Bonjour {prenom}, vous avez annulé la réservation {reference}. C'est votre annulation n° {nombre} ; votre compte est suspendu à partir de {seuil}.",
   },
   {
+    evenement: 'ETAT_DES_LIEUX_PRET',
+    titre: 'Contrôlez le véhicule',
+    contenu:
+      "Bonjour {prenom}, l'état des lieux de {vehicule} ({reference}) est prêt. Vérifiez chaque point avec le loueur avant de l'accepter.",
+  },
+  {
+    evenement: 'ETAT_DES_LIEUX_A_CORRIGER',
+    titre: 'État des lieux à corriger',
+    contenu:
+      "Bonjour {prenom}, le client demande une correction de l'état des lieux de {vehicule} ({reference}). Motif : {motif}.",
+  },
+  {
     evenement: 'VERSEMENT_EFFECTUE',
     titre: 'Versement effectué',
     contenu: 'Bonjour {prenom}, {montant} ont été versés sur votre compte {numero}.',
@@ -222,6 +234,76 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
     titre: 'Opération à traiter',
     contenu:
       '{operation} demande votre attention (identifiant {identifiant}). Ouvrez le back-office.',
+  },
+  {
+    evenement: 'RETOUR_CONFIRME',
+    titre: 'Retour du véhicule confirmé',
+    contenu:
+      "Bonjour {prenom}, le loueur a confirmé le retour de {vehicule} ({reference}). Un problème ? Vous pouvez le signaler jusqu'à ce soir depuis votre réservation.",
+  },
+  {
+    evenement: 'LITIGE_OUVERT',
+    titre: 'Un problème est signalé',
+    contenu:
+      "Bonjour {prenom}, l'autre partie a signalé un problème sur la location {reference} ({vehicule}). Lisez-le et répondez depuis la réservation.",
+  },
+  {
+    evenement: 'LITIGE_MESSAGE',
+    titre: 'Nouveau message sur un litige',
+    contenu:
+      "Bonjour {prenom}, l'autre partie a écrit au sujet de la location {reference} ({vehicule}).",
+  },
+  {
+    evenement: 'LITIGE_MESSAGE_BOUGNA',
+    titre: 'Bougna vous a écrit',
+    contenu:
+      'Bonjour {prenom}, Bougna a écrit un message sur le litige de la location {reference} ({vehicule}).',
+  },
+  {
+    evenement: 'LITIGE_CLOS',
+    titre: 'Le litige est clos',
+    contenu:
+      'Bonjour {prenom}, le litige de la location {reference} ({vehicule}) est clos. Conclusion : {conclusion}',
+  },
+  {
+    evenement: 'LITIGE_A_TRAITER',
+    titre: 'Un litige est ouvert',
+    contenu: 'Un litige est ouvert sur la location {reference}. Ouvrez le back-office.',
+  },
+  {
+    evenement: 'SANCTION_AVERTISSEMENT',
+    titre: 'Avertissement de Bougna',
+    contenu:
+      'Bonjour {prenom}, vous recevez un avertissement après le litige de la location {reference}. Motif : {motif}. Vous en avez {nombre} : à {seuil}, votre compte est suspendu. Pour en parler, contactez Bougna depuis votre profil.',
+  },
+  {
+    evenement: 'AVERTISSEMENT_RETIRE',
+    titre: 'Avertissement retiré',
+    contenu:
+      'Bonjour {prenom}, vos dernières locations se sont bien passées : votre avertissement est retiré. Motif de départ : {motif}.',
+  },
+  {
+    evenement: 'SANCTION_SUSPENSION_AUTO',
+    titre: 'Votre compte est suspendu',
+    contenu:
+      'Bonjour {prenom}, votre compte est suspendu après {nombre} avertissements. Dernier motif : {motif}. Seul Bougna peut le rétablir : contactez-nous depuis votre profil. Vos locations en cours continuent.',
+  },
+  {
+    evenement: 'SANCTION_SUSPENSION',
+    titre: 'Votre compte est suspendu',
+    contenu:
+      "Bonjour {prenom}, votre compte est suspendu jusqu'au {date}, après le litige de la location {reference}. Motif : {motif}. Vos locations en cours continuent.",
+  },
+  {
+    evenement: 'SANCTION_EXCLUSION',
+    titre: 'Votre compte est exclu',
+    contenu:
+      'Bonjour {prenom}, vous ne pouvez plus louer ni proposer de véhicule sur Bougna, après le litige de la location {reference}. Motif : {motif}. Vos locations en cours continuent.',
+  },
+  {
+    evenement: 'SANCTION_LEVEE',
+    titre: 'Votre sanction est levée',
+    contenu: 'Bonjour {prenom}, la sanction sur votre compte est levée.',
   },
 ];
 

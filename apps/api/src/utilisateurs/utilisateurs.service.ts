@@ -12,6 +12,8 @@ import { depuisJour, versJour } from '../commun/dates';
 import { conflit, invalide } from '../commun/erreurs';
 import { journaliser } from '../commun/tracabilite';
 import { jourLocal } from '../domaine/temps';
+import { locationsRestantes, sanctionsAffichees } from '../litiges/sanctions';
+import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Statuts pour lesquels l'identité a été, ou va être, comparée à la pièce déposée. */
@@ -19,7 +21,10 @@ const IDENTITE_FIGEE: StatutKyc[] = [StatutKyc.EN_ATTENTE, StatutKyc.VALIDE, Sta
 
 @Injectable()
 export class UtilisateursService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly parametres: ParametresService,
+  ) {}
 
   async lire(id: string): Promise<ReponseMoi> {
     const u = await this.prisma.utilisateur.findUniqueOrThrow({
@@ -31,8 +36,19 @@ export class UtilisateursService {
           select: { id: true },
           take: 1,
         },
+        sanctions: { where: sanctionsAffichees(new Date()), orderBy: { createdAt: 'desc' } },
       },
     });
+    const seuil = (await this.parametres.lire())['sanction.locations_pour_retrait'];
+    const sanctions = await Promise.all(
+      u.sanctions.map(async (sanction) => ({
+        id: sanction.id,
+        type: sanction.type,
+        motif: sanction.motif,
+        finLe: sanction.finLe?.toISOString() ?? null,
+        locationsRestantes: await locationsRestantes(this.prisma, sanction, seuil),
+      })),
+    );
     return {
       id: u.id,
       prenom: u.prenom,
@@ -44,6 +60,8 @@ export class UtilisateursService {
       dateNaissance: versJour(u.dateNaissance),
       datePermis: versJour(u.datePermis),
       photoPermisDeposee: u.documents.length > 0,
+      // Déjà racheté, l'avertissement disparaît sans attendre le traitement automatique.
+      sanctions: sanctions.filter((sanction) => sanction.locationsRestantes !== 0),
     };
   }
 

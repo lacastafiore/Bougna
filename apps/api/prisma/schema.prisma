@@ -197,6 +197,33 @@ enum EntiteHistorisee {
   PAIEMENT
   REMBOURSEMENT
   VERSEMENT
+  LITIGE
+}
+
+enum MotifLitige {
+  DEGAT
+  PANNE
+  NON_CONFORME
+  RETARD
+  CAUTION
+  COMPORTEMENT
+  AUTRE
+}
+
+enum StatutLitige {
+  OUVERT
+  CLOS
+}
+
+enum IssueLitige {
+  ACCORD
+  SANS_ACCORD
+}
+
+enum TypeSanction {
+  AVERTISSEMENT
+  SUSPENSION
+  EXCLUSION
 }
 
 enum ObjetOtp {
@@ -227,7 +254,14 @@ model Utilisateur {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt          DateTime? @map("deleted_at") @db.Timestamptz
+  /// Compte supprimé alors qu'il portait une sanction : de quoi le reconnaître s'il revient
+  empreinteTelephone String?   @map("empreinte_telephone")
+  empreinteEmail     String?   @map("empreinte_email")
+  /// Compte supprimé : nouveau compte de la même personne, qui porte ses sanctions
+  compteSuivantId    String?   @map("compte_suivant_id") @db.Uuid
 
+  compteSuivant          Utilisateur?              @relation("RetourCompte", fields: [compteSuivantId], references: [id])
+  comptesPrecedents      Utilisateur[]             @relation("RetourCompte")
   roles                  UtilisateurRole[]
   loueurProfil           LoueurProfil?
   documents              DocumentKyc[]             @relation("DocumentProprietaire")
@@ -236,6 +270,7 @@ model Utilisateur {
   reservationsClient     Reservation[]             @relation("ReservationClient")
   reservationsLoueur     Reservation[]             @relation("ReservationLoueur")
   reservationHistoriques ReservationHistorique[]
+  photosEtatDesLieux     EtatDesLieuxPhoto[]
   moyensEncaissement     MoyenEncaissement[]
   versements             Versement[]               @relation("VersementLoueur")
   versementsDeclenches   Versement[]               @relation("VersementDeclencheur")
@@ -247,7 +282,16 @@ model Utilisateur {
   parametresModifies     Parametre[]
   journalAudit           JournalAudit[]
   historiqueStatuts      HistoriqueStatut[]
+  litiges                Litige[]
+  litigeMessages         LitigeMessage[]
+  litigePhotos           LitigePhoto[]
+  sanctions              Sanction[]                @relation("SanctionUtilisateur")
+  sanctionsPrononcees    Sanction[]                @relation("SanctionAgent")
+  sanctionsLevees        Sanction[]                @relation("SanctionLevee")
 
+  @@index([empreinteTelephone])
+  @@index([empreinteEmail])
+  @@index([compteSuivantId])
   @@map("utilisateur")
 }
 
@@ -530,6 +574,7 @@ model Reservation {
   etatsDesLieux EtatDesLieux[]
   paiements     Paiement[]
   versement     VersementReservation?
+  litiges       Litige[]
 
   @@index([clientId, statut])
   @@index([loueurId, statut])
@@ -555,26 +600,142 @@ model ReservationHistorique {
   @@map("reservation_historique")
 }
 
-/// Au MVP : confirmation de départ (client + loueur) et de retour,
-/// kilométrage et carburant facultatifs. Photos en V1.1.
+/// Départ : rempli par le loueur, puis accepté par le client, ce qui démarre la
+/// location. Retour : confirmé par le loueur seul.
 model EtatDesLieux {
-  id               String           @id @default(uuid(7)) @db.Uuid
-  reservationId    String           @map("reservation_id") @db.Uuid
-  type             TypeEtatDesLieux
-  kilometrage      Int?
+  id                 String           @id @default(uuid(7)) @db.Uuid
+  reservationId      String           @map("reservation_id") @db.Uuid
+  type               TypeEtatDesLieux
+  kilometrage        Int?
   /// Pourcentage de 0 à 100
-  niveauCarburant  Int?             @map("niveau_carburant")
-  remarques        String?
-  confirmeClientLe DateTime?        @map("confirme_client_le") @db.Timestamptz
-  confirmeLoueurLe DateTime?        @map("confirme_loueur_le") @db.Timestamptz
-  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz
+  niveauCarburant    Int?             @map("niveau_carburant")
+  /// Kilométrage au compteur de la prochaine vidange
+  prochaineVidangeKm Int?             @map("prochaine_vidange_km")
+  /// Points contrôlés, figés avec leur libellé (schemaControle)
+  controles          Json             @default("[]")
+  /// Défauts de carrosserie signalés par le loueur
+  defauts            Boolean?
+  remarques          String?
+  remarquesClient    String?          @map("remarques_client")
+  demandeCorrection  String?          @map("demande_correction")
+  confirmeClientLe   DateTime?        @map("confirme_client_le") @db.Timestamptz
+  confirmeLoueurLe   DateTime?        @map("confirme_loueur_le") @db.Timestamptz
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime?        @map("deleted_at") @db.Timestamptz
 
   reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
 
+  photos EtatDesLieuxPhoto[]
+
   @@unique([reservationId, type])
   @@map("etat_des_lieux")
+}
+
+/// Preuve de l'état du véhicule, dans le bucket privé. Heure de réception = created_at.
+model EtatDesLieuxPhoto {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  etatDesLieuxId String    @map("etat_des_lieux_id") @db.Uuid
+  auteurId       String    @map("auteur_id") @db.Uuid
+  /// Clé de l'objet dans le bucket privé
+  cle            String
+  legende        String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+
+  etatDesLieux EtatDesLieux @relation(fields: [etatDesLieuxId], references: [id], onDelete: Cascade)
+  auteur       Utilisateur  @relation(fields: [auteurId], references: [id])
+
+  @@index([etatDesLieuxId])
+  @@map("etat_des_lieux_photo")
+}
+
+// ─────────────────────────────── Litiges ───────────────────────────────
+
+/// Désaccord entre le client et le loueur. Bougna en garde la trace et sert de
+/// médiateur ; aucun effet sur la réservation, ni sur l'argent.
+model Litige {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  reservationId String       @map("reservation_id") @db.Uuid
+  auteurId      String       @map("auteur_id") @db.Uuid
+  motif         MotifLitige
+  statut        StatutLitige @default(OUVERT)
+  /// Constatée par l'administrateur à la clôture, avec la conclusion lue par les deux parties
+  issue         IssueLitige?
+  conclusion    String?
+  closLe        DateTime?    @map("clos_le") @db.Timestamptz
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime?    @map("deleted_at") @db.Timestamptz
+
+  reservation Reservation     @relation(fields: [reservationId], references: [id])
+  auteur      Utilisateur     @relation(fields: [auteurId], references: [id])
+  messages    LitigeMessage[]
+  photos      LitigePhoto[]
+  sanctions   Sanction[]
+
+  @@index([reservationId])
+  @@index([statut, createdAt])
+  @@map("litige")
+}
+
+/// Le premier message décrit le problème. Rien ne se modifie, ni ne s'efface.
+model LitigeMessage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  litigeId  String   @map("litige_id") @db.Uuid
+  auteurId  String   @map("auteur_id") @db.Uuid
+  texte     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  litige Litige      @relation(fields: [litigeId], references: [id], onDelete: Cascade)
+  auteur Utilisateur @relation(fields: [auteurId], references: [id])
+
+  @@index([litigeId])
+  @@map("litige_message")
+}
+
+model LitigePhoto {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  litigeId  String   @map("litige_id") @db.Uuid
+  auteurId  String   @map("auteur_id") @db.Uuid
+  /// Clé de l'objet dans le bucket privé
+  cle       String
+  legende   String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  litige Litige      @relation(fields: [litigeId], references: [id], onDelete: Cascade)
+  auteur Utilisateur @relation(fields: [auteurId], references: [id])
+
+  @@index([litigeId])
+  @@map("litige_photo")
+}
+
+/// Décidée par l'administrateur seul. Suspension et exclusion bloquent les nouvelles
+/// locations et cachent les annonces, jusqu'à leur fin ou leur levée.
+model Sanction {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  litigeId      String       @map("litige_id") @db.Uuid
+  utilisateurId String       @map("utilisateur_id") @db.Uuid
+  type          TypeSanction
+  motif         String
+  /// Pour une suspension seulement (CHECK) ; vide si elle est automatique
+  finLe         DateTime?    @map("fin_le") @db.Timestamptz
+  agentId       String       @map("agent_id") @db.Uuid
+  leveeLe       DateTime?    @map("levee_le") @db.Timestamptz
+  leveeParId    String?      @map("levee_par_id") @db.Uuid
+  motifLevee    String?      @map("motif_levee")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  litige      Litige       @relation(fields: [litigeId], references: [id])
+  utilisateur Utilisateur  @relation("SanctionUtilisateur", fields: [utilisateurId], references: [id])
+  agent       Utilisateur  @relation("SanctionAgent", fields: [agentId], references: [id])
+  leveePar    Utilisateur? @relation("SanctionLevee", fields: [leveeParId], references: [id])
+
+  @@index([utilisateurId])
+  @@index([litigeId])
+  @@map("sanction")
 }
 
 // ─────────────────────────────── Paiements ───────────────────────────────

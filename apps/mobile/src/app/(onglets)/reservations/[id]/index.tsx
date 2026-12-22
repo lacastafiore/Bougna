@@ -3,7 +3,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking } from 'react-native';
-import { useConfirmerDepart, useReservation, useReservationsAJour } from '@/api/location';
+import { useReservation, useReservationsAJour } from '@/api/location';
 import { useSession } from '@/api/session';
 import { Badge } from '@/composants/Badge';
 import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
@@ -11,16 +11,17 @@ import { Bouton } from '@/composants/Bouton';
 import { Carte, DeuxColonnes, Ligne } from '@/composants/Carte';
 import { Ecran } from '@/composants/Ecran';
 import { EtatErreur, Squelette } from '@/composants/Etats';
-import { Feuille } from '@/composants/Feuille';
 import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { AnnulerReservation } from '@/ecrans/AnnulerReservation';
+import { CarteEtats } from '@/ecrans/Etat';
+import { CarteLitige } from '@/ecrans/Litige';
 import { Politique, Prix } from '@/ecrans/Prix';
 import { ReservationLoueur } from '@/ecrans/ReservationLoueur';
 import { formaterInstant } from '@/outils/dates';
-import { annoncer } from '@/outils/memoire';
 import { formaterMontant } from '@/outils/montants';
 import { chercherAutre } from '@/outils/recherche';
+import { trouverEtat } from '@/outils/etat';
 import {
   estAnnulable,
   estSansSuite,
@@ -114,6 +115,8 @@ function Detail({ reservation: r }: { reservation: ReponseReservation }) {
               />
             )}
           </Carte>
+          <CarteEtats reservation={r} />
+          <CarteLitige reservation={r} />
           <Carte titre={t('reservation.loueur')}>
             <Texte variante="fort">{contact.nom}</Texte>
             {telephone ? (
@@ -175,20 +178,23 @@ function Detail({ reservation: r }: { reservation: ReponseReservation }) {
 function Suivi({ reservation: r }: { reservation: ReponseReservation }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const [confirmer, setConfirmer] = useState(false);
+  const depart = trouverEtat(r, 'DEPART');
   const etatRemise = remise(r, new Date());
   const rendu = remboursement(r);
   const sansReponse = r.statut === 'EXPIREE' && r.reponseLoueurAvant !== null;
+  const explication = t(`reservation.explications.${sansReponse ? 'SANS_REPONSE' : r.statut}`, {
+    heure: r.expireLe ? formaterInstant(r.expireLe) : '',
+    date: r.reponseLoueurAvant ? formaterInstant(r.reponseLoueurAvant) : '',
+  });
   return (
     <Carte>
       <Badge ton={TONS_RESERVATION[r.statut]} texte={t(`reservations.statuts.${r.statut}`)} />
       <Texte variante="petit">{t('reservation.reference', { reference: r.reference })}</Texte>
-      <Texte>
-        {t(`reservation.explications.${sansReponse ? 'SANS_REPONSE' : r.statut}`, {
-          heure: r.expireLe ? formaterInstant(r.expireLe) : '',
-          date: r.reponseLoueurAvant ? formaterInstant(r.reponseLoueurAvant) : '',
-        })}
-      </Texte>
+      {r.statut === 'EN_ATTENTE_PAIEMENT' ? (
+        <Bandeau ton="attention">{explication}</Bandeau>
+      ) : (
+        <Texte>{explication}</Texte>
+      )}
       {r.motifAnnulation !== null && (
         <Texte>{t('reservation.motif', { motif: r.motifAnnulation })}</Texte>
       )}
@@ -208,9 +214,27 @@ function Suivi({ reservation: r }: { reservation: ReponseReservation }) {
         />
       )}
       {etatRemise === 'a_confirmer' && (
-        <Bouton titre={t('reservation.remise')} onPress={() => setConfirmer(true)} />
+        <>
+          <Bandeau ton="attention" titre={t('reservation.remisePrete')}>
+            {t('reservation.remisePreteTexte')}
+          </Bandeau>
+          <Bouton
+            titre={t('reservation.remise')}
+            onPress={() =>
+              router.push({ pathname: '/reservations/[id]/etat', params: { id: r.id } })
+            }
+          />
+        </>
       )}
-      {etatRemise === 'confirmee' && <Bandeau ton="info">{t('reservation.remiseFaite')}</Bandeau>}
+      {etatRemise === 'attendue' && (
+        <Bandeau ton="info">
+          {t(
+            depart?.demandeCorrection
+              ? 'reservation.remiseACorriger'
+              : 'reservation.remiseAttendue',
+          )}
+        </Bandeau>
+      )}
       {estSansSuite(r.statut) && (
         <Bouton
           titre={t('reservation.autre')}
@@ -220,38 +244,6 @@ function Suivi({ reservation: r }: { reservation: ReponseReservation }) {
           }}
         />
       )}
-      {confirmer && <ConfirmerRemise id={r.id} onFermer={() => setConfirmer(false)} />}
     </Carte>
-  );
-}
-
-function ConfirmerRemise({ id, onFermer }: { id: string; onFermer: () => void }) {
-  const { t } = useTranslation();
-  const depart = useConfirmerDepart(id);
-  return (
-    <Feuille
-      titre={t('reservation.remiseTitre')}
-      onFermer={onFermer}
-      pied={
-        <>
-          <BandeauErreur erreur={depart.error} />
-          <Bouton
-            titre={t('reservation.remise')}
-            enCours={depart.isPending}
-            onPress={() =>
-              depart.mutate(undefined, {
-                onSuccess: () => {
-                  annoncer(t('reservation.remiseEnvoyee'));
-                  onFermer();
-                },
-              })
-            }
-          />
-          <Bouton genre="lien" titre={t('commun.fermer')} onPress={onFermer} />
-        </>
-      }
-    >
-      <Texte>{t('reservation.remiseTexte')}</Texte>
-    </Feuille>
   );
 }

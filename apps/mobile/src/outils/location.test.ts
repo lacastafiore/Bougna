@@ -19,10 +19,18 @@ import {
   controlerPeriode,
   creerPeriode,
   estJourOccupe,
+  periodeDesJours,
   periodeParDefaut,
   regrouperTarifs,
+  trancheEntamee,
 } from './periode';
-import { lignesPolitique, remboursement, remise } from './reservation';
+import {
+  adresseReservation,
+  lignesPolitique,
+  momentDe,
+  remboursement,
+  remise,
+} from './reservation';
 
 const regles = { dureeMinHeures: 24, dureeMaxJours: 30, prevenanceMinutes: 180 };
 
@@ -135,17 +143,13 @@ describe('réservation', () => {
   it('ouvre la remise le jour du départ', () => {
     const jourJ = new Date('2026-07-30T23:00:00.000Z');
     expect(remise(reservation({}), new Date('2026-07-30T22:59:00.000Z'))).toBe('non');
-    expect(remise(reservation({}), jourJ)).toBe('a_confirmer');
+    expect(remise(reservation({}), jourJ)).toBe('attendue');
     expect(remise(reservation({ statut: 'EN_COURS' }), jourJ)).toBe('non');
     const depart = {
-      type: 'DEPART' as const,
-      kilometrage: null,
-      niveauCarburant: null,
-      remarques: null,
-      confirmeClientLe: '2026-07-31T08:00:00.000Z',
-      confirmeLoueurLe: null,
-    };
-    expect(remise(reservation({ etatsDesLieux: [depart] }), jourJ)).toBe('confirmee');
+      type: 'DEPART',
+      confirmeLoueurLe: '2026-07-31T08:00:00.000Z',
+    } as ReponseReservation['etatsDesLieux'][number];
+    expect(remise(reservation({ etatsDesLieux: [depart] }), jourJ)).toBe('a_confirmer');
   });
 
   it('annonce le remboursement, paiement tardif compris', () => {
@@ -191,4 +195,49 @@ describe('refus expliqués', () => {
     expect(refus('PERIODE_INVALIDE', {})).toBe('Message API.');
     expect(refus('PERIODE_INVALIDE', { motifs: ['NOUVEAU_MOTIF'] })).toBe('Message API.');
   });
+});
+
+describe('jours choisis dans le calendrier du client', () => {
+  const regles = { dureeMinHeures: 24, dureeMaxJours: 30, prevenanceMinutes: 120 };
+  const midi = new Date('2027-03-10T11:00:00Z');
+  const jours = (premier: string, dernier = premier) =>
+    periodeDesJours({ premier, dernier }, midi, regles);
+
+  it('un seul jour va jusqu’au lendemain, plusieurs jusqu’au dernier', () => {
+    expect(jours('2027-03-12')).toEqual(creerPeriode(['2027-03-12', 9], ['2027-03-13', 9]));
+    expect(jours('2027-03-12', '2027-03-15')).toEqual(
+      creerPeriode(['2027-03-12', 9], ['2027-03-15', 9]),
+    );
+  });
+  it('le jour même, part à la première heure possible', () => {
+    expect(jours('2027-03-10')).toEqual(creerPeriode(['2027-03-10', 14], ['2027-03-11', 14]));
+    const soir = new Date('2027-03-10T21:30:00Z');
+    expect(
+      periodeDesJours({ premier: '2027-03-10', dernier: '2027-03-10' }, soir, regles),
+    ).toBeNull();
+  });
+});
+
+describe('tranche de 24 h entamée', () => {
+  it('25 h : 2 jours facturés, 1 seul en rendant le véhicule une heure plus tôt', () => {
+    expect(trancheEntamee(creerPeriode(['2026-12-22', 9], ['2026-12-23', 10]))).toEqual({
+      heures: 25,
+      nbJours: 2,
+      joursPleins: 1,
+      retourPlein: creerPeriode(['2026-12-22', 9], ['2026-12-23', 9]).fin,
+    });
+  });
+  it('rien à signaler pour 24 h ou 48 h', () => {
+    expect(trancheEntamee(creerPeriode(['2026-12-22', 9], ['2026-12-23', 9]))).toBeNull();
+    expect(trancheEntamee(creerPeriode(['2026-12-22', 9], ['2026-12-24', 9]))).toBeNull();
+  });
+});
+
+it('classe chaque réservation dans le calendrier', () => {
+  expect(momentDe('EN_COURS')).toBe('en_cours');
+  expect(momentDe('TERMINEE')).toBe('passee');
+  expect(momentDe('EN_ATTENTE_PAIEMENT')).toBe('a_venir');
+  expect(adresseReservation({ id: 'x', statut: 'EN_ATTENTE_PAIEMENT' }).pathname).toContain(
+    'paiement',
+  );
 });

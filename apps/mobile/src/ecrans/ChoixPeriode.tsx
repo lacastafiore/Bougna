@@ -10,18 +10,20 @@ import { EnTeteMois, GrilleMois } from '@/composants/Mois';
 import { Texte } from '@/composants/Texte';
 import {
   formaterHeure,
+  formaterInstant,
   formaterJour,
   formaterJourComplet,
   heureLocale,
   jourLocal,
 } from '@/outils/dates';
-import { expliquerPeriode } from '@/outils/messages';
+import { expliquerPeriode, nommerJours } from '@/outils/messages';
 import {
   controlerPeriode,
   creerPeriode,
   estJourOccupe,
   type Periode,
   type ReglesPeriode,
+  trancheEntamee,
 } from '@/outils/periode';
 
 const HEURES = Array.from({ length: 24 }, (_, heure) => heure);
@@ -60,6 +62,7 @@ export function ChoixPeriode({
   };
   const choix = fin === null ? null : creerPeriode([debut, heureDebut], [fin, heureFin]);
   const motifs = choix ? controlerPeriode(choix, maintenant, regles) : [];
+  const entamee = choix && motifs.length === 0 ? trancheEntamee(choix) : null;
   return (
     <Feuille
       titre={t('periode.titre')}
@@ -67,6 +70,20 @@ export function ChoixPeriode({
       pied={
         <>
           {motifs.length > 0 && <Bandeau ton="erreur">{expliquerPeriode(motifs, regles)}</Bandeau>}
+          {entamee && (
+            <Bandeau
+              ton="attention"
+              titre={t('periode.factures', {
+                heures: entamee.heures,
+                jours: nommerJours(entamee.nbJours),
+              })}
+            >
+              {t('periode.trancheEntamee', {
+                retour: formaterInstant(entamee.retourPlein),
+                jours: nommerJours(entamee.joursPleins),
+              })}
+            </Bandeau>
+          )}
           <Bouton
             titre={t('commun.valider')}
             desactive={choix === null || motifs.length > 0}

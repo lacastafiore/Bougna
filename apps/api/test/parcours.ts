@@ -1,5 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import type { ModeReservation, ReponseReservation } from '@bougna/shared';
+import {
+  ACCESSOIRES_SECURITE,
+  DOCUMENTS_VEHICULE,
+  type ModeReservation,
+  type ReponseReservation,
+} from '@bougna/shared';
 import { PaymentProvider } from '../src/paiements/prestataire';
 import { EN_TETE_SIGNATURE, type PrestataireMock } from '../src/paiements/prestataire-mock';
 import { TraitementsService } from '../src/reservations/traitements.service';
@@ -12,6 +17,17 @@ const JOUR_MS = 24 * 60 * 60 * 1000;
 const DEPART = Date.now();
 export const dans = (jours: number) => new Date(DEPART + jours * JOUR_MS);
 export const ilYA = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+
+/** État des lieux complet, sans rien à signaler. */
+export const ETAT_DEPART = {
+  papiers: [...DOCUMENTS_VEHICULE],
+  accessoires: [...ACCESSOIRES_SECURITE],
+  equipements: [],
+  defauts: false,
+  kilometrage: 42_000,
+  niveauCarburant: 75,
+  prochaineVidangeKm: 45_000,
+};
 
 /** Étapes d'une location, pour les tests de réservation et de paiement. */
 export async function preparerParcours(c: Contexte) {
@@ -152,8 +168,12 @@ export async function preparerParcours(c: Contexte) {
       data: { dateDebut: ilYA(5) },
     });
     const { id, client, loueur } = location;
-    await appeler('post', `/bookings/${id}/checkin`, loueur.jeton).send({}).expect(200);
-    await appeler('post', `/bookings/${id}/checkin`, client.jeton).send({}).expect(200);
+    const { body } = await appeler('post', `/owner/bookings/${id}/checkin`, loueur.jeton)
+      .send(ETAT_DEPART)
+      .expect(200);
+    await appeler('post', `/bookings/${id}/checkin`, client.jeton)
+      .send({ etatVuLe: body.etatsDesLieux[0].confirmeLoueurLe })
+      .expect(200);
   };
 
   const evenements = async (utilisateurId: string) =>

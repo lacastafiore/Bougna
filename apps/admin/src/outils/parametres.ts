@@ -10,7 +10,7 @@ import {
 export const GROUPES = {
   argent: ['commission', 'paiement', 'versement'],
   reservation: ['reservation', 'annulation', 'recherche'],
-  comptes: ['loueur', 'conducteur', 'annonce', 'kyc', 'document'],
+  comptes: ['loueur', 'conducteur', 'annonce', 'kyc', 'document', 'sanction'],
   contact: ['contact', 'cgu'],
   sms: ['otp'],
 } as const;

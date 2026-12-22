@@ -11,6 +11,7 @@ import { EtatVide } from '@/composants/Etats';
 import { Logo } from '@/composants/Logo';
 import { Texte } from '@/composants/Texte';
 import { CarteAnnonce } from '@/ecrans/CarteAnnonce';
+import { Sanctions } from '@/ecrans/Sanctions';
 import { useFormat } from '@/outils/ecran';
 
 /** LOU-02 : annonces du loueur. */
@@ -46,6 +47,7 @@ export default function MesAnnonces() {
             </View>
           )}
           <Texte variante="titre">{t('annonces.titre')}</Texte>
+          <Sanctions />
           {moi && moi.statutKyc !== 'VALIDE' && (
             <>
               <Bandeau
