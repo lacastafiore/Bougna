@@ -135,7 +135,7 @@ export const fr = {
   accueil: {
     bonjour: 'Bonjour 👋',
     bonjourPrenom: 'Bonjour {{prenom}} 👋',
-    question: "Où allez-vous aujourd'hui ?",
+    question: 'On fait la route ensemble ?',
     chercher: 'Voir les véhicules disponibles',
     categories: 'Catégories',
     disponibles: 'Disponibles · {{lieu}}',
