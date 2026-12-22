@@ -7,6 +7,7 @@ import { DOCUMENTS_VEHICULE } from './comptes';
 export const ACCESSOIRES_SECURITE = [
   'ROUE_SECOURS',
   'CRIC',
+  'CALE',
   'TRIANGLE',
   'EXTINCTEUR',
   'GILET',

@@ -215,6 +215,7 @@ export const fr = {
     accessoires: {
       ROUE_SECOURS: 'Roue de secours',
       CRIC: 'Cric et clé de roue',
+      CALE: 'Cale métallique',
       TRIANGLE: 'Triangle',
       EXTINCTEUR: 'Extincteur',
       GILET: 'Gilet réfléchissant',

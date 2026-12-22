@@ -680,6 +680,7 @@ export const fr = {
     accessoires: {
       ROUE_SECOURS: 'Roue de secours gonflée',
       CRIC: 'Cric et clé de roue',
+      CALE: 'Cale métallique',
       TRIANGLE: 'Triangle de signalisation',
       EXTINCTEUR: 'Extincteur',
       GILET: 'Gilet réfléchissant',
