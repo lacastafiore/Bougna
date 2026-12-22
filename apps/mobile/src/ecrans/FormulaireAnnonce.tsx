@@ -16,6 +16,7 @@ import { Bouton } from '@/composants/Bouton';
 import { Carte } from '@/composants/Carte';
 import { Case } from '@/composants/Case';
 import { Champ } from '@/composants/Champ';
+import { ListeDeroulante } from '@/composants/ListeDeroulante';
 import { Puces } from '@/composants/Puces';
 import { Texte } from '@/composants/Texte';
 import { ChoixMarque } from '@/ecrans/ChoixMarque';
@@ -213,10 +214,12 @@ export function FormulaireAnnonce({
       </Carte>
 
       <Carte titre={t('formulaireAnnonce.lieu')}>
-        <Puces
-          titre={t('formulaireAnnonce.ville')}
+        <ListeDeroulante
+          libelle={t('formulaireAnnonce.ville')}
+          textes={t('choixVille', { returnObjects: true })}
           options={referentiels.villes.map(({ id, nom }) => ({ valeur: id, libelle: nom }))}
           valeur={valeurs.villeId}
+          erreur={erreurs.villeId}
           onChange={(id) => {
             if (id === valeurs.villeId) return;
             changer('villeId', id);
@@ -224,17 +227,18 @@ export function FormulaireAnnonce({
             changer('position', undefined);
           }}
         />
-        {erreurDe('villeId')}
         {zones.length > 0 && (
-          <Puces
-            effacable
-            titre={t('formulaireAnnonce.quartier')}
+          <ListeDeroulante
+            libelle={t('formulaireAnnonce.quartier')}
+            textes={t('choixQuartier', { returnObjects: true })}
             options={zones.map(({ id, nom }) => ({ valeur: id, libelle: nom }))}
             valeur={valeurs.zoneId}
+            sansChoix={t('formulaireAnnonce.sansQuartier')}
+            erreur={erreurs.zoneId}
+            pied={<Texte variante="petit">{t('formulaireAnnonce.quartierAbsent')}</Texte>}
             onChange={(id) => changer('zoneId', id)}
           />
         )}
-        {erreurDe('zoneId')}
         <Champ
           libelle={t('formulaireAnnonce.adresse')}
           aide={t('formulaireAnnonce.adresseAide')}

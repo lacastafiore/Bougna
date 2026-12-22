@@ -80,6 +80,22 @@ small {
   font-weight: 800;
   font-size: 18px;
 }
+.logo svg {
+  display: block;
+  height: 38px;
+}
+.logo-nom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo .logo-symbole,
+.menu-logo .logo-nom {
+  display: none;
+}
+.menu-logo .logo-symbole {
+  display: block;
+}
 .logo small {
   display: inline;
   color: inherit;
@@ -251,7 +267,6 @@ small {
   color: inherit;
   text-decoration: none;
 }
-.menu-logo .logo-nom,
 .menu-pied {
   display: flex;
 }
@@ -703,7 +718,12 @@ small {
     text-align: left;
     padding: 0 8px;
   }
-  .menu-logo .logo-nom,
+  .menu-logo .logo-symbole {
+    display: none;
+  }
+  .menu-logo .logo-nom {
+    display: inline-flex;
+  }
   .menu-pied span {
     display: inline;
   }

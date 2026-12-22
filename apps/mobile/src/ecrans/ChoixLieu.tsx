@@ -30,6 +30,10 @@ export function ChoixLieu({
 }) {
   const { t } = useTranslation();
   const [texte, setTexte] = useState('');
+  // Une seule ville dépliée : Libreville a près de cent quartiers.
+  const [depliee, setDepliee] = useState(
+    lieu.type === 'ville' && lieu.zoneId !== undefined ? lieu.villeId : undefined,
+  );
   const choisir = (choix: Lieu) => {
     onChoisir(choix);
     onFermer();
@@ -48,9 +52,11 @@ export function ChoixLieu({
 
   const cherche = simplifier(texte.trim());
   const trouvees = villes.flatMap(({ id, nom, zones }) => {
-    const entiere = simplifier(nom).includes(cherche);
-    const quartiers = entiere ? zones : zones.filter((z) => simplifier(z.nom).includes(cherche));
-    return entiere || quartiers.length > 0 ? [{ id, nom, quartiers }] : [];
+    const correspond = zones.filter((z) => simplifier(z.nom).includes(cherche));
+    const deplie = id === depliee;
+    const quartiers = deplie ? zones : cherche ? correspond : [];
+    if (!simplifier(nom).includes(cherche) && correspond.length === 0) return [];
+    return [{ id, nom, quartiers, deplie, aDesQuartiers: zones.length > 0 }];
   });
   const estChoisi = (villeId: string, zoneId?: string) =>
     lieu.type === 'ville' && lieu.villeId === villeId && lieu.zoneId === zoneId;
@@ -79,20 +85,46 @@ export function ChoixLieu({
       <Champ
         libelle={t('lieu.chercher')}
         value={texte}
-        onChangeText={setTexte}
+        onChangeText={(saisie) => {
+          setTexte(saisie);
+          setDepliee(undefined);
+        }}
         autoCorrect={false}
         autoComplete="off"
       />
       {trouvees.length === 0 && <Texte>{t('lieu.aucun')}</Texte>}
-      {trouvees.map(({ id, nom, quartiers }) => (
+      {trouvees.map(({ id, nom, quartiers, deplie, aDesQuartiers }) => (
         <View key={id}>
-          <LigneLieu
-            icone="lieu"
-            nom={nom}
-            aide={t('lieu.touteLaVille')}
-            choisi={estChoisi(id)}
-            onPress={() => choisir({ type: 'ville', villeId: id })}
-          />
+          <View style={styles.ville}>
+            <View style={{ flex: 1 }}>
+              <LigneLieu
+                icone="lieu"
+                nom={nom}
+                aide={t('lieu.touteLaVille')}
+                choisi={estChoisi(id)}
+                onPress={() => choisir({ type: 'ville', villeId: id })}
+              />
+            </View>
+            {aDesQuartiers && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('lieu.quartiersDe', { ville: nom })}
+                accessibilityState={{ expanded: deplie }}
+                onPress={() => setDepliee(deplie ? undefined : id)}
+                style={({ pressed }) => [
+                  styles.deplier,
+                  pressed && { backgroundColor: couleurs.bleu50 },
+                ]}
+              >
+                <Texte variante="petit" couleur="bleu600">
+                  {t('lieu.quartiers')}
+                </Texte>
+                <View style={{ transform: [{ rotate: deplie ? '-90deg' : '90deg' }] }}>
+                  <Icone nom="suite" taille={16} />
+                </View>
+              </Pressable>
+            )}
+          </View>
           {quartiers.map((quartier) => (
             <LigneLieu
               key={quartier.id}
@@ -143,6 +175,14 @@ function LigneLieu({
 }
 
 const styles = StyleSheet.create({
+  ville: { flexDirection: 'row', alignItems: 'center', gap: espaces.s },
+  deplier: {
+    minHeight: CIBLE_TACTILE,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaces.xs,
+    paddingHorizontal: espaces.s,
+  },
   ligne: {
     minHeight: CIBLE_TACTILE,
     flexDirection: 'row',

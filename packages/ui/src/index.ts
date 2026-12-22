@@ -42,3 +42,5 @@ export const seuils = { tablette: 768, bureau: 1024 } as const;
 export const CIBLE_TACTILE = 44;
 
 export const OMBRE = '0 1px 2px rgba(36,30,28,0.04), 0 8px 24px -12px rgba(36,30,28,0.16)';
+
+export * from './logo';

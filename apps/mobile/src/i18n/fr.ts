@@ -27,6 +27,8 @@ export const fr = {
     rayon: 'Rayon',
     rayonKm: '{{rayon}} km',
     touteLaVille: 'Toute la ville',
+    quartiers: 'Quartiers',
+    quartiersDe: 'Quartiers de {{ville}}',
     aucun: 'Aucun lieu ne correspond.',
     refusee: 'Autorisez la localisation dans les réglages, ou choisissez une ville.',
     indisponible: 'Position introuvable. Réessayez, ou choisissez une ville.',
@@ -135,7 +137,7 @@ export const fr = {
   accueil: {
     bonjour: 'Bonjour 👋',
     bonjourPrenom: 'Bonjour {{prenom}} 👋',
-    question: "Où allez-vous aujourd'hui ?",
+    question: 'On fait la route ensemble ?',
     chercher: 'Voir les véhicules disponibles',
     categories: 'Catégories',
     disponibles: 'Disponibles · {{lieu}}',
@@ -370,6 +372,7 @@ export const fr = {
   },
   annonces: {
     titre: 'Mes annonces',
+    espace: 'Espace loueur',
     nouvelle: 'Nouvelle annonce',
     aucune: 'Aucune annonce pour l’instant',
     aucuneTexte:
@@ -455,12 +458,24 @@ export const fr = {
     fichier: 'Document',
     expiration: 'Date d’expiration',
   },
+  choixVille: {
+    titre: 'Ville du véhicule',
+    choisir: 'Choisir une ville',
+    chercher: 'Rechercher une ville',
+    aucun: 'Aucune ville trouvée.',
+  },
+  choixQuartier: {
+    titre: 'Quartier du véhicule',
+    choisir: 'Choisir un quartier',
+    chercher: 'Rechercher un quartier',
+    aucun: 'Aucun quartier trouvé.',
+  },
   marque: {
     titre: 'Marque du véhicule',
     choisir: 'Choisir une marque',
     chercher: 'Rechercher une marque',
     absente: 'Votre marque n’est pas dans la liste ? Contactez Bougna pour la faire ajouter.',
-    aucune: 'Aucune marque trouvée. Contactez Bougna pour la faire ajouter.',
+    aucune: 'Aucune marque trouvée.',
   },
   formulaireAnnonce: {
     nouvelle: 'Nouvelle annonce',
@@ -484,6 +499,9 @@ export const fr = {
     lieu: 'Lieu de prise en charge',
     ville: 'Ville',
     quartier: 'Quartier',
+    sansQuartier: 'Aucun quartier',
+    quartierAbsent:
+      'Votre quartier n’est pas dans la liste ? Prenez le plus proche et précisez dans l’adresse.',
     adresse: 'Adresse ou repère (facultatif)',
     adresseAide: 'Donnée au client une fois la réservation confirmée.',
     position: 'Utiliser ma position actuelle',

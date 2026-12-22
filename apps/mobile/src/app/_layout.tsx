@@ -2,7 +2,7 @@ import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope/800ExtraBold';
-import { couleurs } from '@bougna/ui';
+import { couleurs, logo } from '@bougna/ui';
 import NetInfo from '@react-native-community/netinfo';
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
@@ -11,13 +11,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 import { clientRequetes } from '@/api';
 import { ErreurReseau } from '@/api/erreurs';
 import { demarrerSession, useSession } from '@/api/session';
 import { BandeauxGlobaux } from '@/composants/BandeauxGlobaux';
 import { Ecran } from '@/composants/Ecran';
 import { EtatErreur } from '@/composants/Etats';
+import { Logo } from '@/composants/Logo';
 import { EST_WEB } from '@/outils/config';
 import '@/i18n';
 
@@ -54,7 +55,21 @@ export default function MiseEnPageRacine() {
     return () => abonnement.remove();
   }, []);
 
-  if (!pret) return null;
+  if (!pret) {
+    // Même image que l'écran de démarrage (app.json), que le navigateur n'a pas.
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: couleurs.papier,
+        }}
+      >
+        <Logo hauteur={180 / logo.proportion} />
+      </View>
+    );
+  }
   return (
     <QueryClientProvider client={clientRequetes}>
       <StatusBar style="dark" />
