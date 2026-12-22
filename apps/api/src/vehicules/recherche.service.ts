@@ -76,7 +76,7 @@ export class RechercheService {
         select: {
           id: true,
           nom: true,
-          zones: { where, select: { id: true, nom: true }, orderBy: { nom: 'asc' } },
+          zones: { where, select: { id: true, nom: true } },
         },
         orderBy: { nom: 'asc' },
       }),
@@ -96,6 +96,10 @@ export class RechercheService {
         orderBy: { libelle: 'asc' },
       }),
     ]);
+    // Ordre français, nombres compris : « PK 5 » avant « PK 10 ».
+    for (const { zones } of villes) {
+      zones.sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true }));
+    }
     return { villes, categories, marques, equipements };
   }
 

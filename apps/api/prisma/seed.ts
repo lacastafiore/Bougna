@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Role, StatutKyc } from '../src/generated/prisma/client';
+import { lieux, quartiersRenommes } from './lieux';
 import { modelesNotification } from './modeles';
 import { parametres } from './parametres';
 
@@ -30,36 +31,6 @@ if (!production && !motDePasseSeed) {
 }
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: urlBase }) });
-
-// Coordonnées relevées sur OpenStreetMap (© les contributeurs d'OpenStreetMap, ODbL).
-const villes = [
-  { nom: 'Libreville', latitude: 0.4087, longitude: 9.4419 },
-  { nom: 'Akanda', latitude: 0.5164, longitude: 9.3882 },
-  { nom: 'Owendo', latitude: 0.3208, longitude: 9.4953 },
-  { nom: 'Ntoum', latitude: 0.3913, longitude: 9.7589 },
-  { nom: 'Port-Gentil', latitude: -0.7152, longitude: 8.7788 },
-  { nom: 'Franceville', latitude: -1.6344, longitude: 13.5895 },
-  { nom: 'Moanda', latitude: -1.5548, longitude: 13.2219 },
-  { nom: 'Oyem', latitude: 1.5998, longitude: 11.5751 },
-  { nom: 'Lambaréné', latitude: -0.6943, longitude: 10.2236 },
-  { nom: 'Mouila', latitude: -1.8627, longitude: 11.0587 },
-];
-
-// Sans coordonnées, une zone se rabat sur celles de sa ville.
-const zones: { ville: string; nom: string; latitude?: number; longitude?: number }[] = [
-  { ville: 'Libreville', nom: 'Centre-ville', latitude: 0.4087, longitude: 9.4419 },
-  { ville: 'Libreville', nom: 'Aéroport Léon-Mba', latitude: 0.462, longitude: 9.4113 },
-  { ville: 'Libreville', nom: 'Louis', latitude: 0.4106, longitude: 9.4328 },
-  { ville: 'Libreville', nom: 'Glass', latitude: 0.3771, longitude: 9.4533 },
-  { ville: 'Libreville', nom: 'Nombakélé', latitude: 0.3871, longitude: 9.4478 },
-  { ville: 'Libreville', nom: 'Akébé', latitude: 0.3932, longitude: 9.4643 },
-  { ville: 'Libreville', nom: 'Oloumi', latitude: 0.3709, longitude: 9.4574 },
-  { ville: 'Libreville', nom: 'Batterie IV', latitude: 0.4192, longitude: 9.4288 },
-  { ville: 'Libreville', nom: 'Nzeng-Ayong', latitude: 0.4271, longitude: 9.4822 },
-  // Position non confirmée sur OpenStreetMap
-  { ville: 'Libreville', nom: 'Okala' },
-  { ville: 'Akanda', nom: 'Angondjé', latitude: 0.5288, longitude: 9.4144 },
-];
 
 const categories = [
   { code: 'CITADINE', libelle: 'Citadine' },
@@ -130,23 +101,25 @@ const comptes: {
 ];
 
 async function seedReferentiels(): Promise<void> {
-  for (const ville of villes) {
-    await prisma.ville.upsert({
-      where: { nom_pays: { nom: ville.nom, pays: 'GA' } },
-      update: { latitude: ville.latitude, longitude: ville.longitude },
-      create: { ...ville, pays: 'GA' },
-    });
-  }
-
-  for (const { ville: nomVille, nom, latitude, longitude } of zones) {
-    const ville = await prisma.ville.findUniqueOrThrow({
-      where: { nom_pays: { nom: nomVille, pays: 'GA' } },
-    });
-    await prisma.zone.upsert({
-      where: { villeId_nom: { villeId: ville.id, nom } },
+  for (const { nom, latitude, longitude, quartiers } of lieux) {
+    const ville = await prisma.ville.upsert({
+      where: { nom_pays: { nom, pays: 'GA' } },
       update: { latitude, longitude },
-      create: { villeId: ville.id, nom, latitude, longitude },
+      create: { nom, latitude, longitude, pays: 'GA' },
     });
+    const connues = await prisma.zone.findMany({ where: { villeId: ville.id } });
+    for (const { ancien, nouveau } of quartiersRenommes.filter((r) => r.ville === nom)) {
+      const zone = connues.find((z) => z.nom === ancien);
+      if (!zone || connues.some((z) => z.nom === nouveau)) continue;
+      await prisma.zone.update({ where: { id: zone.id }, data: { nom: nouveau } });
+    }
+    for (const quartier of quartiers) {
+      await prisma.zone.upsert({
+        where: { villeId_nom: { villeId: ville.id, nom: quartier.nom } },
+        update: { latitude: quartier.latitude, longitude: quartier.longitude },
+        create: { villeId: ville.id, ...quartier },
+      });
+    }
   }
 
   for (const [ordre, categorie] of categories.entries()) {
