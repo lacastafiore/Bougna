@@ -54,6 +54,8 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - Mobile booking: prices come only from the quote or the booking (`ecrans/Prix.tsx`), never computed in the app. Use `useCleIdempotence` for bookings and payments (same key while the request is unchanged). The payment result comes from polling `usePaiement`; the countdown is only informative.
 - Private links are signed for a host: changing it afterwards breaks the signature. In development, `stockage/hote.ts` signs them for the address the device used to reach the API (a phone cannot use `localhost`).
 - État des lieux (`etats-des-lieux.service.ts`, mobile route `reservations/[id]/etat`): on the departure day the owner fills it in (`POST /owner/bookings/:id/checkin`), then the client checks each part and accepts (`POST /bookings/:id/checkin`), which starts the rental and makes the owner's money due. The client sends `etatVuLe` (= `confirmeLoueurLe`): a changed état gives a 409. A correction request or a change to the owner's photos clears `confirmeLoueurLe`. The checked points are frozen in `controles` (JSON, `schemaControle`); the accessory list is `ACCESSOIRES_SECURITE` in `packages/shared`. Photos are private, served through signed links, and frozen once the client accepts. The admin booking file shows everything.
+- Disputes (`src/litiges/`, « litige »): opened by either party from the departure day to the end of the actual return day (`litigePossible` in `domaine/litige.ts`), one open at a time per booking. A dispute never changes the booking status, a payment, a refund or a payout (`EN_LITIGE` stays unused). Messages and photos are never edited or removed. `AdminLitigesService` (ADMIN only, never on one's own case) writes to both parties, closes with an outcome, and gives or lifts sanctions; no route tells the other party about a sanction.
+- Sanctions (`litiges/sanctions.ts`): SUSPENSION (ends by itself at `finLe`) and EXCLUSION block new bookings and acceptances (`exigerNonSanctionne`) and hide the owner's listings (`visible()` and the SQL filter of `RechercheService.chercher`, to change together); current rentals and payouts go on. AVERTISSEMENT blocks nothing. `/me` returns those to display (`ecrans/Sanctions.tsx`). This is separate from the KYC suspension.
 - Mobile warnings: anything the user must not miss (deposit, extra billed day, commitment, missing item) uses `<Bandeau ton="attention">`; `info`, `attente` and `erreur` keep their meaning.
 - Start screen in Expo Go: Expo Go draws its own (project icon + name) and ignores the splash of `app.json`. `apps/mobile/app.config.js` gives it the full logo and « Chargement… » for `expo start` only; builds keep `app.json`.
 - Mobile login from a page: `seConnecter(router, page)` remembers where to return. Open a booking from another tab with `{ withAnchor: true }`, so that "back" leads to the list. Once logged in, `ApresConnexion` uses `dismissTo`, not a redirect, so the page is not stacked twice. Tabs stay mounted: booking screens call `useReservationsAJour()` to refresh when they regain focus.
@@ -72,7 +74,7 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - `pnpm dev:valider` (`apps/api/prisma/valider.ts`) stands in for the back office in development: through the local API, it approves pending identity documents and listings, then sends the payouts due.
 - `pnpm db:demo` (`apps/api/prisma/demo.ts`) publishes 12 vehicles with generated illustrations, owned by `loueur@bougna.test`.
 - `apps/mobile/metro.config.js` loads the root `.env`; only `EXPO_PUBLIC_*` reaches the bundle. In development on a phone, `localhost` in the API address is replaced by the address of the Expo server.
-- Out of MVP and absent from the schema: agence, option, avis, conversation/message, litige, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
+- Out of MVP and absent from the schema: agence, option, avis, conversation/message, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
 
 ## Toolchain (Windows dev machine)
 
@@ -198,6 +200,16 @@ Pour chaque étape : 1) plan court, 2) arborescence des fichiers créés/modifi�
 - État des lieux de départ : les 4 papiers sont obligatoires pour remettre le véhicule ; un accessoire ou un équipement absent est seulement signalé au client. Photo obligatoire si le loueur déclare des défauts. Le client peut demander une correction.
 - Prochaine vidange obligatoire, sauf véhicule électrique ; alerte à moins de 1 000 km. 12 photos au maximum par personne. Les deux valeurs sont des paramètres.
 - L'accord du client rend dû le revenu du loueur ; le versement reste déclenché par l'équipe finance.
+
+## Arbitrages validés (litiges, après le MVP)
+
+Ils remplacent les règles du cahier des charges sur les litiges (10.4 et 10.5 : versement gelé, remboursement après litige validé).
+
+- Un problème se signale du jour du départ au jour du retour, par le client ou le loueur.
+- Bougna sert de médiateur et garde la trace du litige, sans aucune action financière. Tout remboursement se règle entre les parties ; sans accord, elles s'adressent à la justice.
+- Seul l'administrateur décide des sanctions, qui ne portent que sur l'accès à la plateforme.
+
+À valider par l'utilisateur : la limite du soir du retour (minuit, Libreville) ; les trois sanctions (avertissement, suspension de 1 à 365 jours, exclusion) et leurs effets ; la suppression de compte refusée tant qu'un litige est ouvert ou qu'une sanction bloque le compte.
 
 ## Références
 

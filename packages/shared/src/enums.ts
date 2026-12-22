@@ -216,6 +216,7 @@ export const EntiteHistorisee = {
   PAIEMENT: 'PAIEMENT',
   REMBOURSEMENT: 'REMBOURSEMENT',
   VERSEMENT: 'VERSEMENT',
+  LITIGE: 'LITIGE',
 } as const;
 
 export type EntiteHistorisee = (typeof EntiteHistorisee)[keyof typeof EntiteHistorisee];
@@ -234,3 +235,37 @@ export const OrigineSuspension = {
 } as const;
 
 export type OrigineSuspension = (typeof OrigineSuspension)[keyof typeof OrigineSuspension];
+
+export const MotifLitige = {
+  DEGAT: 'DEGAT',
+  PANNE: 'PANNE',
+  NON_CONFORME: 'NON_CONFORME',
+  RETARD: 'RETARD',
+  CAUTION: 'CAUTION',
+  COMPORTEMENT: 'COMPORTEMENT',
+  AUTRE: 'AUTRE',
+} as const;
+
+export type MotifLitige = (typeof MotifLitige)[keyof typeof MotifLitige];
+
+export const StatutLitige = {
+  OUVERT: 'OUVERT',
+  CLOS: 'CLOS',
+} as const;
+
+export type StatutLitige = (typeof StatutLitige)[keyof typeof StatutLitige];
+
+export const IssueLitige = {
+  ACCORD: 'ACCORD',
+  SANS_ACCORD: 'SANS_ACCORD',
+} as const;
+
+export type IssueLitige = (typeof IssueLitige)[keyof typeof IssueLitige];
+
+export const TypeSanction = {
+  AVERTISSEMENT: 'AVERTISSEMENT',
+  SUSPENSION: 'SUSPENSION',
+  EXCLUSION: 'EXCLUSION',
+} as const;
+
+export type TypeSanction = (typeof TypeSanction)[keyof typeof TypeSanction];

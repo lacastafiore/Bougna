@@ -654,7 +654,8 @@ export const fr = {
     rappelDepart: 'Au départ : {{nombre}} km, carburant {{pct}} %.',
     retour: 'J’ai récupéré le véhicule',
     retourTitre: 'Confirmer le retour du véhicule ?',
-    retourTexte: 'La location se termine dès votre confirmation.',
+    retourTexte:
+      'La location se termine dès votre confirmation. Un dégât, un retard ? Signalez-le depuis la réservation, avant ce soir minuit.',
     retourEnvoye: 'Location terminée.',
     kilometrage: 'Kilométrage au compteur (facultatif)',
     carburant: 'Niveau de carburant (facultatif)',
@@ -822,6 +823,64 @@ export const fr = {
     },
     echec: 'Vérifiez votre moyen d’encaissement. Bougna relancera ce versement.',
   },
+  litige: {
+    probleme: 'Problème sur la location',
+    signaler: 'Signaler un problème',
+    voir: 'Voir le dossier',
+    proposition:
+      'Dégât, panne, retard… Vous pouvez signaler un problème jusqu’au soir du retour du véhicule.',
+    dernierJour: 'Le véhicule est rendu. Vous pouvez signaler un problème jusqu’à ce soir, minuit.',
+    enCours: 'Litige en cours',
+    enCoursTexte: 'Lisez les messages et répondez pour trouver un accord.',
+    passe: 'Un problème a été signalé sur cette location. Le dossier est clos.',
+    role: 'Bougna aide, mais ne rembourse pas',
+    roleTexte:
+      'Bougna garde la trace de vos échanges et vous aide à trouver un accord. Tout remboursement se règle entre vous. Sans accord, adressez-vous à la justice.',
+    motif: 'Quel est le problème ?',
+    motifs: {
+      DEGAT: 'Dégât sur le véhicule',
+      PANNE: 'Panne',
+      NON_CONFORME: 'Véhicule différent de l’annonce',
+      RETARD: 'Retard',
+      CAUTION: 'Caution',
+      COMPORTEMENT: 'Comportement',
+      AUTRE: 'Autre',
+    },
+    description: 'Expliquez ce qui s’est passé',
+    photosApres: 'Vous pourrez ajouter des photos juste après l’envoi.',
+    envoyer: 'Envoyer à l’autre partie et à Bougna',
+    signale: 'Problème signalé. Vous pouvez ajouter des photos.',
+    statuts: { OUVERT: 'Ouvert', CLOS: 'Clos' },
+    issues: { ACCORD: 'Un accord a été trouvé', SANS_ACCORD: 'Aucun accord trouvé' },
+    justice:
+      'Bougna ne peut pas trancher sur l’argent : chacun peut saisir la justice. Vos échanges et vos photos restent ici.',
+    signalePar: 'Signalé par : {{auteur}}',
+    vous: 'Vous',
+    auteurs: { client: 'Client', loueur: 'Loueur', bougna: 'Bougna' },
+    echanges: 'Échanges',
+    message: 'Votre message',
+    envoyerMessage: 'Envoyer le message',
+    photos: 'Photos du problème',
+    photosAide: 'L’autre partie et Bougna les voient. Une photo envoyée ne se retire plus.',
+    ferme: 'Signalement fermé',
+    fermeTexte: 'Un problème se signale du jour du départ jusqu’au soir du retour.',
+  },
+  sanction: {
+    AVERTISSEMENT: {
+      titre: 'Avertissement de Bougna',
+      texte: 'Motif : {{motif}}. En cas de récidive, votre compte peut être suspendu.',
+    },
+    SUSPENSION: {
+      titre: 'Compte suspendu jusqu’au {{date}}',
+      texte:
+        'Motif : {{motif}}. Vous ne pouvez pas faire de nouvelle location et vos annonces sont masquées. Vos locations en cours continuent.',
+    },
+    EXCLUSION: {
+      titre: 'Compte exclu de Bougna',
+      texte:
+        'Motif : {{motif}}. Vous ne pouvez plus louer et vos annonces sont masquées. Vos locations en cours continuent.',
+    },
+  },
   contact: {
     titre: 'Contacter Bougna',
     appeler: 'Appeler',
@@ -938,6 +997,8 @@ export const fr = {
       RESERVATION_EN_COURS: 'Une réservation est en attente, à venir ou en cours.',
       REMBOURSEMENT_EN_COURS: 'Un remboursement doit encore vous parvenir.',
       VERSEMENT_EN_COURS: 'Un versement doit encore vous parvenir.',
+      LITIGE_OUVERT: 'Un litige est encore ouvert sur une de vos locations.',
+      COMPTE_SANCTIONNE: 'Votre compte est suspendu ou exclu. Contactez Bougna.',
     },
     faite: 'Votre compte a été supprimé.',
   },

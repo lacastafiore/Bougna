@@ -802,3 +802,9 @@ small {
 .page-liste details ul {
   padding: 4px 0 0;
 }
+
+/* Texte saisi par les parties : retours à la ligne gardés, mots trop longs coupés. */
+.message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

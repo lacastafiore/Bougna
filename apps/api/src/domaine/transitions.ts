@@ -1,6 +1,7 @@
 import {
   StatutAnnonce,
   StatutKyc,
+  StatutLitige,
   StatutPaiement,
   StatutRemboursement,
   StatutReservation,
@@ -37,7 +38,7 @@ export const TRANSITIONS_ANNONCE: Transitions<StatutAnnonce> = {
  * - EN_ATTENTE_LOUEUR / CONFIRMEE → ANNULEE_CLIENT : 10.4 et US-CLI-07 ;
  * - CONFIRMEE → ANNULEE_LOUEUR : 10.4 ;
  * - EN_ATTENTE_LOUEUR / CONFIRMEE → ANNULEE_ADMIN (arbitrage ÉTAPE 4) : US-ADM-03.
- * La sortie de EN_LITIGE viendra avec les litiges (V1.1).
+ * EN_LITIGE n'est pas utilisé : un litige ne change ni la réservation, ni l'argent.
  */
 export const TRANSITIONS_RESERVATION: Transitions<StatutReservation> = {
   EN_ATTENTE_PAIEMENT: ['EN_ATTENTE_LOUEUR', 'CONFIRMEE', 'EXPIREE'],
@@ -67,6 +68,11 @@ export const TRANSITIONS_PAIEMENT: Transitions<StatutPaiement> = {
   EXPIRE: ['REUSSI'],
   REMBOURSE: [],
   REMBOURSE_PARTIEL: [],
+};
+
+export const TRANSITIONS_LITIGE: Transitions<StatutLitige> = {
+  OUVERT: ['CLOS'],
+  CLOS: [],
 };
 
 /** Même logique que les versements ; ECHOUE → EN_COURS est une relance. */

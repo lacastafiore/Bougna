@@ -49,6 +49,7 @@ export function CarteReservation({
             ton={TONS_RESERVATION[r.statut]}
             texte={t(recue ? `recues.statuts.${r.statut}` : `reservations.statuts.${r.statut}`)}
           />
+          {r.litigeOuvert && <Badge ton="erreur" texte={t('litige.enCours')} />}
           <Texte variante="fort" numberOfLines={1}>
             {`${r.vehicule.marque} ${r.vehicule.modele} ${r.vehicule.annee}`}
           </Texte>

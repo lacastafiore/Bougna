@@ -131,7 +131,10 @@ describe('calendrier : cas limites', () => {
 describe('réservation reçue', () => {
   it("surveille ce qui dépend de l'autre partie", () => {
     const attend = (statut: ReponseReservation['statut'], maintenant = '2027-03-10T09:00:00Z') =>
-      attendAutrePartie({ statut, debut: '2027-03-10T08:00:00Z' }, new Date(maintenant));
+      attendAutrePartie(
+        { statut, debut: '2027-03-10T08:00:00Z', litigeOuvert: false },
+        new Date(maintenant),
+      );
     expect(attend('EN_ATTENTE_LOUEUR')).toBe(true);
     expect(attend('CONFIRMEE', '2027-03-09T09:00:00Z')).toBe(false);
     expect(attend('CONFIRMEE')).toBe(true);

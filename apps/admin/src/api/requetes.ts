@@ -41,8 +41,11 @@ export function useListe<D extends Domaine>(domaine: D, statut: string, page: nu
   });
 }
 
+/** Domaines dont la liste montre d'abord ce qui attend une décision. */
+export type DomaineAttente = Domaine | 'disputes';
+
 /** Nombre de dossiers à traiter, affiché dans le menu. */
-export function useNombreEnAttente(domaine?: Domaine) {
+export function useNombreEnAttente(domaine?: DomaineAttente) {
   const { data } = useQuery({
     queryKey: [domaine, 'attente'],
     queryFn: () => api.appeler<ReponsePaginee<unknown>>(`/admin/${domaine}?limit=1`),
@@ -105,11 +108,13 @@ export interface Decision {
   corps?: object;
 }
 
-export type DomaineDecision = Domaine | 'bookings' | 'payouts' | 'refunds';
+export type DomaineDecision = DomaineAttente | 'bookings' | 'payouts' | 'refunds';
 
 /** Écrans à relire ensemble : l'identité du loueur est aussi affichée sur ses annonces. */
 const MODERATION: readonly unknown[] = ['kyc', 'vehicles'];
 const FINANCE: readonly unknown[] = ['bookings', 'payouts', 'refunds'];
+/** Le dossier d'une réservation montre aussi ses litiges. */
+const LITIGES: readonly unknown[] = ['disputes', 'bookings'];
 
 /**
  * Décision sur un dossier. Un conflit (409) veut dire qu'il a changé pendant
@@ -132,7 +137,7 @@ export function useDecision(domaine: DomaineDecision, id?: string) {
     onSettled: (_, erreur) => {
       // Sans réponse, un versement a pu partir : la liste est relue dans tous les cas.
       if (erreur && !estPerimee(erreur) && !finance) return;
-      const famille = finance ? FINANCE : MODERATION;
+      const famille = finance ? FINANCE : domaine === 'disputes' ? LITIGES : MODERATION;
       return clientRequetes.invalidateQueries({
         predicate: ({ queryKey }) => famille.includes(queryKey[0]),
       });

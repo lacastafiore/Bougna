@@ -12,6 +12,7 @@ import { depuisJour, versJour } from '../commun/dates';
 import { conflit, invalide } from '../commun/erreurs';
 import { journaliser } from '../commun/tracabilite';
 import { jourLocal } from '../domaine/temps';
+import { sanctionsAffichees } from '../litiges/sanctions';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Statuts pour lesquels l'identité a été, ou va être, comparée à la pièce déposée. */
@@ -31,6 +32,7 @@ export class UtilisateursService {
           select: { id: true },
           take: 1,
         },
+        sanctions: { where: sanctionsAffichees(new Date()), orderBy: { createdAt: 'desc' } },
       },
     });
     return {
@@ -44,6 +46,12 @@ export class UtilisateursService {
       dateNaissance: versJour(u.dateNaissance),
       datePermis: versJour(u.datePermis),
       photoPermisDeposee: u.documents.length > 0,
+      sanctions: u.sanctions.map(({ id, type, motif, finLe }) => ({
+        id,
+        type,
+        motif,
+        finLe: finLe?.toISOString() ?? null,
+      })),
     };
   }
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Role, StatutDocument, StatutKyc, TypeDocument } from '../enums';
+import { Role, StatutDocument, StatutKyc, TypeDocument, TypeSanction } from '../enums';
 import { schemaId } from './communs';
 
 /** Réponses de l'API : elles alimentent OpenAPI et typent les applications. */
@@ -42,6 +42,15 @@ export const schemaReponseMoi = z.object({
   dateNaissance: jour.nullable(),
   datePermis: jour.nullable(),
   photoPermisDeposee: z.boolean(),
+  /** Suspension ou exclusion en cours, et avertissements récents. */
+  sanctions: z.array(
+    z.object({
+      id: schemaId,
+      type: z.enum(TypeSanction),
+      motif: z.string(),
+      finLe: instant.nullable(),
+    }),
+  ),
 });
 
 export const schemaReponseInscription = z.object({

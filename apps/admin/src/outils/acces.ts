@@ -2,7 +2,14 @@ import { Role, ROLES_AGENT } from '@bougna/shared';
 
 export interface EcranAdmin {
   cle:
-    'identites' | 'annonces' | 'transactions' | 'versements' | 'marques' | 'agents' | 'parametres';
+    | 'identites'
+    | 'annonces'
+    | 'transactions'
+    | 'versements'
+    | 'litiges'
+    | 'marques'
+    | 'agents'
+    | 'parametres';
   chemin: string;
   roles: readonly Role[];
 }
@@ -16,6 +23,8 @@ export const ECRANS: readonly EcranAdmin[] = [
   { cle: 'annonces', chemin: '/annonces', roles: [Role.MODERATEUR, Role.ADMIN] },
   { cle: 'transactions', chemin: '/transactions', roles: [Role.FINANCE, Role.ADMIN] },
   { cle: 'versements', chemin: '/versements', roles: [Role.FINANCE, Role.ADMIN] },
+  // Seul l'administrateur décide des sanctions.
+  { cle: 'litiges', chemin: '/litiges', roles: [Role.ADMIN] },
   // Les référentiels relèvent de l'administrateur seul (section 13).
   { cle: 'marques', chemin: '/marques', roles: [Role.ADMIN] },
   { cle: 'agents', chemin: '/agents', roles: [Role.ADMIN] },

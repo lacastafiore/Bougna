@@ -15,6 +15,7 @@ import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { AnnulerReservation } from '@/ecrans/AnnulerReservation';
 import { CarteEtats } from '@/ecrans/Etat';
+import { CarteLitige } from '@/ecrans/Litige';
 import { Politique, Prix } from '@/ecrans/Prix';
 import { ReservationLoueur } from '@/ecrans/ReservationLoueur';
 import { formaterInstant } from '@/outils/dates';
@@ -115,6 +116,7 @@ function Detail({ reservation: r }: { reservation: ReponseReservation }) {
             )}
           </Carte>
           <CarteEtats reservation={r} />
+          <CarteLitige reservation={r} />
           <Carte titre={t('reservation.loueur')}>
             <Texte variante="fort">{contact.nom}</Texte>
             {telephone ? (

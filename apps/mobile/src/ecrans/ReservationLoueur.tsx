@@ -35,6 +35,7 @@ import {
   TONS_RESERVATION,
 } from '@/outils/reservation';
 import { CarteEtats } from './Etat';
+import { CarteLitige } from './Litige';
 import { PhotosEtat } from './PhotosEtat';
 
 type Fenetre = 'refuse' | 'cancel' | 'checkout';
@@ -79,6 +80,7 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
             )}
           </Carte>
           <CarteEtats reservation={r} />
+          <CarteLitige reservation={r} />
         </>
       }
       laterale={

@@ -5,6 +5,7 @@ import {
   type MotifRefusSuppression,
   Role,
   StatutAnnonce,
+  StatutLitige,
   StatutRemboursement,
   type SuppressionCompte,
 } from '@bougna/shared';
@@ -17,6 +18,7 @@ import {
   verrouillerVehicule,
 } from '../commun/tracabilite';
 import type { Prisma } from '../generated/prisma/client';
+import { sanctionsActives } from '../litiges/sanctions';
 import { PrismaService } from '../prisma/prisma.service';
 import { StockageService } from '../stockage/stockage.service';
 import { changerStatutAnnonce, reservationsActives } from '../vehicules/annonce';
@@ -103,6 +105,19 @@ export class SuppressionService {
     });
     if (remboursements > 0) motifs.push('REMBOURSEMENT_EN_COURS');
     if (await attendVersement(tx, id)) motifs.push('VERSEMENT_EN_COURS');
+    const litiges = await tx.litige.count({
+      where: {
+        statut: StatutLitige.OUVERT,
+        deletedAt: null,
+        reservation: { OR: [{ clientId: id }, { loueurId: id }] },
+      },
+    });
+    if (litiges > 0) motifs.push('LITIGE_OUVERT');
+    // Sinon, il suffirait de recréer un compte avec le même numéro.
+    const sanctions = await tx.sanction.count({
+      where: { utilisateurId: id, ...sanctionsActives(new Date()) },
+    });
+    if (sanctions > 0) motifs.push('COMPTE_SANCTIONNE');
     return motifs;
   }
 

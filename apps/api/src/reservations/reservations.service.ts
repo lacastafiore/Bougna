@@ -42,6 +42,7 @@ import {
   verifierTransition,
 } from '../domaine/transitions';
 import type { Prisma } from '../generated/prisma/client';
+import { exigerNonSanctionne } from '../litiges/sanctions';
 import { type Message, NotificationsService } from '../notifications/notifications.service';
 import { RemboursementsService } from '../paiements/remboursements.service';
 import { ParametresService } from '../parametres/parametres.service';
@@ -130,6 +131,7 @@ export class ReservationsService {
         }
         // Le compte ne peut pas être supprimé pendant la création.
         await verrouillerUtilisateur(tx, clientId);
+        await exigerNonSanctionne(tx, clientId);
         await this.exigerConducteur(tx, clientId, debut, {
           ageMin: annonce.ageMin ?? regles['conducteur.age_min'],
           anciennetePermisAns: regles['conducteur.anciennete_permis_ans'],
@@ -300,6 +302,7 @@ export class ReservationsService {
     }
     await this.agir(id, accesLoueur(loueurId), async (tx, reservation) => {
       this.exigerDelaiReponse(reservation);
+      await exigerNonSanctionne(tx, loueurId);
       await changerStatutReservation(tx, reservation, S.CONFIRMEE, { auteurId: loueurId });
       const variables = variablesReservation(reservation);
       return { messages: [[reservation.clientId, 'RESERVATION_CONFIRMEE', variables]] };

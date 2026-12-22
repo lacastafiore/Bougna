@@ -162,7 +162,8 @@ export class EtatsDesLieuxService {
         remarques,
         confirmeLoueurLe: new Date(),
       });
-      return { messages: [] };
+      const variables = variablesReservation(reservation);
+      return { messages: [[reservation.clientId, 'RETOUR_CONFIRME', variables]] };
     });
     return this.reservations.lire(loueurId, id);
   }

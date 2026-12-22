@@ -2,17 +2,20 @@ import { Injectable } from '@nestjs/common';
 import {
   Carburant,
   type ReponseEtatDesLieux,
+  type ReponseLitige,
   type ReponsePhotoEtat,
   type ReponseReservation,
   type ReponseResumeReservation,
   schemaControle,
   schemaPolitiqueAnnulation,
+  StatutLitige,
 } from '@bougna/shared';
 import { partRemboursee } from '../domaine/annulation';
+import { litigePossible } from '../domaine/litige';
 import { cleMiniature } from '../stockage/images';
 import { StockageService } from '../stockage/stockage.service';
 import { PresentationService } from '../vehicules/presentation.service';
-import { type Reservation, STATUTS_CONFIRMES } from './reservation';
+import { dateRetour, type Reservation, STATUTS_CONFIRMES } from './reservation';
 
 /** Met les réservations au format de l'API, selon la partie qui les regarde. */
 @Injectable()
@@ -67,6 +70,7 @@ export class PresentationReservationService {
       montantRembourse,
       remboursementPct: partRemboursee(montantTotal, montantRembourse),
       partLoueurAnnulation: vuePar === 'loueur' ? reservation.partLoueurAnnulation : null,
+      litigeOuvert: this.litigeOuvert(reservation),
     };
   }
 
@@ -106,6 +110,44 @@ export class PresentationReservationService {
     );
   }
 
+  private litigeOuvert({ litiges }: Reservation): boolean {
+    return litiges.some(({ statut }) => statut === StatutLitige.OUVERT);
+  }
+
+  async litige(
+    { clientId, loueurId }: Reservation,
+    litige: Reservation['litiges'][number],
+  ): Promise<ReponseLitige> {
+    const partie = (auteurId: string) => (auteurId === loueurId ? 'loueur' : 'client');
+    return {
+      id: litige.id,
+      motif: litige.motif,
+      statut: litige.statut,
+      auteur: partie(litige.auteurId),
+      ouvertLe: litige.createdAt.toISOString(),
+      issue: litige.issue,
+      conclusion: litige.conclusion,
+      closLe: litige.closLe?.toISOString() ?? null,
+      messages: litige.messages.map(({ id, auteurId, texte, createdAt }) => ({
+        id,
+        // Les parties n'ont pas à connaître le nom de l'agent.
+        auteur: auteurId === clientId || auteurId === loueurId ? partie(auteurId) : 'bougna',
+        texte,
+        date: createdAt.toISOString(),
+      })),
+      photos: await Promise.all(
+        litige.photos.map(async (photo) => ({
+          id: photo.id,
+          auteur: partie(photo.auteurId),
+          legende: photo.legende,
+          url: await this.stockage.lienPrive(photo.cle),
+          miniature: await this.stockage.lienPrive(cleMiniature(photo.cle)),
+          date: photo.createdAt.toISOString(),
+        })),
+      ),
+    };
+  }
+
   /** Adresse, immatriculation et position : le client ne les a qu'après confirmation. */
   async detailler(
     reservation: Reservation,
@@ -128,6 +170,13 @@ export class PresentationReservationService {
       motifAnnulation: reservation.motifAnnulation,
       montantCommission: vuePar === 'loueur' ? this.commission(reservation) : null,
       etatsDesLieux: await this.etatsDesLieux(reservation),
+      litiges: await Promise.all(reservation.litiges.map((l) => this.litige(reservation, l))),
+      litigePossible:
+        !this.litigeOuvert(reservation) &&
+        litigePossible(
+          { statut, dateDebut: reservation.dateDebut, retourLe: dateRetour(reservation) },
+          new Date(),
+        ),
       aControler: {
         equipements: vehicule.equipements.map(({ equipement: { id, libelle } }) => ({
           id,

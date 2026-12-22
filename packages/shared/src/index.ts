@@ -4,6 +4,7 @@ export * from './schemas/communs';
 export * from './schemas/comptes';
 export * from './schemas/etat-des-lieux';
 export * from './schemas/kyc';
+export * from './schemas/litiges';
 export * from './schemas/parametres';
 export * from './schemas/reponses';
 export * from './schemas/reponses-vehicules';

@@ -116,10 +116,11 @@ export function lignesPolitique(politique: PolitiqueAnnulation): LignePolitique[
 
 /** La suite vient d'ailleurs (opérateur, loueur ou client) : l'écran se tient à jour seul. */
 export const attendAutrePartie = (
-  { statut, debut }: Pick<ReponseReservation, 'statut' | 'debut'>,
+  { statut, debut, litigeOuvert }: Pick<ReponseReservation, 'statut' | 'debut' | 'litigeOuvert'>,
   maintenant: Date,
 ): boolean =>
   statut === 'EN_ATTENTE_PAIEMENT' ||
   statut === 'EN_ATTENTE_LOUEUR' ||
+  litigeOuvert ||
   // Le jour du départ, l'état des lieux passe de l'un à l'autre.
   (statut === 'CONFIRMEE' && jourLocal(maintenant) >= jourLocal(debut));

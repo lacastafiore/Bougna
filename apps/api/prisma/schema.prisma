@@ -197,6 +197,33 @@ enum EntiteHistorisee {
   PAIEMENT
   REMBOURSEMENT
   VERSEMENT
+  LITIGE
+}
+
+enum MotifLitige {
+  DEGAT
+  PANNE
+  NON_CONFORME
+  RETARD
+  CAUTION
+  COMPORTEMENT
+  AUTRE
+}
+
+enum StatutLitige {
+  OUVERT
+  CLOS
+}
+
+enum IssueLitige {
+  ACCORD
+  SANS_ACCORD
+}
+
+enum TypeSanction {
+  AVERTISSEMENT
+  SUSPENSION
+  EXCLUSION
 }
 
 enum ObjetOtp {
@@ -248,6 +275,12 @@ model Utilisateur {
   parametresModifies     Parametre[]
   journalAudit           JournalAudit[]
   historiqueStatuts      HistoriqueStatut[]
+  litiges                Litige[]
+  litigeMessages         LitigeMessage[]
+  litigePhotos           LitigePhoto[]
+  sanctions              Sanction[]                @relation("SanctionUtilisateur")
+  sanctionsPrononcees    Sanction[]                @relation("SanctionAgent")
+  sanctionsLevees        Sanction[]                @relation("SanctionLevee")
 
   @@map("utilisateur")
 }
@@ -531,6 +564,7 @@ model Reservation {
   etatsDesLieux EtatDesLieux[]
   paiements     Paiement[]
   versement     VersementReservation?
+  litiges       Litige[]
 
   @@index([clientId, statut])
   @@index([loueurId, statut])
@@ -605,6 +639,93 @@ model EtatDesLieuxPhoto {
 
   @@index([etatDesLieuxId])
   @@map("etat_des_lieux_photo")
+}
+
+// ─────────────────────────────── Litiges ───────────────────────────────
+
+/// Désaccord entre le client et le loueur. Bougna en garde la trace et sert de
+/// médiateur ; aucun effet sur la réservation, ni sur l'argent.
+model Litige {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  reservationId String       @map("reservation_id") @db.Uuid
+  auteurId      String       @map("auteur_id") @db.Uuid
+  motif         MotifLitige
+  statut        StatutLitige @default(OUVERT)
+  /// Constatée par l'administrateur à la clôture, avec la conclusion lue par les deux parties
+  issue         IssueLitige?
+  conclusion    String?
+  closLe        DateTime?    @map("clos_le") @db.Timestamptz
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt     DateTime?    @map("deleted_at") @db.Timestamptz
+
+  reservation Reservation     @relation(fields: [reservationId], references: [id])
+  auteur      Utilisateur     @relation(fields: [auteurId], references: [id])
+  messages    LitigeMessage[]
+  photos      LitigePhoto[]
+  sanctions   Sanction[]
+
+  @@index([reservationId])
+  @@index([statut, createdAt])
+  @@map("litige")
+}
+
+/// Le premier message décrit le problème. Rien ne se modifie, ni ne s'efface.
+model LitigeMessage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  litigeId  String   @map("litige_id") @db.Uuid
+  auteurId  String   @map("auteur_id") @db.Uuid
+  texte     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  litige Litige      @relation(fields: [litigeId], references: [id], onDelete: Cascade)
+  auteur Utilisateur @relation(fields: [auteurId], references: [id])
+
+  @@index([litigeId])
+  @@map("litige_message")
+}
+
+model LitigePhoto {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  litigeId  String   @map("litige_id") @db.Uuid
+  auteurId  String   @map("auteur_id") @db.Uuid
+  /// Clé de l'objet dans le bucket privé
+  cle       String
+  legende   String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  litige Litige      @relation(fields: [litigeId], references: [id], onDelete: Cascade)
+  auteur Utilisateur @relation(fields: [auteurId], references: [id])
+
+  @@index([litigeId])
+  @@map("litige_photo")
+}
+
+/// Décidée par l'administrateur seul. Suspension et exclusion bloquent les nouvelles
+/// locations et cachent les annonces, jusqu'à leur fin ou leur levée.
+model Sanction {
+  id            String       @id @default(uuid(7)) @db.Uuid
+  litigeId      String       @map("litige_id") @db.Uuid
+  utilisateurId String       @map("utilisateur_id") @db.Uuid
+  type          TypeSanction
+  motif         String
+  /// Pour une suspension seulement (CHECK)
+  finLe         DateTime?    @map("fin_le") @db.Timestamptz
+  agentId       String       @map("agent_id") @db.Uuid
+  leveeLe       DateTime?    @map("levee_le") @db.Timestamptz
+  leveeParId    String?      @map("levee_par_id") @db.Uuid
+  motifLevee    String?      @map("motif_levee")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  litige      Litige       @relation(fields: [litigeId], references: [id])
+  utilisateur Utilisateur  @relation("SanctionUtilisateur", fields: [utilisateurId], references: [id])
+  agent       Utilisateur  @relation("SanctionAgent", fields: [agentId], references: [id])
+  leveePar    Utilisateur? @relation("SanctionLevee", fields: [leveeParId], references: [id])
+
+  @@index([utilisateurId])
+  @@index([litigeId])
+  @@map("sanction")
 }
 
 // ─────────────────────────────── Paiements ───────────────────────────────

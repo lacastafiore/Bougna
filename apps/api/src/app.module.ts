@@ -21,6 +21,9 @@ import { HealthController } from './health/health.controller';
 import { EcheancesService } from './kyc/echeances.service';
 import { KycController } from './kyc/kyc.controller';
 import { KycService } from './kyc/kyc.service';
+import { AdminLitigesService } from './litiges/admin-litiges.service';
+import { AdminLitigesController, LitigesController } from './litiges/litiges.controller';
+import { LitigesService } from './litiges/litiges.service';
 import { Messager, MessagerSimule } from './notifications/messager';
 import { NotificationsController } from './notifications/notifications.controller';
 import { NotificationsService } from './notifications/notifications.service';
@@ -168,8 +171,16 @@ class VersementsModule {}
     PresentationReservationService,
     TraitementsService,
   ],
+  exports: [ReservationsService, PresentationReservationService],
 })
 class ReservationsModule {}
+
+@Module({
+  imports: [UtilisateursModule, ReservationsModule],
+  controllers: [LitigesController, AdminLitigesController],
+  providers: [LitigesService, AdminLitigesService],
+})
+class LitigesModule {}
 
 @Module({
   imports: [AuthModule],
@@ -189,6 +200,7 @@ class SuppressionModule {}
     PaiementsModule,
     VersementsModule,
     ReservationsModule,
+    LitigesModule,
     SuppressionModule,
   ],
   controllers: [HealthController, ConfigController, ReglagesController, NotificationsController],

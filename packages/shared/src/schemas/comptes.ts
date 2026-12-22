@@ -121,7 +121,11 @@ export const schemaSuppressionCompte = z.object({
 
 /** Détail de l'erreur SUPPRESSION_IMPOSSIBLE. */
 export type MotifRefusSuppression =
-  'RESERVATION_EN_COURS' | 'REMBOURSEMENT_EN_COURS' | 'VERSEMENT_EN_COURS';
+  | 'RESERVATION_EN_COURS'
+  | 'REMBOURSEMENT_EN_COURS'
+  | 'VERSEMENT_EN_COURS'
+  | 'LITIGE_OUVERT'
+  | 'COMPTE_SANCTIONNE';
 
 export const schemaAppareil = z.object({
   plateforme: z.enum(Plateforme),
