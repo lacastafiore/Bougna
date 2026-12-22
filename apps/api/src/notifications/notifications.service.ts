@@ -57,7 +57,9 @@ export type Evenement =
   | 'LITIGE_A_TRAITER'
   | 'SANCTION_AVERTISSEMENT'
   | 'SANCTION_SUSPENSION'
+  | 'SANCTION_SUSPENSION_AUTO'
   | 'SANCTION_EXCLUSION'
+  | 'AVERTISSEMENT_RETIRE'
   | 'SANCTION_LEVEE';
 
 /** Arguments de notifier(), à garder jusqu'à la fin de la transaction. */

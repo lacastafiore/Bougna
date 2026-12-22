@@ -23,8 +23,11 @@ export const schemaMessageLitige = z.strictObject({
 
 export const schemaPhotoLitige = z.object({ legende: z.string().trim().max(100).optional() });
 
+/** « SANCTIONNES » : litiges où une suspension ou une exclusion est encore en cours. */
+export const FILTRES_LITIGES = [StatutLitige.OUVERT, StatutLitige.CLOS, 'SANCTIONNES'] as const;
+
 export const schemaFiltreLitiges = schemaPagination.extend({
-  statut: z.enum(StatutLitige).default(StatutLitige.OUVERT),
+  statut: z.enum(FILTRES_LITIGES).default(StatutLitige.OUVERT),
 });
 
 /** Bougna constate l'issue, sans effet sur l'argent. Les deux parties lisent la conclusion. */
@@ -66,8 +69,10 @@ const sanction = z.object({
   creeeLe: instant,
   finLe: instant.nullable(),
   leveeLe: instant.nullable(),
-  /** Bloque le compte en ce moment. */
+  /** Ni levée, ni terminée. Une suspension active sans fin est automatique. */
   active: z.boolean(),
+  /** Avertissement en cours : locations sans litige avant son retrait. */
+  locationsRestantes: z.number().nullable(),
 });
 
 /** Passé de la personne, utile pour décider d'une sanction. */
@@ -76,6 +81,9 @@ const partie = z.object({
   nom: z.string(),
   telephone: z.string(),
   nbLitiges: z.number(),
+  /** Avertissements en cours, et nombre qui suspend le compte. */
+  avertissements: z.number(),
+  avertissementsMax: z.number(),
   sanctions: z.array(sanction),
 });
 
@@ -110,6 +118,7 @@ export type CreationLitige = z.output<typeof schemaCreationLitige>;
 export type MessageLitige = z.output<typeof schemaMessageLitige>;
 export type PhotoLitigeSaisie = z.output<typeof schemaPhotoLitige>;
 export type FiltreLitiges = z.output<typeof schemaFiltreLitiges>;
+export type FiltreStatutLitige = FiltreLitiges['statut'];
 export type ClotureLitige = z.output<typeof schemaClotureLitige>;
 export type SanctionSaisie = z.output<typeof schemaSanction>;
 export type LeveeSanction = z.output<typeof schemaLeveeSanction>;

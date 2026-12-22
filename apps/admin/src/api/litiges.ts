@@ -1,13 +1,13 @@
 import type {
+  FiltreStatutLitige,
   ReponseDetailLitige,
   ReponseLitigeAdmin,
   ReponsePaginee,
-  StatutLitige,
 } from '@bougna/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './index';
 
-export function useLitiges(statut: StatutLitige, page: number) {
+export function useLitiges(statut: FiltreStatutLitige, page: number) {
   return useQuery({
     queryKey: ['disputes', 'liste', statut, page],
     queryFn: () =>

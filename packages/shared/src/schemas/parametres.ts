@@ -54,6 +54,8 @@ export const schemaParametres = z
     'contact.email': z.literal('').or(schemaEmail),
     'etat_des_lieux.photos_max': entierPositif,
     'etat_des_lieux.alerte_vidange_km': entier,
+    'sanction.avertissements_avant_suspension': entierPositif,
+    'sanction.locations_pour_retrait': entierPositif,
     'document.taille_max_mo': z.int().min(1).max(20),
   })
   .refine((p) => p['annonce.photos_min'] <= p['annonce.photos_max'], {

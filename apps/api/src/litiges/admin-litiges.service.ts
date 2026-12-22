@@ -13,10 +13,12 @@ import { conflit, interdit, introuvable } from '../commun/erreurs';
 import { formaterInstant } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { historiserStatut, journaliser, verrouillerUtilisateur } from '../commun/tracabilite';
+import { penaliteLoueur } from '../domaine/annulation';
 import { ajouterMinutes } from '../domaine/temps';
 import { TRANSITIONS_LITIGE, verifierTransition } from '../domaine/transitions';
 import type { Prisma } from '../generated/prisma/client';
 import type { Evenement, Message } from '../notifications/notifications.service';
+import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PresentationReservationService } from '../reservations/presentation-reservation.service';
 import {
@@ -27,7 +29,13 @@ import {
 import { ReservationsService } from '../reservations/reservations.service';
 import { nomVehicule } from '../vehicules/annonce';
 import { exigerOuvert, trouverLitige } from './litiges.service';
-import { estActive } from './sanctions';
+import {
+  AVERTISSEMENTS_EN_COURS,
+  estActive,
+  locationsRestantes,
+  retirerAvertissements,
+  sanctionsActives,
+} from './sanctions';
 
 const JOUR_MINUTES = 24 * 60;
 
@@ -36,29 +44,38 @@ const JOUR_MINUTES = 24 * 60;
 export class AdminLitigesService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly parametres: ParametresService,
     private readonly reservations: ReservationsService,
     private readonly presentation: PresentationReservationService,
   ) {}
 
   /** Les plus anciens d'abord tant qu'ils sont ouverts, les plus récents ensuite. */
   async lister({
-    statut,
+    statut: filtre,
     page,
     limit,
   }: FiltreLitiges): Promise<ReponsePaginee<ReponseLitigeAdmin>> {
-    const where = { statut, deletedAt: null };
+    const where: Prisma.LitigeWhereInput = {
+      ...(filtre === 'SANCTIONNES'
+        ? { sanctions: { some: sanctionsActives(new Date()) } }
+        : { statut: filtre }),
+      deletedAt: null,
+    };
     const [litiges, total] = await this.prisma.$transaction([
       this.prisma.litige.findMany({
         where,
         include: { reservation: { include: inclusReservation } },
-        orderBy: statut === StatutLitige.OUVERT ? { createdAt: 'asc' } : { closLe: 'desc' },
+        orderBy:
+          filtre === StatutLitige.CLOS
+            ? { closLe: 'desc' }
+            : { createdAt: filtre === StatutLitige.OUVERT ? 'asc' : 'desc' },
         skip: (page - 1) * limit,
         take: limit,
       }),
       this.prisma.litige.count({ where }),
     ]);
     return {
-      data: litiges.map(({ id, motif, auteurId, createdAt, reservation }) => ({
+      data: litiges.map(({ id, motif, statut, auteurId, createdAt, reservation }) => ({
         id,
         reference: reservation.reference,
         vehicule: nomVehicule(reservation.vehicule),
@@ -144,10 +161,21 @@ export class AdminLitigesService {
     { partie, type, jours, motif }: SanctionSaisie,
     agent: Agent,
   ): Promise<void> {
+    const parametres = await this.parametres.lire();
+    const seuil = parametres['sanction.avertissements_avant_suspension'];
     await this.traiter(id, agent, async (tx, reservation) => {
       const utilisateurId = partie === 'client' ? reservation.clientId : reservation.loueurId;
       // Une réservation en cours de création attend la sanction, ou passe avant elle.
       await verrouillerUtilisateur(tx, utilisateurId);
+      // Un avertissement déjà racheté ne compte plus.
+      const retraits =
+        type === TypeSanction.AVERTISSEMENT
+          ? await retirerAvertissements(
+              tx,
+              utilisateurId,
+              parametres['sanction.locations_pour_retrait'],
+            )
+          : [];
       const finLe = jours === undefined ? null : ajouterMinutes(new Date(), jours * JOUR_MINUTES);
       const sanction = await tx.sanction.create({
         data: { litigeId: id, utilisateurId, type, motif, finLe, agentId: agent.id },
@@ -170,20 +198,74 @@ export class AdminLitigesService {
         motif,
         date: finLe ? formaterInstant(finLe) : '',
       };
-      return [[utilisateurId, evenement, variables]];
+      if (type !== TypeSanction.AVERTISSEMENT) return [[utilisateurId, evenement, variables]];
+
+      const nombre = await tx.sanction.count({
+        where: { utilisateurId, ...AVERTISSEMENTS_EN_COURS },
+      });
+      const compte = { ...variables, nombre: String(nombre), seuil: String(seuil) };
+      const suspendu =
+        penaliteLoueur(nombre, seuil) === 'SUSPENSION' &&
+        (await this.suspendre(tx, { litigeId: id, utilisateurId, nombre, agent }));
+      return [
+        ...retraits,
+        [utilisateurId, suspendu ? 'SANCTION_SUSPENSION_AUTO' : evenement, compte],
+      ];
     });
+  }
+
+  /**
+   * Trop d'avertissements : suspension sans date de fin, que seul un administrateur
+   * lève. Rien à ajouter si le compte est déjà bloqué sans limite de durée.
+   */
+  private async suspendre(
+    tx: Prisma.TransactionClient,
+    {
+      litigeId,
+      utilisateurId,
+      nombre,
+      agent,
+    }: { litigeId: string; utilisateurId: string; nombre: number; agent: Agent },
+  ): Promise<boolean> {
+    const bloque = await tx.sanction.count({
+      where: { utilisateurId, ...sanctionsActives(new Date()), finLe: null },
+    });
+    if (bloque > 0) return false;
+    const type = TypeSanction.SUSPENSION;
+    const motif = `${nombre} avertissements reçus`;
+    const { id: sanctionId } = await tx.sanction.create({
+      data: { litigeId, utilisateurId, type, motif, agentId: agent.id },
+    });
+    await journaliser(tx, {
+      acteurId: null,
+      action: 'SANCTION_PRONONCEE',
+      entite: 'utilisateur',
+      entiteId: utilisateurId,
+      apres: { sanctionId, litigeId, type, motif, jours: null },
+    });
+    return true;
   }
 
   async lever(id: string, sanctionId: string, motif: string, agent: Agent): Promise<void> {
     await this.traiter(id, agent, async (tx) => {
       const sanction = await tx.sanction.findFirst({ where: { id: sanctionId, litigeId: id } });
       if (!sanction) throw introuvable('Sanction introuvable.');
-      const { utilisateurId, leveeLe, type } = sanction;
-      if (leveeLe) throw conflit('SANCTION_DEJA_LEVEE', 'Cette sanction est déjà levée.');
-      await tx.sanction.update({
-        where: { id: sanctionId },
-        data: { leveeLe: new Date(), leveeParId: agent.id, motifLevee: motif },
+      const { utilisateurId, type, finLe } = sanction;
+      await verrouillerUtilisateur(tx, utilisateurId);
+      const levee = { leveeLe: new Date(), leveeParId: agent.id, motifLevee: motif };
+      // Relu sous verrou : le retrait automatique a pu passer avant.
+      const { count } = await tx.sanction.updateMany({
+        where: { id: sanctionId, leveeLe: null },
+        data: levee,
       });
+      if (count === 0) throw conflit('SANCTION_DEJA_LEVEE', 'Cette sanction est déjà levée.');
+      // Le compte rétabli repart de zéro, comme après des annulations (ÉTAPE 4).
+      if (type === TypeSanction.SUSPENSION && !finLe) {
+        await tx.sanction.updateMany({
+          where: { utilisateurId, ...AVERTISSEMENTS_EN_COURS },
+          data: levee,
+        });
+      }
       await journaliser(tx, {
         acteurId: agent.id,
         action: 'SANCTION_LEVEE',
@@ -243,11 +325,32 @@ export class AdminLitigesService {
       }),
     ]);
     const maintenant = new Date();
+    const parametres = await this.parametres.lire();
+    const actives = sanctions.filter((sanction) => estActive(sanction, maintenant));
+    const restantes = new Map(
+      await Promise.all(
+        actives.map(
+          async (sanction) =>
+            [
+              sanction.id,
+              await locationsRestantes(
+                this.prisma,
+                sanction,
+                parametres['sanction.locations_pour_retrait'],
+              ),
+            ] as const,
+        ),
+      ),
+    );
     return {
       id,
       nom,
       telephone,
       nbLitiges,
+      avertissements: actives.filter(
+        ({ id, type }) => type === TypeSanction.AVERTISSEMENT && restantes.get(id) !== 0,
+      ).length,
+      avertissementsMax: parametres['sanction.avertissements_avant_suspension'],
       sanctions: sanctions.map((sanction) => ({
         id: sanction.id,
         litigeId: sanction.litigeId,
@@ -257,6 +360,7 @@ export class AdminLitigesService {
         finLe: sanction.finLe?.toISOString() ?? null,
         leveeLe: sanction.leveeLe?.toISOString() ?? null,
         active: estActive(sanction, maintenant),
+        locationsRestantes: restantes.get(sanction.id) ?? null,
       })),
     };
   }

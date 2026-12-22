@@ -867,8 +867,16 @@ export const fr = {
   },
   sanction: {
     AVERTISSEMENT: {
-      titre: 'Avertissement de Bougna',
-      texte: 'Motif : {{motif}}. En cas de récidive, votre compte peut être suspendu.',
+      titre: 'Avertissements de Bougna : {{nombre}} sur {{seuil}}',
+      ligne_one: '• {{motif}} (retiré après {{count}} location sans litige)',
+      ligne_other: '• {{motif}} (retiré après {{count}} locations sans litige)',
+      risque:
+        'À {{seuil}} avertissements, votre compte est suspendu. Vous n’êtes pas d’accord ? Contactez-nous.',
+    },
+    SUSPENSION_AUTO: {
+      titre: 'Compte suspendu',
+      texte:
+        'Motif : {{motif}}. Vous ne pouvez pas faire de nouvelle location et vos annonces sont masquées. Vos locations en cours continuent. Seul Bougna peut rétablir votre compte : contactez-nous.',
     },
     SUSPENSION: {
       titre: 'Compte suspendu jusqu’au {{date}}',

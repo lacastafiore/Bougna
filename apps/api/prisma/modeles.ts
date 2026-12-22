@@ -274,7 +274,19 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
     evenement: 'SANCTION_AVERTISSEMENT',
     titre: 'Avertissement de Bougna',
     contenu:
-      'Bonjour {prenom}, vous recevez un avertissement après le litige de la location {reference}. Motif : {motif}.',
+      'Bonjour {prenom}, vous recevez un avertissement après le litige de la location {reference}. Motif : {motif}. Vous en avez {nombre} : à {seuil}, votre compte est suspendu. Pour en parler, contactez Bougna depuis votre profil.',
+  },
+  {
+    evenement: 'AVERTISSEMENT_RETIRE',
+    titre: 'Avertissement retiré',
+    contenu:
+      'Bonjour {prenom}, vos dernières locations se sont bien passées : votre avertissement est retiré. Motif de départ : {motif}.',
+  },
+  {
+    evenement: 'SANCTION_SUSPENSION_AUTO',
+    titre: 'Votre compte est suspendu',
+    contenu:
+      'Bonjour {prenom}, votre compte est suspendu après {nombre} avertissements. Dernier motif : {motif}. Seul Bougna peut le rétablir : contactez-nous depuis votre profil. Vos locations en cours continuent.',
   },
   {
     evenement: 'SANCTION_SUSPENSION',

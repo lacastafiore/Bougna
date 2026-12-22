@@ -235,6 +235,7 @@ describe('erreurs et documentation', () => {
       photosMax: 10,
       conducteurAgeMin: 21,
       annulationsAvantSuspension: 3,
+      avertissementsAvantSuspension: 3,
       etatPhotosMax: 12,
       alerteVidangeKm: 1000,
       contactTelephone: null,

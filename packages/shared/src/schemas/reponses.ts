@@ -23,6 +23,8 @@ export const schemaReponseConfig = z.object({
   conducteurAgeMin: z.number(),
   /** Le loueur est suspendu à la n-ième annulation (10.4). */
   annulationsAvantSuspension: z.number(),
+  /** Le compte est suspendu au n-ième avertissement en cours. */
+  avertissementsAvantSuspension: z.number(),
   /** État des lieux : photos par personne, et alerte avant la prochaine vidange. */
   etatPhotosMax: z.number(),
   alerteVidangeKm: z.number(),
@@ -42,13 +44,15 @@ export const schemaReponseMoi = z.object({
   dateNaissance: jour.nullable(),
   datePermis: jour.nullable(),
   photoPermisDeposee: z.boolean(),
-  /** Suspension ou exclusion en cours, et avertissements récents. */
+  /** Sanctions en cours ; une suspension sans fin dure jusqu'à la décision de Bougna. */
   sanctions: z.array(
     z.object({
       id: schemaId,
       type: z.enum(TypeSanction),
       motif: z.string(),
       finLe: instant.nullable(),
+      /** Avertissement : locations sans litige avant son retrait. */
+      locationsRestantes: z.number().nullable(),
     }),
   ),
 });

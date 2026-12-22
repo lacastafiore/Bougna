@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  FILTRES_LITIGES,
   IssueLitige,
   JOURS_SUSPENSION_MAX,
   type ReponseDetailLitige,
@@ -34,19 +35,21 @@ import { formaterInstant, formaterMontant } from '@/outils/formats';
 import { useFiltre } from '@/outils/useFiltre';
 import { EtatDesLieux } from './EtatDesLieux';
 
-const STATUTS = [StatutLitige.OUVERT, StatutLitige.CLOS] as const;
+/** Suspendu par ses avertissements : sans date de fin, jusqu'à la décision d'un administrateur. */
+const estAutomatique = ({ type, finLe }: ReponseSanction) =>
+  type === TypeSanction.SUSPENSION && !finLe;
 
 /** Médiation entre client et loueur, réservée à l'administrateur. Aucun effet sur l'argent. */
 export function Litiges() {
   const { t } = useTranslation();
-  const { filtre, modifier } = useFiltre(STATUTS);
+  const { filtre, modifier } = useFiltre(FILTRES_LITIGES);
   const liste = useLitiges(filtre.statut, filtre.page);
   return (
     <File
       titre={t('litige.titre')}
       sousTitre={t('litige.sousTitre')}
       vide={t(`litige.vides.${filtre.statut}`)}
-      statuts={STATUTS}
+      statuts={FILTRES_LITIGES}
       libelle={(statut) => t(`litige.filtres.${statut}`)}
       filtre={filtre}
       modifier={modifier}
@@ -160,7 +163,7 @@ function Contenu({ litige }: { litige: ReponseDetailLitige }) {
           id={aLever.litigeId}
           proposition={{
             titre: t('litige.lever'),
-            texte: t('litige.leverTexte'),
+            texte: t(estAutomatique(aLever) ? 'litige.retablirTexte' : 'litige.leverTexte'),
             fait: t('litige.levee'),
             ton: 'ok',
             action: `sanctions/${aLever.id}/lift`,
@@ -176,7 +179,7 @@ function Contenu({ litige }: { litige: ReponseDetailLitige }) {
 /** Coordonnées et passé : une récidive se voit d'un coup d'œil. */
 function Partie({
   role,
-  partie: { nom, telephone, nbLitiges, sanctions },
+  partie: { nom, telephone, nbLitiges, avertissements, avertissementsMax, sanctions },
   lever,
 }: {
   role: 'client' | 'loueur';
@@ -184,14 +187,8 @@ function Partie({
   lever: (sanction: ReponseSanction) => void;
 }) {
   const { t } = useTranslation();
-  const etat = ({ active, leveeLe, type }: ReponseSanction) =>
-    active
-      ? 'active'
-      : leveeLe
-        ? 'levee'
-        : type === TypeSanction.AVERTISSEMENT
-          ? 'donnee'
-          : 'finie';
+  const etat = ({ active, leveeLe }: ReponseSanction) =>
+    active ? 'active' : leveeLe ? 'levee' : 'finie';
   return (
     <Section titre={t(`litige.auteurs.${role}`)}>
       <Informations
@@ -200,6 +197,10 @@ function Partie({
           [t('litige.telephone'), telephone],
           [t('litige.nbLitiges'), nbLitiges],
           [t('litige.nbSanctions'), sanctions.length],
+          [
+            t('litige.avertissements'),
+            t('litige.avertissementsSur', { nombre: avertissements, max: avertissementsMax }),
+          ],
         ]}
       />
       {sanctions.length > 0 && (
@@ -214,10 +215,15 @@ function Partie({
                 {formaterInstant(sanction.creeeLe)}
                 {sanction.finLe &&
                   ` · ${t('litige.jusquau', { date: formaterInstant(sanction.finLe) })}`}
+                {sanction.active && estAutomatique(sanction) && ` · ${t('litige.sansFin')}`}
               </small>
               <p>{sanction.motif}</p>
-              {(sanction.active ||
-                (sanction.type === TypeSanction.AVERTISSEMENT && !sanction.leveeLe)) && (
+              {sanction.locationsRestantes !== null && (
+                <p className="discret">
+                  {t('litige.retrait', { count: sanction.locationsRestantes })}
+                </p>
+              )}
+              {sanction.active && (
                 <button type="button" className="bouton" onClick={() => lever(sanction)}>
                   {t('litige.lever')}
                 </button>
@@ -336,6 +342,16 @@ function Sanctionner({ litige, fermer }: { litige: ReponseDetailLitige; fermer: 
     t('litige.sanctionPrononcee'),
   );
   const [type, setType] = useState('');
+  const [role, setRole] = useState<'client' | 'loueur' | null>(null);
+  const personne = role && litige[role];
+  const suspendra =
+    type === TypeSanction.AVERTISSEMENT &&
+    personne &&
+    personne.avertissements + 1 >= personne.avertissementsMax &&
+    // Déjà bloqué sans limite de durée : rien de plus.
+    !personne.sanctions.some(
+      ({ active, finLe, type }) => active && !finLe && type !== TypeSanction.AVERTISSEMENT,
+    );
   return (
     <Fenetre
       titre={t('litige.sanctionner')}
@@ -357,10 +373,15 @@ function Sanctionner({ litige, fermer }: { litige: ReponseDetailLitige; fermer: 
       }}
       fermer={fermer}
     >
-      <Choix nom="partie" libelle={t('litige.personne')} erreur={erreurs.partie}>
-        {(['client', 'loueur'] as const).map((role) => (
-          <option key={role} value={role}>
-            {t(`litige.auteurs.${role}`)} · {litige[role].nom}
+      <Choix
+        nom="partie"
+        libelle={t('litige.personne')}
+        erreur={erreurs.partie}
+        changer={(valeur) => setRole(valeur as 'client' | 'loueur')}
+      >
+        {(['client', 'loueur'] as const).map((valeur) => (
+          <option key={valeur} value={valeur}>
+            {t(`litige.auteurs.${valeur}`)} · {litige[valeur].nom}
           </option>
         ))}
       </Choix>
@@ -372,6 +393,11 @@ function Sanctionner({ litige, fermer }: { litige: ReponseDetailLitige; fermer: 
         ))}
       </Choix>
       {type !== '' && <p className="discret">{t(`litige.effets.${type as TypeSanction}`)}</p>}
+      {suspendra && (
+        <Bandeau ton="rouge">
+          {t('litige.seuilAtteint', { nom: personne.nom, max: personne.avertissements + 1 })}
+        </Bandeau>
+      )}
       {type === TypeSanction.SUSPENSION && (
         <Champ
           nom="jours"

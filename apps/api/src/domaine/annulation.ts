@@ -58,9 +58,12 @@ export function remboursementIntegral(montantTotal: number): Decompte {
 
 export type PenaliteLoueur = 'AVERTISSEMENT' | 'SUSPENSION';
 
-/** `nbAnnulations` inclut celle en cours : suspension au 3e cas par défaut (10.4). */
-export function penaliteLoueur(nbAnnulations: number, seuilSuspension: number): PenaliteLoueur {
-  return nbAnnulations >= seuilSuspension ? 'SUSPENSION' : 'AVERTISSEMENT';
+/**
+ * `nombre` d'annulations ou d'avertissements, celui en cours compris : suspension au
+ * 3e cas par défaut (10.4).
+ */
+export function penaliteLoueur(nombre: number, seuilSuspension: number): PenaliteLoueur {
+  return nombre >= seuilSuspension ? 'SUSPENSION' : 'AVERTISSEMENT';
 }
 
 /**

@@ -182,6 +182,18 @@ export const parametres: {
     description: 'Alerte à la remise du véhicule quand la prochaine vidange est à moins de N km',
   },
   {
+    cle: 'sanction.avertissements_avant_suspension',
+    valeur: '3',
+    type: TypeParametre.ENTIER,
+    description: 'Avertissements en cours entraînant la suspension automatique du compte',
+  },
+  {
+    cle: 'sanction.locations_pour_retrait',
+    valeur: '3',
+    type: TypeParametre.ENTIER,
+    description: 'Locations terminées sans litige qui retirent un avertissement',
+  },
+  {
     cle: 'document.taille_max_mo',
     valeur: '10',
     type: TypeParametre.ENTIER,

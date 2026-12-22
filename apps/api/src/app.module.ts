@@ -23,6 +23,7 @@ import { KycController } from './kyc/kyc.controller';
 import { KycService } from './kyc/kyc.service';
 import { AdminLitigesService } from './litiges/admin-litiges.service';
 import { AdminLitigesController, LitigesController } from './litiges/litiges.controller';
+import { AvertissementsService } from './litiges/avertissements.service';
 import { LitigesService } from './litiges/litiges.service';
 import { Messager, MessagerSimule } from './notifications/messager';
 import { NotificationsController } from './notifications/notifications.controller';
@@ -178,7 +179,7 @@ class ReservationsModule {}
 @Module({
   imports: [UtilisateursModule, ReservationsModule],
   controllers: [LitigesController, AdminLitigesController],
-  providers: [LitigesService, AdminLitigesService],
+  providers: [LitigesService, AdminLitigesService, AvertissementsService],
 })
 class LitigesModule {}
 

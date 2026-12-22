@@ -709,7 +709,7 @@ model Sanction {
   utilisateurId String       @map("utilisateur_id") @db.Uuid
   type          TypeSanction
   motif         String
-  /// Pour une suspension seulement (CHECK)
+  /// Pour une suspension seulement (CHECK) ; vide si elle est automatique
   finLe         DateTime?    @map("fin_le") @db.Timestamptz
   agentId       String       @map("agent_id") @db.Uuid
   leveeLe       DateTime?    @map("levee_le") @db.Timestamptz

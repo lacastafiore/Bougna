@@ -215,8 +215,12 @@ export const fr = {
     titre: 'Litiges',
     sousTitre: 'Désaccords signalés par un client ou un loueur, du départ au retour.',
     role: 'Bougna garde la trace du litige et aide à trouver un accord, sans aucun remboursement. Sans accord, les parties s’adressent à la justice.',
-    filtres: { OUVERT: 'Ouverts', CLOS: 'Clos' },
-    vides: { OUVERT: 'Aucun litige ouvert.', CLOS: 'Aucun litige clos.' },
+    filtres: { OUVERT: 'Ouverts', CLOS: 'Clos', SANCTIONNES: 'Comptes bloqués' },
+    vides: {
+      OUVERT: 'Aucun litige ouvert.',
+      CLOS: 'Aucun litige clos.',
+      SANCTIONNES: 'Aucun compte suspendu ou exclu après un litige.',
+    },
     statuts: { OUVERT: 'Ouvert', CLOS: 'Clos' },
     issues: { ACCORD: 'Accord trouvé', SANS_ACCORD: 'Aucun accord' },
     motif: 'Problème',
@@ -239,19 +243,27 @@ export const fr = {
     telephone: 'Téléphone',
     nbLitiges: 'Litiges, celui-ci compris',
     nbSanctions: 'Sanctions reçues',
+    avertissements: 'Avertissements en cours',
+    avertissementsSur: '{{nombre}} sur {{max}} avant suspension',
+    retrait_one: 'Retiré après {{count}} location sans litige',
+    retrait_other: 'Retiré après {{count}} locations sans litige',
+    sansFin: 'jusqu’à votre décision',
+    seuilAtteint:
+      'Avec cet avertissement, {{nom}} en aura {{max}} : son compte sera suspendu aussitôt, jusqu’à ce qu’un administrateur le rétablisse.',
     types: {
       AVERTISSEMENT: 'Avertissement',
       SUSPENSION: 'Suspension',
       EXCLUSION: 'Exclusion',
     },
     effets: {
-      AVERTISSEMENT: 'La personne est prévenue, son compte continue de fonctionner.',
+      AVERTISSEMENT:
+        'La personne est prévenue, son compte continue de fonctionner. L’avertissement se retire seul après plusieurs locations sans litige.',
       SUSPENSION:
         'Plus de nouvelle location et annonces masquées, jusqu’à la fin de la durée choisie. Les locations en cours et les versements continuent.',
       EXCLUSION:
         'Plus de nouvelle location et annonces masquées, sans limite de durée. Les locations en cours et les versements continuent.',
     },
-    etats: { active: 'En cours', levee: 'Levée', finie: 'Terminée', donnee: 'Donné' },
+    etats: { active: 'En cours', levee: 'Levée', finie: 'Terminée' },
     jusquau: 'jusqu’au {{date}}',
     choisir: 'Choisir…',
     ecrire: 'Écrire aux deux parties',
@@ -274,7 +286,9 @@ export const fr = {
     joursAide: 'De 1 à {{max}} jours.',
     motifSanction: 'La personne sanctionnée recevra ce texte.',
     lever: 'Lever la sanction',
-    leverTexte: 'La personne retrouve l’accès normal à Bougna et elle est prévenue.',
+    leverTexte: 'La sanction prend fin et la personne est prévenue.',
+    retablirTexte:
+      'Le compte est rétabli, ses avertissements sont effacés et la personne est prévenue.',
     levee: 'Sanction levée.',
   },
   etat: {
@@ -500,6 +514,8 @@ export const fr = {
       etat_des_lieux_photos_max: 'Photos par personne dans un état des lieux',
       etat_des_lieux_alerte_vidange_km: 'Alerte à la remise si la vidange est à moins de (km)',
       kyc_alertes_expiration_jours: 'Alertes avant l’expiration d’un document (jours)',
+      sanction_avertissements_avant_suspension: 'Avertissements avant la suspension du compte',
+      sanction_locations_pour_retrait: 'Locations sans litige pour retirer un avertissement',
       document_taille_max_mo: 'Taille maximale d’un fichier (Mo, 20 au plus)',
       contact_telephone: 'Téléphone de Bougna, affiché dans l’application',
       contact_email: 'Email de Bougna, affiché dans l’application',

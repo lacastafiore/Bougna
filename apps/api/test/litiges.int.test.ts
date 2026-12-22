@@ -3,6 +3,7 @@ import type { ReponseReservation } from '@bougna/shared';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { JetonsService } from '../src/auth/jetons.service';
+import { AvertissementsService } from '../src/litiges/avertissements.service';
 import { type Contexte, demarrer, MOT_DE_PASSE } from './outils';
 import { type Compte, dans, ilYA, type Parcours, preparerParcours } from './parcours';
 
@@ -256,6 +257,98 @@ describe('sanctions', () => {
     expect(body.sanctions).toMatchObject([{ type: 'AVERTISSEMENT', finLe: null }]);
     const autre = await p.creerVehicule((await p.creerLoueur()).id);
     await p.reserver(client, autre.id).expect(201);
+  });
+
+  const avertir = (litigeId: string, motif = 'Retard répété') =>
+    administrer(litigeId, 'sanctions', { partie: 'client', type: 'AVERTISSEMENT', motif });
+  const moi = async ({ jeton }: Compte) =>
+    (await c.appeler('get', '/me', jeton).expect(200)).body.sanctions;
+
+  it("suspend au 3e avertissement, jusqu'à la levée par l'administrateur", async () => {
+    const { client, litigeId } = await preparerLitige();
+    const autre = await p.creerVehicule((await p.creerLoueur()).id);
+    await avertir(litigeId, 'Premier').expect(204);
+    await avertir(litigeId, 'Deuxième').expect(204);
+    expect(await moi(client)).toHaveLength(2);
+    await avertir(litigeId, 'Troisième').expect(204);
+    expect(await moi(client)).toMatchObject([
+      { type: 'SUSPENSION', finLe: null, motif: '3 avertissements reçus' },
+      { type: 'AVERTISSEMENT' },
+      { type: 'AVERTISSEMENT' },
+      { type: 'AVERTISSEMENT' },
+    ]);
+    expect(await p.evenements(client.id)).toContain('SANCTION_SUSPENSION_AUTO');
+    await p.reserver(client, autre.id).expect(403);
+
+    // Un avertissement de plus n'ajoute pas de seconde suspension.
+    await avertir(litigeId, 'Quatrième').expect(204);
+    const lire = async () =>
+      (await c.appeler('get', `/admin/disputes/${litigeId}`, admin.jeton).expect(200)).body.client;
+    const dossier = await lire();
+    expect(dossier).toMatchObject({ avertissements: 4, avertissementsMax: 3 });
+    const suspensions = dossier.sanctions.filter(
+      ({ type }: { type: string }) => type === 'SUSPENSION',
+    );
+    expect(suspensions).toHaveLength(1);
+    const bloques = async () =>
+      (
+        await c
+          .appeler('get', '/admin/disputes?statut=SANCTIONNES&limit=50', admin.jeton)
+          .expect(200)
+      ).body.data.map(({ id }: { id: string }) => id);
+    expect(await bloques()).toContain(litigeId);
+
+    await administrer(litigeId, `sanctions/${suspensions[0].id}/lift`, {
+      motif: 'Explications reçues',
+    }).expect(204);
+    // Le compte repart de zéro.
+    expect(await moi(client)).toEqual([]);
+    expect(await lire()).toMatchObject({ avertissements: 0 });
+    expect(await bloques()).not.toContain(litigeId);
+    await p.reserver(client, autre.id).expect(201);
+  });
+
+  it('retire un avertissement après 3 locations sans litige, le lendemain du retour', async () => {
+    const { client, litigeId } = await preparerLitige();
+    await avertir(litigeId).expect(204);
+    await c.prisma.sanction.updateMany({
+      where: { utilisateurId: client.id },
+      data: { createdAt: dans(-10) },
+    });
+    const rendre = async (retour: Date) => {
+      const location = await p.louer({ client, periode: [2, 4] });
+      await p.demarrerLocation(location);
+      const { id, loueur } = location;
+      await c.appeler('post', `/bookings/${id}/checkout`, loueur.jeton).send({}).expect(200);
+      await c.prisma.etatDesLieux.updateMany({
+        where: { reservationId: id, type: 'RETOUR' },
+        data: { confirmeLoueurLe: retour },
+      });
+      return id;
+    };
+    const restantes = async () => (await moi(client))[0]?.locationsRestantes;
+    const retirer = () => c.app.get(AvertissementsService).retirer();
+
+    await rendre(dans(-20)); // avant l'avertissement
+    await rendre(new Date()); // un problème peut encore être signalé aujourd'hui
+    expect(await restantes()).toBe(3);
+    await rendre(dans(-5));
+    await rendre(dans(-4));
+    const troisieme = await rendre(dans(-3));
+    await c.prisma.litige.create({
+      data: { reservationId: troisieme, auteurId: client.id, motif: 'PANNE' },
+    });
+    await retirer();
+    expect(await restantes()).toBe(1);
+
+    await rendre(dans(-2));
+    await retirer();
+    expect(await moi(client)).toEqual([]);
+    expect(await p.evenements(client.id)).toContain('AVERTISSEMENT_RETIRE');
+    const sanction = await c.prisma.sanction.findFirstOrThrow({
+      where: { utilisateurId: client.id },
+    });
+    expect(sanction).toMatchObject({ leveeParId: null, leveeLe: expect.any(Date) });
   });
 
   it('retient la suppression du compte', async () => {
