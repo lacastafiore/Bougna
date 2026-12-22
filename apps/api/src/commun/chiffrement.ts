@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ENV, type Env } from '../config/env';
 
@@ -12,11 +12,18 @@ const VERSION = 'v1';
 @Injectable()
 export class ChiffrementService {
   private readonly cle: Buffer;
+  private readonly cleEmpreinte: Buffer;
 
   constructor(@Inject(ENV) env: Env) {
-    this.cle = Buffer.from(
-      hkdfSync('sha256', env.CHIFFREMENT_SECRET, '', 'bougna:moyen-encaissement', 32),
-    );
+    const deriver = (usage: string) =>
+      Buffer.from(hkdfSync('sha256', env.CHIFFREMENT_SECRET, '', usage, 32));
+    this.cle = deriver('bougna:moyen-encaissement');
+    this.cleEmpreinte = deriver('bougna:empreinte-compte');
+  }
+
+  /** Même valeur, même empreinte, sans pouvoir revenir à la valeur sans le secret. */
+  empreinte(valeur: string): string {
+    return createHmac('sha256', this.cleEmpreinte).update(valeur).digest('base64url');
   }
 
   chiffrer(clair: string, contexte: string): string {

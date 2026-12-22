@@ -254,7 +254,14 @@ model Utilisateur {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt          DateTime? @map("deleted_at") @db.Timestamptz
+  /// Compte supprimé alors qu'il était averti : de quoi le reconnaître s'il revient
+  empreinteTelephone String?   @map("empreinte_telephone")
+  empreinteEmail     String?   @map("empreinte_email")
+  /// Compte supprimé : nouveau compte de la même personne, qui porte ses sanctions
+  compteSuivantId    String?   @map("compte_suivant_id") @db.Uuid
 
+  compteSuivant          Utilisateur?              @relation("RetourCompte", fields: [compteSuivantId], references: [id])
+  comptesPrecedents      Utilisateur[]             @relation("RetourCompte")
   roles                  UtilisateurRole[]
   loueurProfil           LoueurProfil?
   documents              DocumentKyc[]             @relation("DocumentProprietaire")
@@ -282,6 +289,9 @@ model Utilisateur {
   sanctionsPrononcees    Sanction[]                @relation("SanctionAgent")
   sanctionsLevees        Sanction[]                @relation("SanctionLevee")
 
+  @@index([empreinteTelephone])
+  @@index([empreinteEmail])
+  @@index([compteSuivantId])
   @@map("utilisateur")
 }
 

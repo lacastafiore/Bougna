@@ -63,9 +63,11 @@ export async function locationsRestantes(
   seuil: number,
 ): Promise<number | null> {
   if (type !== TypeSanction.AVERTISSEMENT) return null;
+  // Avec celles du compte supprimé, si la personne est revenue (voir retour.ts).
+  const compte = { OR: [{ id: utilisateurId }, { compteSuivantId: utilisateurId }] };
   const bonnes = await db.reservation.count({
     where: {
-      OR: [{ clientId: utilisateurId }, { loueurId: utilisateurId }],
+      OR: [{ client: compte }, { loueur: compte }],
       statut: StatutReservation.TERMINEE,
       litiges: { none: {} },
       etatsDesLieux: {

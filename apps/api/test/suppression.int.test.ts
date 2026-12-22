@@ -98,6 +98,68 @@ describe('suppression du compte', () => {
     );
   });
 
+  it('rend ses avertissements à la personne qui revient', async () => {
+    const admin = await c.creerCompte('ADMIN');
+    const location = await p.louer({ periode: [2, 4] });
+    const { client, loueur, id } = location;
+    await p.demarrerLocation(location);
+    const { body: reservation } = await c
+      .appeler('post', `/bookings/${id}/disputes`, loueur.jeton)
+      .send({ motif: 'RETARD', description: 'Le client est arrivé très en retard.' })
+      .expect(201);
+    const litigeId = reservation.litiges[0].id as string;
+    const administrer = (action: string, corps: object) =>
+      c.appeler('post', `/admin/disputes/${litigeId}/${action}`, admin.jeton).send(corps);
+    const avertir = (motif: string) =>
+      administrer('sanctions', { partie: 'client', type: 'AVERTISSEMENT', motif });
+    await avertir('Premier').expect(204);
+    await avertir('Deuxième').expect(204);
+    await administrer('close', { issue: 'SANS_ACCORD', conclusion: 'Désaccord' }).expect(204);
+    await c.appeler('post', `/bookings/${id}/checkout`, loueur.jeton).send({}).expect(200);
+
+    const revenir = async (coordonnees: object) => {
+      const saisie = c.inscription(coordonnees);
+      const { body } = await c.appeler('post', '/auth/register').send(saisie).expect(201);
+      const code = c.messager.code(saisie.telephone);
+      const session = await c
+        .appeler('post', '/auth/otp/verify')
+        .send({ inscriptionId: body.inscriptionId, code })
+        .expect(200);
+      const jeton = session.body.accessToken as string;
+      return { ...client, ...saisie, id: session.body.utilisateur.id as string, jeton };
+    };
+    const avertissements = async ({ jeton }: { jeton: string }) =>
+      (await c.appeler('get', '/me', jeton).expect(200)).body.sanctions.length;
+
+    await supprimer(client).expect(204);
+    // Rien de lisible n'est gardé, et un compte supprimé ne se sanctionne plus.
+    const { empreinteTelephone, empreinteEmail } = await enBase(client.id);
+    expect(empreinteTelephone).toHaveLength(43);
+    expect(empreinteEmail).toHaveLength(43);
+    expect((await avertir('Trop tard').expect(409)).body.code).toBe('COMPTE_SUPPRIME');
+
+    expect(await avertissements(await revenir({}))).toBe(0);
+    const memeNumero = await revenir({ telephone: client.telephone });
+    expect(await avertissements(memeNumero)).toBe(2);
+    await supprimer(memeNumero).expect(204);
+    const memeEmail = await revenir({ email: memeNumero.email });
+    expect(await avertissements(memeEmail)).toBe(2);
+
+    // Le dossier d'origine montre le compte actuel, et l'avertissement suivant le suspend.
+    const { body: dossier } = await c
+      .appeler('get', `/admin/disputes/${litigeId}`, admin.jeton)
+      .expect(200);
+    expect(dossier.client).toMatchObject({
+      id: memeEmail.id,
+      telephone: memeEmail.telephone,
+      nbLitiges: 1,
+      avertissements: 2,
+    });
+    await avertir('Troisième').expect(204);
+    await p.reserver(memeEmail, location.vehicule.id, [20, 22]).expect(403);
+    await supprimer(memeEmail).expect(409);
+  });
+
   it("ne supprime pas un compte d'agent", async () => {
     const { body } = await supprimer(await c.creerCompte('ADMIN', 'CLIENT')).expect(403);
     expect(body.code).toBe('COMPTE_AGENT');

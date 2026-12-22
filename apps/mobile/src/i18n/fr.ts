@@ -995,7 +995,7 @@ export const fr = {
     efface:
       'Votre nom, vos coordonnées, vos documents et vos moyens d’encaissement sont effacés, et vos annonces sont retirées.',
     garde:
-      'L’historique de vos locations et paiements est conservé sans votre nom, pour la comptabilité.',
+      'L’historique de vos locations et paiements est conservé sans votre nom, pour la comptabilité. Si vous avez reçu un avertissement, il revient en cas de nouvelle inscription avec le même numéro ou le même email.',
     motDePasse: 'Votre mot de passe',
     confirmer: 'Je comprends que mon compte ne pourra pas être rétabli',
     confirmerErreur: 'Cochez la case pour continuer.',

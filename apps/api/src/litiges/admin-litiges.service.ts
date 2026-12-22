@@ -164,9 +164,23 @@ export class AdminLitigesService {
     const parametres = await this.parametres.lire();
     const seuil = parametres['sanction.avertissements_avant_suspension'];
     await this.traiter(id, agent, async (tx, reservation) => {
-      const utilisateurId = partie === 'client' ? reservation.clientId : reservation.loueurId;
+      const compteId = partie === 'client' ? reservation.clientId : reservation.loueurId;
+      const { compteSuivantId } = await tx.utilisateur.findUniqueOrThrow({
+        where: { id: compteId },
+      });
+      // Supprimé puis recréé : la sanction vise le nouveau compte.
+      const utilisateurId = compteSuivantId ?? compteId;
       // Une réservation en cours de création attend la sanction, ou passe avant elle.
       await verrouillerUtilisateur(tx, utilisateurId);
+      const { deletedAt } = await tx.utilisateur.findUniqueOrThrow({
+        where: { id: utilisateurId },
+      });
+      if (deletedAt) {
+        throw conflit(
+          'COMPTE_SUPPRIME',
+          'Ce compte est supprimé : il ne peut plus être sanctionné.',
+        );
+      }
       // Un avertissement déjà racheté ne compte plus.
       const retraits =
         type === TypeSanction.AVERTISSEMENT
@@ -313,11 +327,26 @@ export class AdminLitigesService {
     ];
   }
 
-  /** Tous les litiges et sanctions de la personne, quel que soit son rôle dans la location. */
-  private async partie(id: string, nom: string, telephone: string) {
+  /**
+   * Tous les litiges et sanctions de la personne, quel que soit son rôle dans la
+   * location. Revenue après une suppression, elle apparaît avec son nouveau compte.
+   */
+  private async partie(
+    compteId: string,
+    ancienNom: string,
+    ancienTelephone: string,
+  ): Promise<ReponseDetailLitige['client']> {
+    const { compteSuivant } = await this.prisma.utilisateur.findUniqueOrThrow({
+      where: { id: compteId },
+      select: { compteSuivant: true },
+    });
+    const id = compteSuivant?.id ?? compteId;
+    const nom = compteSuivant ? `${compteSuivant.prenom} ${compteSuivant.nom}` : ancienNom;
+    const telephone = compteSuivant?.telephone ?? ancienTelephone;
+    const compte = { OR: [{ id }, { compteSuivantId: id }] };
     const [nbLitiges, sanctions] = await this.prisma.$transaction([
       this.prisma.litige.count({
-        where: { deletedAt: null, reservation: { OR: [{ clientId: id }, { loueurId: id }] } },
+        where: { deletedAt: null, reservation: { OR: [{ client: compte }, { loueur: compte }] } },
       }),
       this.prisma.sanction.findMany({
         where: { utilisateurId: id },

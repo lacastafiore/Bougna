@@ -61,7 +61,7 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
         </nav>
         <div className="menu-pied">
           <p>
-            {t('navigation.connecte')}
+            <small>{t('navigation.connecte')}</small>
             <b>
               {moi.prenom} {moi.nom}
             </b>

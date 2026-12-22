@@ -279,7 +279,9 @@ small {
   gap: 4px;
   margin-right: auto;
   min-width: 0;
-  overflow-x: auto;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
 }
 .menu nav a,
 .menu-pied button {
@@ -736,8 +738,13 @@ small {
     color: rgba(255, 255, 255, 0.75);
     font-size: 12px;
   }
+  .menu-pied small,
   .menu-pied b {
     display: block;
+    color: inherit;
+    font-size: inherit;
+  }
+  .menu-pied b {
     color: #fff;
   }
   .menu nav a {
@@ -807,4 +814,40 @@ small {
 .message {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Écran peu haut, ou page agrandie : le menu se resserre pour rester entier. */
+@media (min-width: 768px) and (max-height: 760px) {
+  .menu {
+    padding-block: 10px;
+  }
+  .menu-logo {
+    margin-bottom: 6px;
+  }
+  .menu-logo svg {
+    height: 30px;
+  }
+  .menu nav {
+    gap: 2px;
+  }
+  .menu nav a,
+  .menu-pied button {
+    min-height: 34px;
+    padding-block: 4px;
+  }
+  .menu nav a {
+    gap: 1px;
+  }
+  .menu-pied p {
+    margin-bottom: 4px;
+    padding-block: 6px;
+  }
+  .menu-pied small {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (max-height: 760px) {
+  .menu nav a {
+    gap: 10px;
+  }
 }
