@@ -5,6 +5,7 @@ import {
   type EtatDesLieuxSaisi,
   type EtatReservation,
   type FiltreReservations,
+  type PeriodeCalendrier,
   type ReponseDecompte,
   type ReponsePaginee,
   type ReponseReservation,
@@ -216,6 +217,24 @@ export class ReservationsService {
       data: reservations.map((r) => this.presentation.resumer(r, vue)),
       meta: { page, limit, total },
     };
+  }
+
+  async listerPeriode(
+    clientId: string,
+    { debut, fin }: PeriodeCalendrier,
+  ): Promise<ReponseResumeReservation[]> {
+    const reservations = await this.prisma.reservation.findMany({
+      where: {
+        clientId,
+        deletedAt: null,
+        statut: { notIn: FINS_SANS_LOCATION },
+        dateDebut: { lt: fin },
+        dateFin: { gt: debut },
+      },
+      include: inclusReservation,
+      orderBy: [{ dateDebut: 'asc' }, { id: 'asc' }],
+    });
+    return reservations.map((r) => this.presentation.resumer(r, 'client'));
   }
 
   async lire(utilisateurId: string, id: string): Promise<ReponseReservation> {

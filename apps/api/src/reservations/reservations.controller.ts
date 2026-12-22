@@ -1,11 +1,13 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
 import {
   type Annulation,
   type AnnulationLoueur,
   type CreationReservation,
   type EtatDesLieuxSaisi,
   type FiltreReservations,
+  type PeriodeCalendrier,
   type RefusReservation,
   type ReponseDecompte,
   type ReponsePaginee,
@@ -18,6 +20,7 @@ import {
   schemaEtatDesLieux,
   schemaFiltreReservations,
   schemaPage,
+  schemaPeriodeCalendrier,
   schemaRefusReservation,
   schemaReponseDecompte,
   schemaReponseReservation,
@@ -58,6 +61,18 @@ export class ReservationsController {
     @Query(new ValidationZod(schemaFiltreReservations)) filtre: FiltreReservations,
   ): Promise<ReponsePaginee<ReponseResumeReservation>> {
     return this.reservations.lister(id, 'client', filtre);
+  }
+
+  /** Calendrier du client : ses locations de la période, sans celles qui n'ont pas eu lieu. */
+  @Get('calendar')
+  @ApiFiltres(schemaPeriodeCalendrier)
+  @ApiReponse(200, z.array(schemaReponseResumeReservation))
+  @ApiErreurs(422)
+  lireCalendrier(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Query(new ValidationZod(schemaPeriodeCalendrier)) periode: PeriodeCalendrier,
+  ): Promise<ReponseResumeReservation[]> {
+    return this.reservations.listerPeriode(id, periode);
   }
 
   /** Vue du client ou du loueur, selon qui la demande. */

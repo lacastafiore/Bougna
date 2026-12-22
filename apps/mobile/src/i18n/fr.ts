@@ -48,6 +48,9 @@ export const fr = {
     occupe: 'indisponible',
     legende: 'Les jours barrés ne sont pas disponibles.',
     fuseau: 'Heures de Libreville.',
+    factures: '{{heures}} h : {{jours}} facturés',
+    trancheEntamee:
+      'Toute tranche de 24 h commencée compte pour un jour. Pour payer {{jours}}, prévoyez le retour {{retour}}.',
     joursSemaine: 'L M M J V S D',
     motifs: {
       DUREE_TROP_COURTE: 'La location dure au moins {{dureeMin}} h.',
@@ -302,6 +305,17 @@ export const fr = {
       annulees: 'Aucune réservation annulée',
     },
     chercher: 'Chercher un véhicule',
+    vue: 'Affichage',
+    vues: { liste: 'Liste', calendrier: 'Calendrier' },
+    moments: { en_cours: 'En cours', a_venir: 'À venir', passee: 'Passée' },
+    aideCalendrier:
+      'Touchez un jour réservé pour ouvrir la réservation. Pour chercher un véhicule, touchez un jour libre, puis le dernier jour.',
+    jourLibre: 'Aucune réservation',
+    plusieursCeJour: 'Vos réservations du {{jour}}',
+    jourPasse: 'Aucune location ce jour-là.',
+    tropTard: 'Il est trop tard pour un départ ce jour-là. Choisissez un autre jour.',
+    datesProposees: 'Du {{debut}} au {{fin}}. Les heures se changent ensuite.',
+    chercherDates: 'Chercher un véhicule à ces dates',
     payerAvant: 'À payer avant {{heure}}',
     payer: 'Payer',
     voir: 'Voir',

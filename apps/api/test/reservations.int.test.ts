@@ -205,6 +205,31 @@ describe('consultation', () => {
     expect(await lister('/owner/bookings', loueur)).toEqual([demande.id]);
     await c.appeler('get', `/bookings/${impayee}`, loueur.jeton).expect(404);
   });
+
+  it('montre au client les locations de la période, sans celles annulées', async () => {
+    const client = await p.creerClient();
+    const louee = await p.louer({ client });
+    const annulee = await p.louer({ client });
+    await c.prisma.reservation.update({
+      where: { id: annulee.id },
+      data: { statut: 'ANNULEE_CLIENT' },
+    });
+    const { dateDebut, dateFin } = await enBase(louee.id);
+    const lister = async (debut: Date, fin: Date, jeton = client.jeton) =>
+      (
+        await c
+          .appeler('get', '/bookings/calendar', jeton)
+          .query({ debut: debut.toISOString(), fin: fin.toISOString() })
+          .expect(200)
+      ).body.map((r: { id: string }) => r.id);
+    const plusTard = new Date(dateFin.getTime() + 86_400_000);
+    expect(await lister(dateDebut, dateFin)).toEqual([louee.id]);
+    // Une location qui commence avant la période et finit pendant y figure.
+    expect(await lister(new Date(dateFin.getTime() - 1), plusTard)).toEqual([louee.id]);
+    expect(await lister(dateFin, plusTard)).toEqual([]);
+    expect(await lister(dateDebut, dateFin, (await p.creerClient()).jeton)).toEqual([]);
+    await c.appeler('get', '/bookings/calendar', client.jeton).expect(422);
+  });
 });
 
 describe('réponse du loueur', () => {

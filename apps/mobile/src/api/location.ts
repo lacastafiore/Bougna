@@ -111,6 +111,20 @@ export const useReservations = (etat: EtatReservation, connecte: boolean) =>
     gcTime: Infinity,
   });
 
+/** Locations d'un mois AAAA-MM, hors annulées et refusées. */
+export const useReservationsDuMois = (mois: string) =>
+  useQuery({
+    queryKey: [...CLE_RESERVATIONS, 'calendrier', mois],
+    queryFn: () => {
+      const debut = versInstant(`${mois}-01`, 0).toISOString();
+      const fin = versInstant(`${decalerMois(mois, 1)}-01`, 0).toISOString();
+      return api.appeler<ReponseResumeReservation[]>(
+        `/bookings/calendar?debut=${debut}&fin=${fin}`,
+      );
+    },
+    gcTime: Infinity,
+  });
+
 export const useReservation = (id: string, connecte: boolean) =>
   useQuery({
     queryKey: [...CLE_RESERVATIONS, 'detail', id],

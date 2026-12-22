@@ -22,6 +22,25 @@ export const TONS_RESERVATION: Record<StatutReservation, TonStatut> = {
   EN_LITIGE: 'erreur',
 };
 
+/** Impayée, une réservation s'ouvre directement sur le paiement. */
+export const adresseReservation = ({ id, statut }: Pick<ReponseReservation, 'id' | 'statut'>) => ({
+  pathname:
+    statut === 'EN_ATTENTE_PAIEMENT'
+      ? ('/reservations/[id]/paiement' as const)
+      : ('/reservations/[id]' as const),
+  params: { id },
+});
+
+export type Moment = 'en_cours' | 'a_venir' | 'passee';
+
+/** Couleur d'une location dans le calendrier du client. */
+export const momentDe = (statut: StatutReservation): Moment =>
+  statut === 'EN_COURS' || statut === 'EN_LITIGE'
+    ? 'en_cours'
+    : statut === 'TERMINEE'
+      ? 'passee'
+      : 'a_venir';
+
 /** Demande envoyée sur le téléphone, sans réponse de l'opérateur pour l'instant. */
 export const enAttenteOperateur = (statut: StatutPaiement | undefined): boolean =>
   statut === 'INITIE' || statut === 'EN_ATTENTE_CONFIRMATION';

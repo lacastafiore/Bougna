@@ -2,6 +2,11 @@ import type { ReponseCalendrier } from '@bougna/shared';
 import { ajouterJours, jourLocal, versInstant } from './dates';
 
 type Plage = { debut: string; fin: string };
+type Location = Plage & Pick<ReponseCalendrier['reservations'][number], 'statut'>;
+type Calendrier<R extends Location = Location> = {
+  reservations: R[];
+  blocages: ReponseCalendrier['blocages'];
+};
 
 /** Jours entiers, bornes comprises. */
 export interface JoursChoisis {
@@ -25,9 +30,9 @@ export const versJours = ({ debut, fin }: Plage): JoursChoisis => ({
  * Ce qui occupe un jour, même en partie. Un véhicule rendu en avance est de nouveau
  * libre : une location terminée ne compte que pour les jours passés.
  */
-export function lireJour(
+export function lireJour<R extends Location>(
   jour: string,
-  { reservations, blocages }: ReponseCalendrier,
+  { reservations, blocages }: Calendrier<R>,
   aujourdhui: string,
 ) {
   const touche = (plage: Plage) => {
@@ -42,7 +47,7 @@ export function lireJour(
   };
 }
 
-export function estLibre(jour: string, calendrier: ReponseCalendrier, aujourdhui: string): boolean {
+export function estLibre(jour: string, calendrier: Calendrier, aujourdhui: string): boolean {
   const { reservations, blocages } = lireJour(jour, calendrier, aujourdhui);
   return reservations.length === 0 && blocages.length === 0;
 }
@@ -55,7 +60,7 @@ export function estLibre(jour: string, calendrier: ReponseCalendrier, aujourdhui
 export function choisirJour(
   actuels: JoursChoisis | null,
   jour: string,
-  calendrier: ReponseCalendrier,
+  calendrier: Calendrier,
   aujourdhui: string,
 ): JoursChoisis {
   const seul = { premier: jour, dernier: jour };

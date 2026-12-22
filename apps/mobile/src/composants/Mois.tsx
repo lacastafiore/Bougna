@@ -13,8 +13,8 @@ export function EnTeteMois({
   onChanger,
 }: {
   mois: string;
-  /** On ne remonte pas avant ce mois. */
-  premier: string;
+  /** On ne remonte pas avant ce mois. Absent : le passé reste consultable. */
+  premier?: string;
   onChanger: (mois: string) => void;
 }) {
   const { t } = useTranslation();
@@ -23,7 +23,7 @@ export function EnTeteMois({
       <BoutonIcone
         icone="retour"
         libelle={t('periode.moisPrecedent')}
-        desactive={mois <= premier}
+        desactive={premier !== undefined && mois <= premier}
         onPress={() => onChanger(decalerMois(mois, -1))}
       />
       <Texte variante="fort" style={styles.mois} accessibilityLiveRegion="polite">
