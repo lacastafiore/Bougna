@@ -254,7 +254,7 @@ model Utilisateur {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt          DateTime? @map("deleted_at") @db.Timestamptz
-  /// Compte supprimé alors qu'il était averti : de quoi le reconnaître s'il revient
+  /// Compte supprimé alors qu'il portait une sanction : de quoi le reconnaître s'il revient
   empreinteTelephone String?   @map("empreinte_telephone")
   empreinteEmail     String?   @map("empreinte_email")
   /// Compte supprimé : nouveau compte de la même personne, qui porte ses sanctions

@@ -14,6 +14,18 @@ const supprimer = (compte: Compte, motDePasse = MOT_DE_PASSE) =>
   c.appeler('post', '/me/delete', compte.jeton).send({ motDePasse });
 const enBase = (id: string) => c.prisma.utilisateur.findUniqueOrThrow({ where: { id } });
 
+const revenir = async (coordonnees: object) => {
+  const saisie = c.inscription(coordonnees);
+  const { body } = await c.appeler('post', '/auth/register').send(saisie).expect(201);
+  const code = c.messager.code(saisie.telephone);
+  const session = await c
+    .appeler('post', '/auth/otp/verify')
+    .send({ inscriptionId: body.inscriptionId, code })
+    .expect(200);
+  const { accessToken: jeton, refreshToken, utilisateur } = session.body;
+  return { ...saisie, id: utilisateur.id, jeton, refreshToken } as Compte;
+};
+
 describe('suppression du compte', () => {
   it('efface les données personnelles et libère le numéro', async () => {
     const client = await p.creerClient();
@@ -117,17 +129,6 @@ describe('suppression du compte', () => {
     await administrer('close', { issue: 'SANS_ACCORD', conclusion: 'Désaccord' }).expect(204);
     await c.appeler('post', `/bookings/${id}/checkout`, loueur.jeton).send({}).expect(200);
 
-    const revenir = async (coordonnees: object) => {
-      const saisie = c.inscription(coordonnees);
-      const { body } = await c.appeler('post', '/auth/register').send(saisie).expect(201);
-      const code = c.messager.code(saisie.telephone);
-      const session = await c
-        .appeler('post', '/auth/otp/verify')
-        .send({ inscriptionId: body.inscriptionId, code })
-        .expect(200);
-      const jeton = session.body.accessToken as string;
-      return { ...client, ...saisie, id: session.body.utilisateur.id as string, jeton };
-    };
     const avertissements = async ({ jeton }: { jeton: string }) =>
       (await c.appeler('get', '/me', jeton).expect(200)).body.sanctions.length;
 
@@ -158,6 +159,75 @@ describe('suppression du compte', () => {
     await avertir('Troisième').expect(204);
     await p.reserver(memeEmail, location.vehicule.id, [20, 22]).expect(403);
     await supprimer(memeEmail).expect(409);
+  });
+
+  it('rend au loueur ses annulations et sa suspension', async () => {
+    const admin = await c.creerCompte('ADMIN');
+    const agir = (id: string, action: string, corps: object) =>
+      c.appeler('post', `/admin/kyc/${id}/${action}`, admin.jeton).send(corps);
+    const annulations = async ({ id }: Compte) =>
+      (await c.prisma.loueurProfil.findUnique({ where: { utilisateurId: id } }))?.nbAnnulations;
+    const compter = (id: string, nbAnnulations: number) =>
+      c.prisma.loueurProfil.upsert({
+        where: { utilisateurId: id },
+        create: { utilisateurId: id, nbAnnulations },
+        update: { nbAnnulations },
+      });
+
+    // Compteur gardé, même en revenant comme client avant de redevenir loueur.
+    const loueur = await p.creerLoueur();
+    await compter(loueur.id, 2);
+    await supprimer(loueur).expect(204);
+    const client = await revenir({ telephone: loueur.telephone });
+    await c.appeler('post', '/me/roles', client.jeton).send({ role: 'LOUEUR' }).expect(200);
+    expect(await annulations(client)).toBe(2);
+    expect((await enBase(client.id)).statutKyc).toBe('NON_SOUMIS');
+
+    // Suspension gardée : une nouvelle pièce ne la lève pas, l'administrateur seul le peut.
+    const suspendu = await p.creerLoueur();
+    await compter(suspendu.id, 3);
+    await agir(suspendu.id, 'suspend', { motif: 'Annulations répétées' }).expect(204);
+    await supprimer(suspendu).expect(204);
+    const revenu = await revenir({ email: suspendu.email, profil: 'LOUEUR' });
+    expect((await enBase(revenu.id)).statutKyc).toBe('SUSPENDU');
+    expect(await annulations(revenu)).toBe(3);
+    await agir(revenu.id, 'reinstate', { motif: 'Trop tôt' }).expect(409);
+    const { body: piece } = await c.deposer(revenu.jeton, 'PIECE_IDENTITE').expect(201);
+    await agir(revenu.id, 'approve', { documentId: piece.id }).expect(204);
+    expect((await enBase(revenu.id)).statutKyc).toBe('SUSPENDU');
+    const { body: dossier } = await c
+      .appeler('get', `/admin/kyc/${revenu.id}`, admin.jeton)
+      .expect(200);
+    expect(dossier.historique[0]).toMatchObject({
+      nouveauStatut: 'SUSPENDU',
+      commentaire: 'Annulations répétées',
+    });
+    await agir(revenu.id, 'reinstate', { motif: 'Explications reçues' }).expect(204);
+    expect((await enBase(revenu.id)).statutKyc).toBe('VALIDE');
+    expect(await annulations(revenu)).toBe(0);
+  });
+
+  it("ne garde rien d'un compte sans sanction, même si sa pièce a expiré", async () => {
+    const loueur = await p.creerLoueur();
+    await c.prisma.utilisateur.update({
+      where: { id: loueur.id },
+      data: { statutKyc: 'SUSPENDU' },
+    });
+    await c.prisma.historiqueStatut.create({
+      data: {
+        entite: 'UTILISATEUR_KYC',
+        entiteId: loueur.id,
+        ancienStatut: 'VALIDE',
+        nouveauStatut: 'SUSPENDU',
+      },
+    });
+    await supprimer(loueur).expect(204);
+    expect(await enBase(loueur.id)).toMatchObject({
+      empreinteTelephone: null,
+      empreinteEmail: null,
+    });
+    const revenu = await revenir({ telephone: loueur.telephone, profil: 'LOUEUR' });
+    expect((await enBase(revenu.id)).statutKyc).toBe('NON_SOUMIS');
   });
 
   it("ne supprime pas un compte d'agent", async () => {

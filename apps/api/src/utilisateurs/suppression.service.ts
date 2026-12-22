@@ -19,7 +19,7 @@ import {
   verrouillerVehicule,
 } from '../commun/tracabilite';
 import type { Prisma } from '../generated/prisma/client';
-import { empreintesDuCompteAverti } from '../litiges/retour';
+import { empreintesDuCompteSanctionne } from '../litiges/retour';
 import { sanctionsActives } from '../litiges/sanctions';
 import { PrismaService } from '../prisma/prisma.service';
 import { StockageService } from '../stockage/stockage.service';
@@ -73,7 +73,7 @@ export class SuppressionService {
         where: { utilisateurId: id },
         select: { fichierCle: true },
       });
-      const empreintes = await empreintesDuCompteAverti(tx, this.chiffrement, id, compte);
+      const empreintes = await empreintesDuCompteSanctionne(tx, this.chiffrement, id, compte);
       await this.anonymiser(tx, id, empreintes);
       await tx.codeOtp.deleteMany({ where: { telephone: compte.telephone } });
       await this.jetons.fermerToutes(id, tx);
