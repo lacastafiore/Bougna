@@ -201,6 +201,18 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
       "Bonjour {prenom}, vous avez annulé la réservation {reference}. C'est votre annulation n° {nombre} ; votre compte est suspendu à partir de {seuil}.",
   },
   {
+    evenement: 'ETAT_DES_LIEUX_PRET',
+    titre: 'Contrôlez le véhicule',
+    contenu:
+      "Bonjour {prenom}, l'état des lieux de {vehicule} ({reference}) est prêt. Vérifiez chaque point avec le loueur avant de l'accepter.",
+  },
+  {
+    evenement: 'ETAT_DES_LIEUX_A_CORRIGER',
+    titre: 'État des lieux à corriger',
+    contenu:
+      "Bonjour {prenom}, le client demande une correction de l'état des lieux de {vehicule} ({reference}). Motif : {motif}.",
+  },
+  {
     evenement: 'VERSEMENT_EFFECTUE',
     titre: 'Versement effectué',
     contenu: 'Bonjour {prenom}, {montant} ont été versés sur votre compte {numero}.',

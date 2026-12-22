@@ -40,6 +40,7 @@ import {
   ReservationsController,
   ReservationsLoueurController,
 } from './reservations/reservations.controller';
+import { EtatsDesLieuxService } from './reservations/etats-des-lieux.service';
 import { ReservationsService } from './reservations/reservations.service';
 import { TraitementsService } from './reservations/traitements.service';
 import { StockageService } from './stockage/stockage.service';
@@ -158,10 +159,11 @@ class PaiementsModule {}
 class VersementsModule {}
 
 @Module({
-  imports: [VehiculesModule, PaiementsModule, VersementsModule],
+  imports: [UtilisateursModule, VehiculesModule, PaiementsModule, VersementsModule],
   controllers: [ReservationsController, ReservationsLoueurController, AdminReservationsController],
   providers: [
     ReservationsService,
+    EtatsDesLieuxService,
     AdminReservationsService,
     PresentationReservationService,
     TraitementsService,

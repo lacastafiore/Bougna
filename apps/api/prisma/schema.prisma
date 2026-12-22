@@ -236,6 +236,7 @@ model Utilisateur {
   reservationsClient     Reservation[]             @relation("ReservationClient")
   reservationsLoueur     Reservation[]             @relation("ReservationLoueur")
   reservationHistoriques ReservationHistorique[]
+  photosEtatDesLieux     EtatDesLieuxPhoto[]
   moyensEncaissement     MoyenEncaissement[]
   versements             Versement[]               @relation("VersementLoueur")
   versementsDeclenches   Versement[]               @relation("VersementDeclencheur")
@@ -555,26 +556,55 @@ model ReservationHistorique {
   @@map("reservation_historique")
 }
 
-/// Au MVP : confirmation de départ (client + loueur) et de retour,
-/// kilométrage et carburant facultatifs. Photos en V1.1.
+/// Départ : rempli par le loueur, puis accepté par le client, ce qui démarre la
+/// location. Retour : confirmé par le loueur seul.
 model EtatDesLieux {
-  id               String           @id @default(uuid(7)) @db.Uuid
-  reservationId    String           @map("reservation_id") @db.Uuid
-  type             TypeEtatDesLieux
-  kilometrage      Int?
+  id                 String           @id @default(uuid(7)) @db.Uuid
+  reservationId      String           @map("reservation_id") @db.Uuid
+  type               TypeEtatDesLieux
+  kilometrage        Int?
   /// Pourcentage de 0 à 100
-  niveauCarburant  Int?             @map("niveau_carburant")
-  remarques        String?
-  confirmeClientLe DateTime?        @map("confirme_client_le") @db.Timestamptz
-  confirmeLoueurLe DateTime?        @map("confirme_loueur_le") @db.Timestamptz
-  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz
+  niveauCarburant    Int?             @map("niveau_carburant")
+  /// Kilométrage au compteur de la prochaine vidange
+  prochaineVidangeKm Int?             @map("prochaine_vidange_km")
+  /// Points contrôlés, figés avec leur libellé (schemaControle)
+  controles          Json             @default("[]")
+  /// Défauts de carrosserie signalés par le loueur
+  defauts            Boolean?
+  remarques          String?
+  remarquesClient    String?          @map("remarques_client")
+  demandeCorrection  String?          @map("demande_correction")
+  confirmeClientLe   DateTime?        @map("confirme_client_le") @db.Timestamptz
+  confirmeLoueurLe   DateTime?        @map("confirme_loueur_le") @db.Timestamptz
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime?        @map("deleted_at") @db.Timestamptz
 
   reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
 
+  photos EtatDesLieuxPhoto[]
+
   @@unique([reservationId, type])
   @@map("etat_des_lieux")
+}
+
+/// Preuve de l'état du véhicule, dans le bucket privé. Heure de réception = created_at.
+model EtatDesLieuxPhoto {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  etatDesLieuxId String    @map("etat_des_lieux_id") @db.Uuid
+  auteurId       String    @map("auteur_id") @db.Uuid
+  /// Clé de l'objet dans le bucket privé
+  cle            String
+  legende        String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+
+  etatDesLieux EtatDesLieux @relation(fields: [etatDesLieuxId], references: [id], onDelete: Cascade)
+  auteur       Utilisateur  @relation(fields: [auteurId], references: [id])
+
+  @@index([etatDesLieuxId])
+  @@map("etat_des_lieux_photo")
 }
 
 // ─────────────────────────────── Paiements ───────────────────────────────

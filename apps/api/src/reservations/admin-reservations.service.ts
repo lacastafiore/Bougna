@@ -164,6 +164,7 @@ export class AdminReservationsService {
       lieuRetour: reservation.lieuRetour,
       caution: reservation.caution,
       motifAnnulation: reservation.motifAnnulation,
+      etatsDesLieux: await this.presentation.etatsDesLieux(reservation),
       historique: reservation.historique.map((h) => ({
         ancienStatut: h.ancienStatut,
         nouveauStatut: h.nouveauStatut,

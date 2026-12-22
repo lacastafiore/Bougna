@@ -52,6 +52,8 @@ export const schemaParametres = z
     /** Vides : l'application n'affiche aucun contact. */
     'contact.telephone': z.literal('').or(schemaTelephone),
     'contact.email': z.literal('').or(schemaEmail),
+    'etat_des_lieux.photos_max': entierPositif,
+    'etat_des_lieux.alerte_vidange_km': entier,
     'document.taille_max_mo': z.int().min(1).max(20),
   })
   .refine((p) => p['annonce.photos_min'] <= p['annonce.photos_max'], {

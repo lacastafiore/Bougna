@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import {
   type Annulation,
   type CreationReservation,
-  type EtatDesLieuxSaisi,
   type EtatReservation,
   type FiltreReservations,
   type PeriodeCalendrier,
@@ -14,7 +13,6 @@ import {
   StatutKyc,
   StatutReservation,
   TypeDocument,
-  TypeEtatDesLieux,
 } from '@bougna/shared';
 import { versJour } from '../commun/dates';
 import { conflit, interdit, invalide } from '../commun/erreurs';
@@ -51,6 +49,8 @@ import { estChevauchement, PrismaService } from '../prisma/prisma.service';
 import { RechercheService } from '../vehicules/recherche.service';
 import { PresentationReservationService } from './presentation-reservation.service';
 import {
+  accesLoueur,
+  accesPartie,
   changerStatutReservation,
   expirerImpayee,
   inclusReservation,
@@ -85,19 +85,6 @@ const ONGLETS_LOUEUR: typeof ONGLETS_CLIENT = {
   a_traiter: [S.EN_ATTENTE_LOUEUR],
   a_venir: [S.CONFIRMEE],
 };
-
-/** Le loueur ne voit une réservation qu'une fois payée. */
-const accesLoueur = (loueurId: string) =>
-  ({
-    loueurId,
-    NOT: {
-      OR: [{ statut: S.EN_ATTENTE_PAIEMENT }, { statut: S.EXPIREE, reponseLoueurAvant: null }],
-    },
-  }) satisfies Prisma.ReservationWhereInput;
-
-const accesPartie = (id: string): Prisma.ReservationWhereInput => ({
-  OR: [{ clientId: id }, accesLoueur(id)],
-});
 
 /** Ce qui reste à faire une fois la transaction validée. */
 interface Suites {
@@ -331,45 +318,6 @@ export class ReservationsService {
     });
   }
 
-  /** US-LOU-05 : EN_COURS quand les deux parties ont confirmé, ce qui libère le séquestre. */
-  async confirmerDepart(
-    utilisateurId: string,
-    id: string,
-    saisie: EtatDesLieuxSaisi,
-  ): Promise<ReponseReservation> {
-    await this.agir(id, accesPartie(utilisateurId), async (tx, reservation) => {
-      verifierTransition(TRANSITIONS_RESERVATION, reservation.statut, S.EN_COURS);
-      if (jourLocal(new Date()) < jourLocal(reservation.dateDebut)) {
-        throw conflit('TROP_TOT', 'La prise en charge se confirme le jour du départ.');
-      }
-      const etat = await this.noterEtatDesLieux(
-        tx,
-        reservation,
-        TypeEtatDesLieux.DEPART,
-        this.vue(reservation, utilisateurId),
-        saisie,
-      );
-      if (etat.confirmeClientLe && etat.confirmeLoueurLe) {
-        await changerStatutReservation(tx, reservation, S.EN_COURS, { auteurId: utilisateurId });
-      }
-      return { messages: [] };
-    });
-    return this.lire(utilisateurId, id);
-  }
-
-  async confirmerRetour(
-    loueurId: string,
-    id: string,
-    saisie: EtatDesLieuxSaisi,
-  ): Promise<ReponseReservation> {
-    await this.agir(id, accesLoueur(loueurId), async (tx, reservation) => {
-      await changerStatutReservation(tx, reservation, S.TERMINEE, { auteurId: loueurId });
-      await this.noterEtatDesLieux(tx, reservation, TypeEtatDesLieux.RETOUR, 'loueur', saisie);
-      return { messages: [] };
-    });
-    return this.lire(loueurId, id);
-  }
-
   /** Demande restée sans réponse (US-SYS-02). Sans effet si le loueur a répondu entre-temps. */
   async expirerDemande(id: string): Promise<void> {
     await this.agir(id, {}, async (tx, reservation) => {
@@ -524,29 +472,6 @@ export class ReservationsService {
       SELECT nextval('reservation_reference_seq') AS numero`;
     const annee = jourLocal(maintenant).slice(0, 4);
     return `BGN-${annee}-${String(ligne?.numero).padStart(6, '0')}`;
-  }
-
-  /** Une valeur déjà notée par l'autre partie ne change plus. */
-  private async noterEtatDesLieux(
-    tx: Prisma.TransactionClient,
-    { id: reservationId, etatsDesLieux }: Reservation,
-    type: TypeEtatDesLieux,
-    partie: 'client' | 'loueur',
-    saisie: EtatDesLieuxSaisi,
-  ) {
-    const actuel = etatsDesLieux.find((etat) => etat.type === type);
-    const champ = partie === 'client' ? 'confirmeClientLe' : 'confirmeLoueurLe';
-    const data = {
-      kilometrage: actuel?.kilometrage ?? saisie.kilometrage,
-      niveauCarburant: actuel?.niveauCarburant ?? saisie.niveauCarburant,
-      remarques: actuel?.remarques ?? saisie.remarques,
-      [champ]: actuel?.[champ] ?? new Date(),
-    };
-    return tx.etatDesLieux.upsert({
-      where: { reservationId_type: { reservationId, type } },
-      create: { ...data, reservationId, type },
-      update: data,
-    });
   }
 
   private async penaliser(

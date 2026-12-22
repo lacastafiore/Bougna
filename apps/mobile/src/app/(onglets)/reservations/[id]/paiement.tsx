@@ -97,11 +97,11 @@ function Delai({ echeance }: { echeance: string | null }) {
   if (!echeance) return null;
   const restant = Math.ceil((Date.parse(echeance) - maintenant) / 1000);
   return (
-    <Texte variante="petit" couleur="ambre700">
+    <Bandeau ton="attention">
       {restant > 0
         ? t('paiement.restant', { duree: formaterDuree(restant) })
         : t('paiement.delaiFini')}
-    </Texte>
+    </Bandeau>
   );
 }
 

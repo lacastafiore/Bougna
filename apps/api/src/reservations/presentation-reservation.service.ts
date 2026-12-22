@@ -1,17 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import {
+  Carburant,
+  type ReponseEtatDesLieux,
+  type ReponsePhotoEtat,
   type ReponseReservation,
   type ReponseResumeReservation,
+  schemaControle,
   schemaPolitiqueAnnulation,
 } from '@bougna/shared';
 import { partRemboursee } from '../domaine/annulation';
+import { cleMiniature } from '../stockage/images';
+import { StockageService } from '../stockage/stockage.service';
 import { PresentationService } from '../vehicules/presentation.service';
 import { type Reservation, STATUTS_CONFIRMES } from './reservation';
 
 /** Met les réservations au format de l'API, selon la partie qui les regarde. */
 @Injectable()
 export class PresentationReservationService {
-  constructor(private readonly vehicules: PresentationService) {}
+  constructor(
+    private readonly vehicules: PresentationService,
+    private readonly stockage: StockageService,
+  ) {}
 
   /** Champs communs à toutes les vues, back-office compris. */
   base(reservation: Reservation) {
@@ -68,9 +77,41 @@ export class PresentationReservationService {
       : r.montantTotal - r.montantRembourse - r.partLoueurAnnulation;
   }
 
+  /** Les photos sont privées : seules les parties et le back-office en reçoivent les liens. */
+  etatsDesLieux({ etatsDesLieux, loueurId }: Reservation): Promise<ReponseEtatDesLieux[]> {
+    return Promise.all(
+      etatsDesLieux.map(async (etat) => ({
+        type: etat.type,
+        controles: schemaControle.array().parse(etat.controles),
+        defauts: etat.defauts,
+        kilometrage: etat.kilometrage,
+        niveauCarburant: etat.niveauCarburant,
+        prochaineVidangeKm: etat.prochaineVidangeKm,
+        remarques: etat.remarques,
+        remarquesClient: etat.remarquesClient,
+        demandeCorrection: etat.demandeCorrection,
+        confirmeClientLe: etat.confirmeClientLe?.toISOString() ?? null,
+        confirmeLoueurLe: etat.confirmeLoueurLe?.toISOString() ?? null,
+        photos: await Promise.all(
+          etat.photos.map(async (photo): Promise<ReponsePhotoEtat> => ({
+            id: photo.id,
+            auteur: photo.auteurId === loueurId ? 'loueur' : 'client',
+            legende: photo.legende,
+            url: await this.stockage.lienPrive(photo.cle),
+            miniature: await this.stockage.lienPrive(cleMiniature(photo.cle)),
+            date: photo.createdAt.toISOString(),
+          })),
+        ),
+      })),
+    );
+  }
+
   /** Adresse, immatriculation et position : le client ne les a qu'après confirmation. */
-  detailler(reservation: Reservation, vuePar: 'client' | 'loueur'): ReponseReservation {
-    const { vehicule, paiements, etatsDesLieux, statut } = reservation;
+  async detailler(
+    reservation: Reservation,
+    vuePar: 'client' | 'loueur',
+  ): Promise<ReponseReservation> {
+    const { vehicule, paiements, statut } = reservation;
     const devoile = vuePar === 'loueur' || STATUTS_CONFIRMES.includes(statut);
     const [paiement] = paiements;
     return {
@@ -86,14 +127,14 @@ export class PresentationReservationService {
       politiqueAnnulation: schemaPolitiqueAnnulation.parse(reservation.politiqueAnnulation),
       motifAnnulation: reservation.motifAnnulation,
       montantCommission: vuePar === 'loueur' ? this.commission(reservation) : null,
-      etatsDesLieux: etatsDesLieux.map((etat) => ({
-        type: etat.type,
-        kilometrage: etat.kilometrage,
-        niveauCarburant: etat.niveauCarburant,
-        remarques: etat.remarques,
-        confirmeClientLe: etat.confirmeClientLe?.toISOString() ?? null,
-        confirmeLoueurLe: etat.confirmeLoueurLe?.toISOString() ?? null,
-      })),
+      etatsDesLieux: await this.etatsDesLieux(reservation),
+      aControler: {
+        equipements: vehicule.equipements.map(({ equipement: { id, libelle } }) => ({
+          id,
+          libelle,
+        })),
+        vidange: vehicule.carburant !== Carburant.ELECTRIQUE,
+      },
       paiement: paiement ? { id: paiement.id, statut: paiement.statut } : null,
     };
   }

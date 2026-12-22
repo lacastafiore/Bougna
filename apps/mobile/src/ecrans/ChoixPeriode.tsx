@@ -72,7 +72,7 @@ export function ChoixPeriode({
           {motifs.length > 0 && <Bandeau ton="erreur">{expliquerPeriode(motifs, regles)}</Bandeau>}
           {entamee && (
             <Bandeau
-              ton="info"
+              ton="attention"
               titre={t('periode.factures', {
                 heures: entamee.heures,
                 jours: nommerJours(entamee.nbJours),

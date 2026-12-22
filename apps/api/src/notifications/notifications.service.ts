@@ -12,6 +12,8 @@ import { Messager } from './messager';
 
 export type Evenement =
   | 'KYC_VALIDE'
+  | 'ETAT_DES_LIEUX_PRET'
+  | 'ETAT_DES_LIEUX_A_CORRIGER'
   | 'KYC_REJETE'
   | 'KYC_SUSPENDU'
   | 'KYC_RETABLI'

@@ -43,6 +43,7 @@ import {
 import { messageErreur } from '@/outils/messages';
 import { telecharger } from '@/outils/telecharger';
 import { useFiltre } from '@/outils/useFiltre';
+import { EtatDesLieux } from './EtatDesLieux';
 
 /** Les litiges sont hors du MVP : aucun dossier ne peut avoir ce statut. */
 const STATUTS = [
@@ -356,6 +357,9 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
           />
         ))}
       </Section>
+      {transaction.etatsDesLieux.map((etat) => (
+        <EtatDesLieux key={etat.type} etat={etat} />
+      ))}
       <Section titre={t('kyc.historique')}>
         <ol className="historique">
           {transaction.historique.map(({ date, nouveauStatut, auteur, commentaire }) => (

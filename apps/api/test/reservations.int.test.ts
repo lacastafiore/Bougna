@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { estChevauchement } from '../src/prisma/prisma.service';
 import { type Contexte, demarrer } from './outils';
-import { type Compte, dans, ilYA, type Parcours, preparerParcours } from './parcours';
+import { type Compte, dans, ETAT_DEPART, ilYA, type Parcours, preparerParcours } from './parcours';
 
 let c: Contexte;
 let p: Parcours;
@@ -390,27 +391,85 @@ describe('annulation', () => {
 });
 
 describe('prise en charge et restitution', () => {
-  it('démarre quand les deux parties ont confirmé, puis se termine', async () => {
-    const { id, client, loueur } = await p.louer();
-    const confirmer = (compte: Compte, corps: object = {}) =>
-      c.appeler('post', `/bookings/${id}/checkin`, compte.jeton).send(corps);
-    const tot = await confirmer(loueur).expect(409);
-    expect(tot.body.code).toBe('TROP_TOT');
+  const agir = (compte: Compte, chemin: string, corps: object) =>
+    c.appeler('post', chemin, compte.jeton).send(corps);
+  const photographier = (compte: Compte, id: string, champs: object = { type: 'DEPART' }) =>
+    c
+      .appeler('post', `/bookings/${id}/photos`, compte.jeton)
+      .field(champs as Record<string, string>)
+      .attach('fichier', image, 'photo.png');
+  let image: Buffer;
+  beforeAll(async () => {
+    image = await sharp({ create: { width: 900, height: 600, channels: 3, background: 'navy' } })
+      .png()
+      .toBuffer();
+  });
+  const auDepart = async () => {
+    const location = await p.louer();
+    await c.prisma.reservation.update({
+      where: { id: location.id },
+      data: { dateDebut: ilYA(5) },
+    });
+    return location;
+  };
+
+  it('démarre quand le client accepte l’état des lieux, puis se termine', async () => {
+    const { id, client, loueur, vehicule } = await p.louer();
+    const equipement = await c.prisma.equipement.create({
+      data: { libelle: `Sièges enfant ${id}`, vehicules: { create: { vehiculeId: vehicule.id } } },
+    });
+    const remettre = (corps: object = ETAT_DEPART) =>
+      agir(loueur, `/owner/bookings/${id}/checkin`, corps);
+    const accepter = (etatVuLe: string, corps: object = {}) =>
+      agir(client, `/bookings/${id}/checkin`, { etatVuLe, ...corps });
+    expect((await remettre().expect(409)).body.code).toBe('TROP_TOT');
 
     await c.prisma.reservation.update({ where: { id }, data: { dateDebut: ilYA(5) } });
-    const premier = await confirmer(loueur, { kilometrage: 42_000 }).expect(200);
-    expect(premier.body.statut).toBe('CONFIRMEE');
-    const second = await confirmer(client, { kilometrage: 1, niveauCarburant: 80 }).expect(200);
-    expect(second.body).toMatchObject({
+    expect((await accepter(new Date().toISOString()).expect(409)).body.code).toBe('ETAT_ATTENDU');
+    await remettre({ ...ETAT_DEPART, papiers: ['CARTE_GRISE'] }).expect(422);
+    await remettre({ ...ETAT_DEPART, prochaineVidangeKm: undefined }).expect(422);
+    await agir(client, `/owner/bookings/${id}/checkin`, ETAT_DEPART).expect(403);
+
+    const etat = { ...ETAT_DEPART, accessoires: ['CRIC'], equipements: [equipement.id] };
+    const { body } = await remettre(etat).expect(200);
+    expect(body.statut).toBe('CONFIRMEE');
+    const [depart] = body.etatsDesLieux;
+    expect(depart).toMatchObject({ kilometrage: 42_000, prochaineVidangeKm: 45_000 });
+    expect(depart.controles).toContainEqual({
+      groupe: 'EQUIPEMENTS',
+      code: equipement.id,
+      libelle: equipement.libelle,
+      present: true,
+    });
+    expect(depart.controles).toContainEqual({
+      groupe: 'SECURITE',
+      code: 'TRIANGLE',
+      libelle: null,
+      present: false,
+    });
+    expect(await p.evenements(client.id)).toContain('ETAT_DES_LIEUX_PRET');
+
+    // Refait entre-temps : le client n'accepte que ce qu'il a lu.
+    const refait = (await remettre().expect(200)).body.etatsDesLieux[0].confirmeLoueurLe;
+    const ancien = await accepter(depart.confirmeLoueurLe).expect(409);
+    expect(ancien.body.code).toBe('ETAT_MODIFIE');
+    const accord = await accepter(refait, { remarques: 'Pneu usé' }).expect(200);
+    expect(accord.body).toMatchObject({
       statut: 'EN_COURS',
-      etatsDesLieux: [{ type: 'DEPART', kilometrage: 42_000, niveauCarburant: 80 }],
+      etatsDesLieux: [{ type: 'DEPART', remarquesClient: 'Pneu usé' }],
     });
     await annuler(client, id, 0).expect(409);
+    await remettre().expect(409);
 
     const rendre = (compte: Compte) =>
-      c.appeler('post', `/bookings/${id}/checkout`, compte.jeton).send({ kilometrage: 42_300 });
+      agir(compte, `/bookings/${id}/checkout`, { kilometrage: 42_300 });
+    await photographier(client, id, { type: 'RETOUR' }).expect(409);
+    await photographier(loueur, id, { type: 'RETOUR' }).expect(201);
     await rendre(client).expect(403);
-    expect((await rendre(loueur).expect(200)).body.statut).toBe('TERMINEE');
+    expect((await rendre(loueur).expect(200)).body).toMatchObject({
+      statut: 'TERMINEE',
+      etatsDesLieux: [{ type: 'DEPART' }, { type: 'RETOUR', kilometrage: 42_300, photos: [{}] }],
+    });
     await rendre(loueur).expect(409);
     const historique = await c.prisma.reservationHistorique.findMany({
       where: { reservationId: id },
@@ -422,6 +481,61 @@ describe('prise en charge et restitution', () => {
       'EN_COURS',
       'TERMINEE',
     ]);
+  });
+
+  it('exige une photo des défauts, et garde les preuves de chacun', async () => {
+    const { id, client, loueur } = await auDepart();
+    const remettre = () =>
+      agir(loueur, `/owner/bookings/${id}/checkin`, { ...ETAT_DEPART, defauts: true });
+    expect((await remettre().expect(409)).body.code).toBe('PHOTO_MANQUANTE');
+    await photographier(client, id).expect(409);
+    await photographier(await p.creerClient(), id).expect(404);
+
+    const legende = 'Aile avant droite';
+    const ajout = await photographier(loueur, id, { type: 'DEPART', legende }).expect(201);
+    const [photo] = ajout.body.etatsDesLieux[0].photos;
+    expect(photo).toMatchObject({ auteur: 'loueur', legende });
+    // Bucket privé : l'adresse est un lien signé.
+    expect(photo.url).toContain('https://stockage.test/etats-des-lieux/');
+    await remettre().expect(200);
+
+    const duClient = await photographier(client, id).expect(201);
+    const [depart] = duClient.body.etatsDesLieux;
+    expect(depart.photos.map(({ auteur }: { auteur: string }) => auteur)).toEqual([
+      'loueur',
+      'client',
+    ]);
+    expect(depart.confirmeLoueurLe).not.toBeNull();
+    const retirer = (compte: Compte, photoId: string) =>
+      c.appeler('delete', `/bookings/${id}/photos/${photoId}`, compte.jeton);
+    await retirer(client, photo.id).expect(404);
+
+    // Une photo du loueur change l'état des lieux : il doit le confirmer à nouveau.
+    const retrait = await retirer(loueur, photo.id).expect(200);
+    expect(retrait.body.etatsDesLieux[0].confirmeLoueurLe).toBeNull();
+    expect([...c.stockage.fichiers.keys()].some((cle) => photo.url.includes(cle))).toBe(false);
+    expect((await remettre().expect(409)).body.code).toBe('PHOTO_MANQUANTE');
+
+    const finance = await c.creerCompte('FINANCE');
+    const dossier = await c.appeler('get', `/admin/bookings/${id}`, finance.jeton).expect(200);
+    expect(dossier.body.etatsDesLieux[0].photos).toHaveLength(1);
+  });
+
+  it('revient au loueur quand le client demande une correction', async () => {
+    const { id, client, loueur } = await auDepart();
+    const corriger = () =>
+      agir(client, `/bookings/${id}/checkin/correction`, { motif: 'Triangle absent' });
+    await corriger().expect(409);
+    const remettre = () => agir(loueur, `/owner/bookings/${id}/checkin`, ETAT_DEPART).expect(200);
+    const { confirmeLoueurLe: etatVuLe } = (await remettre()).body.etatsDesLieux[0];
+    expect((await corriger().expect(200)).body.etatsDesLieux[0]).toMatchObject({
+      demandeCorrection: 'Triangle absent',
+      confirmeLoueurLe: null,
+    });
+    expect(await p.evenements(loueur.id)).toContain('ETAT_DES_LIEUX_A_CORRIGER');
+    await agir(client, `/bookings/${id}/checkin`, { etatVuLe }).expect(409);
+    expect((await remettre()).body.etatsDesLieux[0].demandeCorrection).toBeNull();
+    expect(await p.statut(id)).toBe('CONFIRMEE');
   });
 });
 

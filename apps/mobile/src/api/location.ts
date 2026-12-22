@@ -134,7 +134,9 @@ export const useReservation = (id: string, connecte: boolean) =>
     // L'autre partie a pu agir depuis : la fiche est relue à chaque ouverture.
     staleTime: 0,
     refetchInterval: ({ state }) =>
-      state.data && attendAutrePartie(state.data) ? INTERROGATION_RESERVATION_MS : false,
+      state.data && attendAutrePartie(state.data, new Date())
+        ? INTERROGATION_RESERVATION_MS
+        : false,
   });
 
 /**
@@ -213,18 +215,5 @@ export function useAnnuler(reservationId: string) {
     mutationFn: (corps: { montantRembourseAttendu: number; motif?: string }) =>
       api.appeler<null>(`/bookings/${reservationId}/cancel`, { methode: 'POST', corps }),
     onSettled: () => actualiser(requetes),
-  });
-}
-
-/** US-LOU-05, côté client. */
-export function useConfirmerDepart(reservationId: string) {
-  const requetes = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      api.appeler<ReponseReservation>(`/bookings/${reservationId}/checkin`, {
-        methode: 'POST',
-        corps: {},
-      }),
-    onSettled: () => requetes.invalidateQueries({ queryKey: CLE_RESERVATIONS }),
   });
 }

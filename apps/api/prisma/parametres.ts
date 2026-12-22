@@ -170,6 +170,18 @@ export const parametres: {
     description: "Email de Bougna affiché dans l'application, vide pour ne rien afficher",
   },
   {
+    cle: 'etat_des_lieux.photos_max',
+    valeur: '12',
+    type: TypeParametre.ENTIER,
+    description: 'Nombre maximum de photos par personne dans un état des lieux',
+  },
+  {
+    cle: 'etat_des_lieux.alerte_vidange_km',
+    valeur: '1000',
+    type: TypeParametre.ENTIER,
+    description: 'Alerte à la remise du véhicule quand la prochaine vidange est à moins de N km',
+  },
+  {
     cle: 'document.taille_max_mo',
     valeur: '10',
     type: TypeParametre.ENTIER,

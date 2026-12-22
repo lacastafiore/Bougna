@@ -1,5 +1,4 @@
 import {
-  applyDecorators,
   Body,
   Controller,
   Delete,
@@ -10,16 +9,8 @@ import {
   Post,
   Query,
   UploadedFile,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  ApiBearerAuth,
-  ApiBody,
-  ApiConsumes,
-  ApiNoContentResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import {
   type Blocage,
   type CreationVehicule,
@@ -50,35 +41,13 @@ import {
   schemaReponseResumeAnnonce,
 } from '@bougna/shared';
 import { Roles } from '../auth/gardes';
-import { invalide } from '../commun/erreurs';
 import { LimiteParIp } from '../commun/limiteur';
 import { Connecte, type UtilisateurConnecte } from '../commun/requete';
 import { ApiCorps, ApiErreurs, ApiFiltres, ApiReponse, IdPipe, ValidationZod } from '../commun/zod';
-import { TAILLE_MAX_OCTETS } from '../stockage/fichiers';
+import { DepotFichier, exigerFichier } from '../stockage/depot';
 import { AnnoncesService } from './annonces.service';
 import { CalendrierService } from './calendrier.service';
 import { PhotosService } from './photos.service';
-
-/** Route qui reçoit un fichier dans le champ « fichier ». */
-const DepotFichier = (description: string, champs: Record<string, object> = {}) =>
-  applyDecorators(
-    UseInterceptors(
-      FileInterceptor('fichier', { limits: { fileSize: TAILLE_MAX_OCTETS, files: 1, fields: 5 } }),
-    ),
-    ApiConsumes('multipart/form-data'),
-    ApiBody({
-      schema: {
-        type: 'object',
-        required: ['fichier'],
-        properties: { ...champs, fichier: { type: 'string', format: 'binary', description } },
-      },
-    }),
-  );
-
-function exigerFichier(fichier: Express.Multer.File | undefined): Buffer {
-  if (!fichier) throw invalide('FICHIER_MANQUANT', 'Ajoutez un fichier.');
-  return fichier.buffer;
-}
 
 /** US-LOU-02 et US-LOU-03 : annonces du loueur connecté. */
 @ApiTags('loueur : annonces')

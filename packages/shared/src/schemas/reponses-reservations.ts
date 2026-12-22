@@ -10,6 +10,7 @@ import {
   TypeParametre,
 } from '../enums';
 import { schemaCoordonnees, schemaId } from './communs';
+import { schemaControle } from './etat-des-lieux';
 import { schemaPage } from './reponses';
 
 const instant = z.iso.datetime();
@@ -52,13 +53,33 @@ export const schemaReponseResumeReservation = resume.extend({
   partLoueurAnnulation: z.number().nullable(),
 });
 
+/** Photo d'une partie du véhicule ; les liens durent 5 minutes. */
+const photoEtat = z.object({
+  id: schemaId,
+  auteur: z.enum(['client', 'loueur']),
+  legende: z.string().nullable(),
+  url: z.string(),
+  miniature: z.string(),
+  /** Heure de réception par le serveur, qui fait foi. */
+  date: instant,
+});
+
 const etatDesLieux = z.object({
   type: z.enum(TypeEtatDesLieux),
+  controles: z.array(schemaControle),
+  /** Défauts de carrosserie signalés ; null tant que rien n'est indiqué. */
+  defauts: z.boolean().nullable(),
   kilometrage: z.number().nullable(),
   niveauCarburant: z.number().nullable(),
+  prochaineVidangeKm: z.number().nullable(),
   remarques: z.string().nullable(),
+  remarquesClient: z.string().nullable(),
+  /** Ce que le client a demandé de corriger ; null une fois l'état des lieux refait. */
+  demandeCorrection: z.string().nullable(),
   confirmeClientLe: instant.nullable(),
+  /** À renvoyer avec l'accord du client, refusé si l'état des lieux a changé. */
   confirmeLoueurLe: instant.nullable(),
+  photos: z.array(photoEtat),
 });
 
 const palier = z.object({ delaiMinHeures: z.number(), remboursementPct: z.number() });
@@ -79,6 +100,11 @@ export const schemaReponseReservation = schemaReponseResumeReservation.extend({
   /** Donnée au loueur seulement. Après une annulation, elle porte sur la part non remboursée. */
   montantCommission: z.number().nullable(),
   etatsDesLieux: z.array(etatDesLieux),
+  /** Ce que l'état des lieux de départ doit couvrir, en plus des points communs. */
+  aControler: z.object({
+    equipements: z.array(z.object({ id: schemaId, libelle: z.string() })),
+    vidange: z.boolean(),
+  }),
   paiement: z.object({ id: schemaId, statut: z.enum(StatutPaiement) }).nullable(),
 });
 
@@ -149,6 +175,7 @@ export const schemaReponseDetailReservationAdmin = schemaReponseReservationAdmin
   lieuRetour: z.string(),
   caution: z.number(),
   motifAnnulation: z.string().nullable(),
+  etatsDesLieux: z.array(etatDesLieux),
   historique: z.array(historique),
   paiements: z.array(
     z.object({
@@ -248,6 +275,8 @@ export const schemaReponseParametre = z.object({
 export const schemaModificationParametre = z.strictObject({ valeur: z.string().max(2000) });
 
 export type ReponseResumeReservation = z.output<typeof schemaReponseResumeReservation>;
+export type ReponseEtatDesLieux = z.output<typeof etatDesLieux>;
+export type ReponsePhotoEtat = z.output<typeof photoEtat>;
 export type ReponseReservation = z.output<typeof schemaReponseReservation>;
 export type ReponseDecompte = z.output<typeof schemaReponseDecompte>;
 export type ReponsePaiement = z.output<typeof schemaReponsePaiement>;

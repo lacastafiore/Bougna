@@ -143,17 +143,13 @@ describe('réservation', () => {
   it('ouvre la remise le jour du départ', () => {
     const jourJ = new Date('2026-07-30T23:00:00.000Z');
     expect(remise(reservation({}), new Date('2026-07-30T22:59:00.000Z'))).toBe('non');
-    expect(remise(reservation({}), jourJ)).toBe('a_confirmer');
+    expect(remise(reservation({}), jourJ)).toBe('attendue');
     expect(remise(reservation({ statut: 'EN_COURS' }), jourJ)).toBe('non');
     const depart = {
-      type: 'DEPART' as const,
-      kilometrage: null,
-      niveauCarburant: null,
-      remarques: null,
-      confirmeClientLe: '2026-07-31T08:00:00.000Z',
-      confirmeLoueurLe: null,
-    };
-    expect(remise(reservation({ etatsDesLieux: [depart] }), jourJ)).toBe('confirmee');
+      type: 'DEPART',
+      confirmeLoueurLe: '2026-07-31T08:00:00.000Z',
+    } as ReponseReservation['etatsDesLieux'][number];
+    expect(remise(reservation({ etatsDesLieux: [depart] }), jourJ)).toBe('a_confirmer');
   });
 
   it('annonce le remboursement, paiement tardif compris', () => {

@@ -8,11 +8,10 @@ import {
 import { controlerAnnonce } from '../domaine/eligibilite';
 import type { VehiculePhoto } from '../generated/prisma/client';
 import { ParametresService } from '../parametres/parametres.service';
+import { cleMiniature } from '../stockage/images';
 import { StockageService } from '../stockage/stockage.service';
 import { DocumentsService } from '../utilisateurs/documents.service';
 import { type Annonce, versDocumentVehicule } from './annonce';
-
-export const cleMiniature = (cle: string) => cle.replace(/\.webp$/, '-miniature.webp');
 
 /** Met les véhicules au format de l'API. */
 @Injectable()

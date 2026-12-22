@@ -23,6 +23,9 @@ export const schemaReponseConfig = z.object({
   conducteurAgeMin: z.number(),
   /** Le loueur est suspendu à la n-ième annulation (10.4). */
   annulationsAvantSuspension: z.number(),
+  /** État des lieux : photos par personne, et alerte avant la prochaine vidange. */
+  etatPhotosMax: z.number(),
+  alerteVidangeKm: z.number(),
   /** Contact de Bougna, null s'il n'est pas renseigné. */
   contactTelephone: z.string().nullable(),
   contactEmail: z.string().nullable(),

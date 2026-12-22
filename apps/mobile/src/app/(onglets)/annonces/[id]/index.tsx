@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAgirAnnonce, useAnnonce, useLoueurAJour } from '@/api/loueur';
 import { useConfig, useMoi } from '@/api/requetes';
 import { Badge } from '@/composants/Badge';
-import { BandeauErreur } from '@/composants/Bandeau';
+import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
 import { Carte, DeuxColonnes } from '@/composants/Carte';
 import { Ecran } from '@/composants/Ecran';
@@ -62,7 +62,11 @@ function Detail({ annonce: a, regles }: { annonce: ReponseAnnonce; regles: Repon
     <>
       <Carte titre={`${a.marque} ${a.modele} ${a.annee}`}>
         <Badge ton={TONS_ANNONCE[etat]} texte={t(`annonces.etats.${etat}`)} />
-        <Texte>{t(invisible ? 'annonce.invisible' : `annonce.explications.${etat}`)}</Texte>
+        {invisible ? (
+          <Bandeau ton="attention">{t('annonce.invisible')}</Bandeau>
+        ) : (
+          <Texte>{t(`annonce.explications.${etat}`)}</Texte>
+        )}
         {a.motifRefus !== null && (etat === 'REFUSEE' || etat === 'BLOQUEE') && (
           <Texte couleur="rouge700">{t('annonce.motif', { motif: a.motifRefus })}</Texte>
         )}
