@@ -8,7 +8,7 @@ export interface Message {
   destinataire: string;
   titre: string;
   contenu: string;
-  /** Code à mettre en évidence, déjà présent dans le contenu. */
+  /** Code à mettre en évidence. Un SMS le porte aussi dans son contenu. */
   code?: string;
   /** Chemin de la page de l'application où agir. */
   lien?: string | null;
@@ -50,9 +50,11 @@ export class MessagerSimule extends Messager {
     }
   }
 
-  async envoyer({ canal, destinataire, titre, contenu }: Message): Promise<void> {
+  async envoyer({ canal, destinataire, titre, contenu, code }: Message): Promise<void> {
     if (this.env.NODE_ENV === 'development') {
-      this.logger.log(`${canal} → ${destinataire} | ${titre} | ${contenu}`);
+      this.logger.log(
+        [`${canal} → ${destinataire}`, titre, code, contenu].filter(Boolean).join(' | '),
+      );
     }
   }
 }

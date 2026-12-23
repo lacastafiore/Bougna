@@ -1,7 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { CanalNotification } from '@bougna/shared';
 import type { Env } from '../config/env';
-import { composerEmail } from './email';
+import { composerEmail, ID_LOGO } from './email';
+import { LOGO_EMAIL } from './logo-email';
 import { EchecDefinitif, EchecReporte, type Message, Messager } from './messager';
 
 const ADRESSE = 'https://api.resend.com/emails';
@@ -36,14 +37,14 @@ export class MessagerResend extends Messager {
     if (canal !== CanalNotification.EMAIL || !this.estAutorise(destinataire)) {
       return this.simule.envoyer(message);
     }
-    const reponse = await this.lireAdresseReponse();
+    const contact = await this.lireAdresseReponse();
     const { APPLICATION_URL } = this.env;
     const { html, text } = composerEmail({
       titre,
       contenu,
       code,
       url: APPLICATION_URL && lien ? new URL(lien, APPLICATION_URL).href : undefined,
-      reponsePossible: reponse !== '',
+      contact,
     });
     const retour = await fetch(ADRESSE, {
       method: 'POST',
@@ -55,11 +56,19 @@ export class MessagerResend extends Messager {
       body: JSON.stringify({
         from: this.env.EMAIL_EXPEDITEUR,
         to: destinataire,
-        ...(reponse ? { reply_to: reponse } : {}),
+        ...(contact ? { reply_to: contact } : {}),
         // Un retour à la ligne est interdit dans l'objet.
         subject: titre.replace(/\s+/g, ' ').trim(),
         html,
         text,
+        attachments: [
+          {
+            content: LOGO_EMAIL.base64,
+            filename: 'bougna.png',
+            content_type: 'image/png',
+            content_id: ID_LOGO,
+          },
+        ],
         ...(notificationId ? { tags: [{ name: 'notification_id', value: notificationId }] } : {}),
       }),
       signal: AbortSignal.timeout(DELAI_MAX_MS),

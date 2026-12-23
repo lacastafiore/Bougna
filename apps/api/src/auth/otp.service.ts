@@ -1,12 +1,17 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { CanalNotification, type ObjetOtp, type ReponseInscription } from '@bougna/shared';
+import { CanalNotification, ObjetOtp, type ReponseInscription } from '@bougna/shared';
 import { indisponible, invalide, tropDeRequetes } from '../commun/erreurs';
 import { ENV, type Env } from '../config/env';
 import { ajouterMinutes, HEURE_MS } from '../domaine/temps';
 import { Messager } from '../notifications/messager';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
+
+const USAGE: Record<ObjetOtp, string> = {
+  INSCRIPTION: 'Saisissez ce code pour activer votre compte :',
+  REINITIALISATION_MOT_DE_PASSE: 'Saisissez ce code pour choisir un nouveau mot de passe :',
+};
 
 type Coordonnees = { telephone: string; email: string };
 
@@ -82,8 +87,11 @@ export class OtpService {
       await this.messager.envoyer({
         canal,
         destinataire: destination,
-        titre: 'Votre code Bougna',
-        contenu: `Bougna : votre code est ${code}. Il expire dans ${duree} min. Ne le communiquez à personne.`,
+        titre: 'Votre code de vérification',
+        contenu:
+          canal === CanalNotification.EMAIL
+            ? `${USAGE[objet]}\nIl expire dans ${duree} minutes. Ne le communiquez à personne. Si vous n'avez rien demandé, ignorez ce message.`
+            : `Bougna : votre code est ${code}. Il expire dans ${duree} min. Ne le communiquez à personne.`,
         code,
       });
     } catch (erreur) {

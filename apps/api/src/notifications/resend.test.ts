@@ -60,6 +60,9 @@ describe('MessagerResend', () => {
       subject: 'Paiement reçu',
       tags: [{ name: 'notification_id', value: 'n1' }],
     });
+    const [logo] = corps.attachments;
+    expect(corps.html).toContain(`src="cid:${logo.content_id}"`);
+    expect(Buffer.from(logo.content, 'base64').subarray(1, 4).toString()).toBe('PNG');
     expect(corps.html).toContain('https://app.bougna.test/reservations/1');
   });
 
