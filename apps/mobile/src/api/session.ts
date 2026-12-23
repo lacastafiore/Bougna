@@ -2,10 +2,12 @@ import type { ReponseMoi, ReponseSession } from '@bougna/shared';
 import { create } from 'zustand';
 import { i18n } from '@/i18n';
 import { annoncer, useAnnonce, useRetour } from '@/outils/memoire';
+import { effacerPush } from '@/outils/push';
 import { stockage } from '@/outils/stockage';
 import { api, clientRequetes } from './index';
 import { ErreurApi } from './erreurs';
 import { type Espace, espaceInitial } from './espace';
+import { retirerTelephone } from './telephone';
 
 const CLE_ESPACE = 'bougna.espace';
 export const CLE_MOI = ['moi'];
@@ -58,12 +60,14 @@ export async function ouvrirSession(session: ReponseSession): Promise<void> {
 }
 
 export async function fermerSession(): Promise<void> {
+  await retirerTelephone();
   await api.deconnecter();
   redevenirVisiteur();
 }
 
 /** Le compte n'existe plus : seule la trace locale reste à effacer. */
 export async function oublierSession(): Promise<void> {
+  await effacerPush();
   await api.deconnecter().catch(() => api.oublier());
   redevenirVisiteur();
 }

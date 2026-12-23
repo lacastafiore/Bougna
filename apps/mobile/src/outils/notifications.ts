@@ -42,6 +42,15 @@ export function iconeNotification(evenement: ReponseNotification['evenement']): 
   return icones.find(([motif]) => motif.test(evenement))?.[1] ?? 'calendrier';
 }
 
+/** Données jointes au push par l'API. Seule une page de l'application peut être ouverte. */
+export function lireDonneesPush(donnees: unknown): { id: string | null; lien: string | null } {
+  const { notificationId, lien } = (donnees ?? {}) as Record<string, unknown>;
+  return {
+    id: typeof notificationId === 'string' ? notificationId : null,
+    lien: typeof lien === 'string' && /^\/(?!\/)/.test(lien) ? lien : null,
+  };
+}
+
 /** Pages du loueur : l'application change d'espace avant de les ouvrir. */
 export const estPageLoueur = (lien: string): boolean =>
   /^\/(annonces|revenus|profil\/identite)(\/|$)/.test(lien);

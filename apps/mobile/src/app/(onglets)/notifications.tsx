@@ -1,11 +1,12 @@
 import type { ReponseNotification } from '@bougna/shared';
 import { couleurs, espaces, rayons } from '@bougna/ui';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { useMarquerLu, useNonLues, useNotifications } from '@/api/notifications';
-import { choisirEspace, useSession } from '@/api/session';
-import { BandeauErreur } from '@/composants/Bandeau';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ouvrirLien, useMarquerLu, useNonLues, useNotifications } from '@/api/notifications';
+import { useSession } from '@/api/session';
+import { usePush } from '@/api/telephone';
+import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
 import { BoutonIcone } from '@/composants/BoutonIcone';
 import { Ecran } from '@/composants/Ecran';
@@ -16,14 +17,15 @@ import { Texte } from '@/composants/Texte';
 import { formaterInstant } from '@/outils/dates';
 import { useFormat } from '@/outils/ecran';
 import { seConnecter } from '@/outils/memoire';
-import { estPageLoueur, grouper, iconeNotification } from '@/outils/notifications';
+import { grouper, iconeNotification } from '@/outils/notifications';
 
 /** Section 16 : messages reçus, du plus récent au plus ancien. */
 export default function Notifications() {
   const { t } = useTranslation();
   const router = useRouter();
   const mobile = useFormat() === 'mobile';
-  const { statut, espace } = useSession();
+  const statut = useSession((s) => s.statut);
+  const push = usePush((s) => s.statut);
   const requete = useNotifications();
   const nonLues = useNonLues();
   const lecture = useMarquerLu();
@@ -45,11 +47,9 @@ export default function Notifications() {
   }
 
   const groupes = grouper(requete.data?.pages.flatMap((page) => page.data) ?? [], new Date());
-  const ouvrir = async ({ id, lu, lien }: ReponseNotification) => {
+  const ouvrir = ({ id, lu, lien }: ReponseNotification) => {
     if (!lu) lecture.mutate(id);
-    if (!lien) return;
-    if (estPageLoueur(lien) && espace !== 'loueur') await choisirEspace('loueur');
-    router.navigate(lien as Href, { withAnchor: true });
+    if (lien) void ouvrirLien(router, lien);
   };
   return (
     <EcranListe
@@ -64,10 +64,7 @@ export default function Notifications() {
                 {t(`notifications.groupes.${groupe}`)}
               </Texte>
             )}
-            <LigneNotification
-              notification={notification}
-              onPress={() => void ouvrir(notification)}
-            />
+            <LigneNotification notification={notification} onPress={() => ouvrir(notification)} />
           </View>
         );
       }}
@@ -96,6 +93,18 @@ export default function Notifications() {
             )}
           </View>
           <BandeauErreur erreur={lecture.error} />
+          {push === 'refuse' && (
+            <View style={{ gap: espaces.s }}>
+              <Bandeau ton="info" titre={t('notifications.coupeesTitre')}>
+                {t('notifications.coupees')}
+              </Bandeau>
+              <Bouton
+                genre="lien"
+                titre={t('notifications.reglages')}
+                onPress={() => void Linking.openSettings()}
+              />
+            </View>
+          )}
         </>
       }
       vide={

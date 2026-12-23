@@ -55,10 +55,24 @@
           "microphonePermission": false
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icone-notification.png",
+          "color": "#1E6FE0",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "69e9f553-1959-42c3-aa35-cd5f9bebec13"
+      }
+    },
+    "owner": "lacastafiore"
   }
 }

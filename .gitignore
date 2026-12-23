@@ -21,6 +21,11 @@ coverage/
 apps/mobile/ios/
 apps/mobile/android/
 
+# Clés Firebase (données à EAS, voir README)
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+
 # Divers
 *.log
 .DS_Store

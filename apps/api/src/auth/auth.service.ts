@@ -197,6 +197,8 @@ export class AuthService {
         data: { motDePasseHash },
       });
       await this.jetons.fermerToutes(id, tx);
+      // Un téléphone volé ou prêté ne doit plus rien recevoir ; les autres se réenregistrent.
+      await tx.appareil.deleteMany({ where: { utilisateurId: id } });
       await journaliser(tx, {
         acteurId: id,
         action: 'MOT_DE_PASSE_REINITIALISE',

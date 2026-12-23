@@ -3,7 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CanalNotification, StatutEnvoi } from '@bougna/shared';
 import { ajouterMinutes } from '../domaine/temps';
 import { PrismaService } from '../prisma/prisma.service';
-import { EchecDefinitif, EchecReporte, Messager } from './messager';
+import { EchecDefinitif, EchecReporte, Messager, TelephoneInconnu } from './messager';
 
 /** Attente avant chaque nouvel essai. Après le dernier, l'échec est définitif. */
 const NOUVEAUX_ESSAIS_MINUTES = [1, 5, 30, 120];
@@ -110,6 +110,7 @@ export class EnvoisService implements OnModuleDestroy {
         this.messager.envoyer({ canal, destinataire, titre, contenu, lien, notificationId: id }),
       ),
     );
+    if (canal === CanalNotification.PUSH) await this.suivre(utilisateur.appareils, resultats);
     if (resultats.some((r) => r.status === 'fulfilled')) {
       return this.noter(id, {
         statutEnvoi: StatutEnvoi.ENVOYE,
@@ -127,6 +128,29 @@ export class EnvoisService implements OnModuleDestroy {
       prochainEssaiLe,
       erreur,
     });
+  }
+
+  /** Garde les reçus à relire, et oublie les téléphones qui n'ont plus l'application. */
+  private async suivre(
+    appareils: { id: string }[],
+    resultats: PromiseSettledResult<string | void>[],
+  ): Promise<void> {
+    const inconnus: string[] = [];
+    for (const [rang, { id }] of appareils.entries()) {
+      const resultat = resultats[rang];
+      if (resultat?.status === 'rejected' && resultat.reason instanceof TelephoneInconnu) {
+        inconnus.push(id);
+      }
+      if (resultat?.status !== 'fulfilled' || !resultat.value) continue;
+      // Le téléphone a pu être retiré pendant l'envoi : son reçu n'intéresse plus personne.
+      await this.prisma.$executeRaw`
+        INSERT INTO recu_push (id, appareil_id)
+        SELECT ${resultat.value}, id FROM appareil WHERE id = ${id}::uuid
+        ON CONFLICT DO NOTHING`;
+    }
+    if (inconnus.length > 0) {
+      await this.prisma.appareil.deleteMany({ where: { id: { in: inconnus } } });
+    }
   }
 
   /** Null : abandonner. */

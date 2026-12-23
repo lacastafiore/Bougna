@@ -1,12 +1,15 @@
 import { CIBLE_TACTILE, couleurs, espaces } from '@bougna/ui';
 import { type Href, useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EST_WEB } from '@/outils/config';
+import { Defilement } from './AMontrer';
 import { BoutonIcone } from './BoutonIcone';
 import { Texte } from './Texte';
+
+const MARGE_AU_DESSUS = 160;
 
 /** Page défilante : marges, zones sûres, clavier et titre communs. */
 export function Ecran({
@@ -30,6 +33,15 @@ export function Ecran({
   const { t } = useTranslation();
   const router = useRouter();
   const { top, bottom } = useSafeAreaInsets();
+  const defilement = useRef<ComponentRef<typeof ScrollView>>(null);
+  const contenu = useRef<ComponentRef<typeof View>>(null);
+  const montrer = useCallback((element: ComponentRef<typeof View>) => {
+    if (!contenu.current) return;
+    // Un peu de la page reste visible au-dessus, pour savoir où l'on est.
+    element.measureLayout(contenu.current, (_x, y) =>
+      defilement.current?.scrollTo({ y: Math.max(0, y - MARGE_AU_DESSUS), animated: true }),
+    );
+  }, []);
   return (
     <KeyboardAvoidingView
       // Android aussi : l'affichage bord à bord n'y réduit plus la fenêtre.
@@ -37,13 +49,14 @@ export function Ecran({
       style={styles.page}
     >
       <ScrollView
+        ref={defilement}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.contenu,
           { paddingTop: top + espaces.l, paddingBottom: bottom + espaces.xxl },
         ]}
       >
-        <View style={[styles.colonne, { maxWidth: largeur }]}>
+        <View ref={contenu} collapsable={false} style={[styles.colonne, { maxWidth: largeur }]}>
           {(titre !== undefined || retour !== undefined) && (
             <View style={styles.entete}>
               {retour !== undefined && (
@@ -64,7 +77,7 @@ export function Ecran({
               {centre && retour !== undefined && <View style={styles.contrepoids} />}
             </View>
           )}
-          {children}
+          <Defilement value={montrer}>{children}</Defilement>
         </View>
       </ScrollView>
       {pied !== undefined && (

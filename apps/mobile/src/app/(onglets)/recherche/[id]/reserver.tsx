@@ -8,6 +8,7 @@ import { ErreurApi } from '@/api/erreurs';
 import { useDevis, useFiche, useReserver } from '@/api/location';
 import { useAjouterRole, useMoi } from '@/api/requetes';
 import { choisirEspace, useSession } from '@/api/session';
+import { AMontrer } from '@/composants/AMontrer';
 import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
 import { Carte, DeuxColonnes } from '@/composants/Carte';
@@ -102,7 +103,8 @@ function Tunnel({
   const mobile = useFormat() === 'mobile';
   const [etape, setEtape] = useState<'resume' | 'conducteur'>('resume');
   const [accepte, setAccepte] = useState(false);
-  const [oubli, setOubli] = useState(false);
+  /** Nombre d'essais sans la case cochée : chacun ramène la page jusqu'à elle. */
+  const [oublis, setOublis] = useState(0);
   const devis = useDevis(fiche.id, periode);
   const reservation = useReserver();
   const cle = useCleIdempotence();
@@ -134,7 +136,7 @@ function Tunnel({
     );
   };
   const avancer = () => {
-    if (!accepte) return setOubli(true);
+    if (!accepte) return setOublis((nombre) => nombre + 1);
     setEtape('conducteur');
   };
   const { error } = reservation;
@@ -210,15 +212,17 @@ function Tunnel({
               {prix && (
                 <Carte titre={t('prix.annulation')}>
                   <Politique politique={prix.politiqueAnnulation} />
-                  <Case
-                    libelle={t('tunnel.accepter')}
-                    cochee={accepte}
-                    onChange={(valeur) => {
-                      setAccepte(valeur);
-                      setOubli(false);
-                    }}
-                    erreur={oubli ? t('tunnel.accepterErreur') : undefined}
-                  />
+                  <AMontrer demande={oublis}>
+                    <Case
+                      libelle={t('tunnel.accepter')}
+                      cochee={accepte}
+                      onChange={(valeur) => {
+                        setAccepte(valeur);
+                        setOublis(0);
+                      }}
+                      erreur={oublis > 0 ? t('tunnel.accepterErreur') : undefined}
+                    />
+                  </AMontrer>
                 </Carte>
               )}
             </>

@@ -1,8 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { anciennete, estPageLoueur, grouper, iconeNotification } from './notifications';
+import {
+  anciennete,
+  estPageLoueur,
+  grouper,
+  iconeNotification,
+  lireDonneesPush,
+} from './notifications';
 
 // 00:30 le 10 à Libreville.
 const MAINTENANT = new Date('2027-01-09T23:30:00Z');
+
+describe('données d’un push', () => {
+  it.each([
+    [
+      { notificationId: 'n1', lien: '/reservations/1' },
+      { id: 'n1', lien: '/reservations/1' },
+    ],
+    [
+      { notificationId: 'n1', lien: null },
+      { id: 'n1', lien: null },
+    ],
+    [{ lien: 'https://ailleurs.test' }, { id: null, lien: null }],
+    [{ lien: '//ailleurs.test' }, { id: null, lien: null }],
+    [undefined, { id: null, lien: null }],
+  ])('%j', (donnees, attendu) => {
+    expect(lireDonneesPush(donnees)).toEqual(attendu);
+  });
+});
 
 describe('notifications', () => {
   it.each([

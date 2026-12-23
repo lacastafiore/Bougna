@@ -28,6 +28,8 @@ import { LitigesService } from './litiges/litiges.service';
 import { EnvoisService } from './notifications/envois.service';
 import { Messager, MessagerSimule } from './notifications/messager';
 import { NotificationsController } from './notifications/notifications.controller';
+import { MessagerExpo } from './notifications/expo-push';
+import { RecusPushService } from './notifications/recus-push.service';
 import { MessagerResend } from './notifications/resend';
 import { WebhookResendController } from './notifications/webhook-resend.controller';
 import { NotificationsService } from './notifications/notifications.service';
@@ -82,12 +84,11 @@ const socle = [
     inject: [ENV, ParametresService],
     useFactory: (env: Env, parametres: ParametresService): Messager => {
       const simule = new MessagerSimule(env);
-      if (!env.RESEND_API_KEY || env.NODE_ENV === 'test') return simule;
-      return new MessagerResend(
-        env,
-        simule,
-        async () => (await parametres.lire())['contact.email'],
-      );
+      if (env.NODE_ENV === 'test') return simule;
+      // Chaque messager passe au suivant ce qu'il n'envoie pas.
+      const push = env.PUSH_ACTIF === 'oui' ? new MessagerExpo(env, simule) : simule;
+      if (!env.RESEND_API_KEY) return push;
+      return new MessagerResend(env, push, async () => (await parametres.lire())['contact.email']);
     },
   },
   PrismaService,
@@ -95,6 +96,7 @@ const socle = [
   LimiteurService,
   StockageService,
   EnvoisService,
+  RecusPushService,
   NotificationsService,
   ChiffrementService,
   { provide: PaymentProvider, useClass: PrestataireMock },

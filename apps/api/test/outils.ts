@@ -8,7 +8,13 @@ import { configurer } from '../src/application';
 import type { ReponseActivation } from '@bougna/shared';
 import { JetonsService } from '../src/auth/jetons.service';
 import { EnvoisService } from '../src/notifications/envois.service';
-import { EchecDefinitif, type Message, Messager } from '../src/notifications/messager';
+import {
+  EchecDefinitif,
+  type EtatRecu,
+  type Message,
+  Messager,
+  TelephoneInconnu,
+} from '../src/notifications/messager';
 import { codeTotp } from '../src/domaine/totp';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { StockageService } from '../src/stockage/stockage.service';
@@ -22,10 +28,18 @@ export class MessagerTest extends Messager {
   readonly enPanne = new Set<string>();
   /** Destinataires refusés pour de bon par le prestataire. */
   readonly refuses = new Set<string>();
-  async envoyer(message: Message): Promise<void> {
+  /** Téléphones sans l'application : connus dès l'envoi, ou plus tard par leur reçu. */
+  readonly desinstalles = new Set<string>();
+  readonly recusPush = new Map<string, EtatRecu>();
+  async envoyer(message: Message): Promise<string | void> {
     if (this.enPanne.has(message.destinataire)) throw new Error('Prestataire indisponible');
     if (this.refuses.has(message.destinataire)) throw new EchecDefinitif('Adresse invalide');
+    if (this.desinstalles.has(message.destinataire)) throw new TelephoneInconnu('Désinstallée');
     this.messages.push(message);
+    if (message.canal === 'PUSH') return `recu-${message.destinataire}`;
+  }
+  override async lireRecus(ids: string[]): Promise<Map<string, EtatRecu>> {
+    return new Map([...this.recusPush].filter(([id]) => ids.includes(id)));
   }
   /** Dernier code reçu par email. */
   code(email: string): string {
