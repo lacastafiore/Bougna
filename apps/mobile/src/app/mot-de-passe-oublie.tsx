@@ -49,10 +49,10 @@ export default function MotDePasseOublie() {
     if (corps && !changement.isPending) changement.mutate(corps);
   };
   return (
-    <Ecran titre={t('oubli.titre')} retour="/connexion" largeur={420}>
+    <Ecran titre={t('oubli.titre')} retour="/connexion" largeur={420} centre>
       {telephone === undefined ? (
         <>
-          <Texte>{t(`oubli.intro.${canal}`)}</Texte>
+          <Texte style={{ textAlign: 'center' }}>{t(`oubli.intro.${canal}`)}</Texte>
           <Champ
             libelle={t('inscription.telephone')}
             value={valeurs.telephone}
@@ -68,7 +68,7 @@ export default function MotDePasseOublie() {
         </>
       ) : (
         <>
-          <Texte>{t(`oubli.envoye.${canal}`, { telephone })}</Texte>
+          <Texte style={{ textAlign: 'center' }}>{t(`oubli.envoye.${canal}`, { telephone })}</Texte>
           <ChampCode
             valeur={valeurs.code}
             erreur={erreurs.code}

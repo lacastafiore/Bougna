@@ -43,8 +43,10 @@ export default function Verification() {
     if (corps && !verification.isPending) verification.mutate(corps);
   };
   return (
-    <Ecran titre={t('verification.titre')} retour="/inscription" largeur={420}>
-      <Texte>{t(`verification.intro.${canal}`, { destination })}</Texte>
+    <Ecran titre={t('verification.titre')} retour="/inscription" largeur={420} centre>
+      <Texte style={{ textAlign: 'center' }}>
+        {t(`verification.intro.${canal}`, { destination })}
+      </Texte>
       <ChampCode
         valeur={formulaire.valeurs.code}
         erreur={formulaire.erreurs.code}
