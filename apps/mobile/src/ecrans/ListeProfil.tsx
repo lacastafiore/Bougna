@@ -8,6 +8,7 @@ import { useNonLues } from '@/api/notifications';
 import { useAjouterRole, useMoi } from '@/api/requetes';
 import { choisirEspace, fermerSession, useSession } from '@/api/session';
 import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
+import { Bouton } from '@/composants/Bouton';
 import { EtatErreur, Squelette } from '@/composants/Etats';
 import { GroupeReglages, LigneReglage } from '@/composants/Reglages';
 import { Texte } from '@/composants/Texte';
@@ -65,7 +66,14 @@ export function ListeProfil() {
         </Texte>
       </View>
       {moi.emailRefuse && (
-        <Bandeau ton="attention">{t('profil.emailRefuse', { email: moi.email })}</Bandeau>
+        <View style={{ gap: espaces.s }}>
+          <Bandeau ton="attention">{t('profil.emailRefuse', { email: moi.email })}</Bandeau>
+          <Bouton
+            genre="secondaire"
+            titre={t('email.modifier')}
+            onPress={() => router.navigate('/profil/email')}
+          />
+        </View>
       )}
       <GroupeReglages titre={t('profil.compte')}>
         <LigneReglage
@@ -79,6 +87,20 @@ export function ListeProfil() {
           titre={t('notifications.titre')}
           aide={nonLues > 0 ? t('notifications.nonLues', { count: nonLues }) : undefined}
           {...ouvrir('/notifications')}
+        />
+        <LigneReglage
+          icone="filtres"
+          titre={t('preferences.titre')}
+          aide={t(
+            moi.preferences.push
+              ? moi.preferences.emails
+                ? 'preferences.tout'
+                : 'preferences.pushSeul'
+              : moi.preferences.emails
+                ? 'preferences.emailsSeuls'
+                : 'preferences.essentiel',
+          )}
+          {...ouvrir('/profil/preferences')}
         />
         {espace === 'client' ? (
           <LigneReglage

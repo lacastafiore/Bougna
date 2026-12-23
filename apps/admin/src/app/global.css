@@ -866,3 +866,31 @@ small {
     gap: 10px;
   }
 }
+
+/* Modèles de messages : textes, mots à insérer et aperçu. */
+.page-liste.modeles .ligne-texte {
+  flex-basis: 260px;
+}
+.dialogue:has(#contenu, .apercu-email) {
+  width: min(680px, calc(100vw - 32px));
+}
+.variables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.apercu-email {
+  width: 100%;
+  height: min(480px, 55vh);
+  border: 1px solid var(--trait);
+  border-radius: 12px;
+}
+.apercu-push {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--trait);
+  border-radius: 16px;
+  background: var(--papier);
+}

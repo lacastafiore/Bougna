@@ -1,4 +1,12 @@
-import type { AjoutAgent, ModificationAgent, ReponseAgent, ReponseParametre } from '@bougna/shared';
+import type {
+  AjoutAgent,
+  Modele,
+  ModificationAgent,
+  ReponseAgent,
+  ReponseApercu,
+  ReponseModele,
+  ReponseParametre,
+} from '@bougna/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, clientRequetes } from './index';
 
@@ -17,6 +25,32 @@ export function useEnregistrerParametre(cle: string) {
         corps: { valeur },
       }),
     onSuccess: () => clientRequetes.invalidateQueries({ queryKey: ['parametres'] }),
+  });
+}
+
+export function useModeles() {
+  return useQuery({
+    queryKey: ['modeles'],
+    queryFn: () => api.appeler<ReponseModele[]>('/admin/message-templates'),
+  });
+}
+
+const cheminModele = ({ evenement, canal }: ReponseModele) =>
+  `/admin/message-templates/${evenement}/${canal}`;
+
+/** Le message tel qu'il partirait. Rien n'est enregistré ni envoyé. */
+export function useApercuModele(modele: ReponseModele) {
+  return useMutation({
+    mutationFn: (corps: Modele) =>
+      api.appeler<ReponseApercu>(`${cheminModele(modele)}/preview`, { methode: 'POST', corps }),
+  });
+}
+
+export function useEnregistrerModele(modele: ReponseModele) {
+  return useMutation({
+    mutationFn: (corps: Modele) =>
+      api.appeler<ReponseModele>(cheminModele(modele), { methode: 'PATCH', corps }),
+    onSuccess: () => clientRequetes.invalidateQueries({ queryKey: ['modeles'] }),
   });
 }
 

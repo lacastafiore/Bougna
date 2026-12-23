@@ -115,7 +115,11 @@ export class ModerationService {
       await changerStatutAnnonce(tx, annonce, StatutAnnonce.PUBLIEE, { auteurId: agent.id });
       await this.tracer(tx, id, 'ANNONCE_PUBLIEE', agent);
     });
-    await this.notifier(annonce, 'ANNONCE_PUBLIEE');
+    await this.notifications.notifier(
+      annonce.loueurId,
+      'ANNONCE_PUBLIEE',
+      variablesAnnonce(annonce),
+    );
   }
 
   async refuser(id: string, motif: string, agent: Agent): Promise<void> {
@@ -127,7 +131,10 @@ export class ModerationService {
       });
       await this.tracer(tx, id, 'ANNONCE_REFUSEE', agent, motif);
     });
-    await this.notifier(annonce, 'ANNONCE_REFUSEE', { motif });
+    await this.notifications.notifier(annonce.loueurId, 'ANNONCE_REFUSEE', {
+      ...variablesAnnonce(annonce),
+      motif,
+    });
   }
 
   /** Vaut aussi pour une annonce en pause : le loueur ne pourra plus la republier. */
@@ -143,7 +150,10 @@ export class ModerationService {
       });
       await this.tracer(tx, id, 'ANNONCE_SUSPENDUE', agent, motif);
     });
-    await this.notifier(annonce, 'ANNONCE_SUSPENDUE', { motif });
+    await this.notifications.notifier(annonce.loueurId, 'ANNONCE_SUSPENDUE', {
+      ...variablesAnnonce(annonce),
+      motif,
+    });
   }
 
   /** Lève une suspension décidée par Bougna, jamais la pause du loueur. */
@@ -159,7 +169,11 @@ export class ModerationService {
       });
       await this.tracer(tx, id, 'ANNONCE_RETABLIE', agent, motif);
     });
-    await this.notifier(annonce, 'ANNONCE_RETABLIE');
+    await this.notifications.notifier(
+      annonce.loueurId,
+      'ANNONCE_RETABLIE',
+      variablesAnnonce(annonce),
+    );
   }
 
   /**
@@ -180,7 +194,11 @@ export class ModerationService {
         await changerStatutAnnonce(tx, annonce, StatutAnnonce.PUBLIEE, { auteurId: agent.id });
       }
     });
-    await this.notifier(annonce, 'DOCUMENT_VEHICULE_VALIDE');
+    await this.notifications.notifier(
+      annonce.loueurId,
+      'DOCUMENT_VEHICULE_VALIDE',
+      variablesAnnonce(annonce),
+    );
   }
 
   /** Aussi pendant la modération, pour indiquer au loueur quel document corriger. */
@@ -197,7 +215,10 @@ export class ModerationService {
       const document = this.trouverDocument(annonce, documentId);
       await this.documents.decider(tx, document, StatutDocument.REJETE, agent, motif);
     });
-    await this.notifier(annonce, 'DOCUMENT_VEHICULE_REJETE', { motif });
+    await this.notifications.notifier(annonce.loueurId, 'DOCUMENT_VEHICULE_REJETE', {
+      ...variablesAnnonce(annonce),
+      motif,
+    });
   }
 
   /** Verrouille l'annonce : une décision et une action du loueur ne se croisent pas. */
@@ -270,16 +291,10 @@ export class ModerationService {
       ip: agent.ip,
     });
   }
-
-  private notifier(
-    annonce: Annonce,
-    evenement: Parameters<NotificationsService['notifier']>[1],
-    variables: Record<string, string> = {},
-  ): Promise<void> {
-    return this.notifications.notifier(annonce.loueurId, evenement, {
-      vehicule_id: annonce.id,
-      vehicule: nomVehicule(annonce),
-      ...variables,
-    });
-  }
 }
+
+/** L'identifiant sert au lien de la notification. */
+const variablesAnnonce = (annonce: Annonce) => ({
+  vehicule_id: annonce.id,
+  vehicule: nomVehicule(annonce),
+});

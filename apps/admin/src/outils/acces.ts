@@ -9,6 +9,7 @@ export interface EcranAdmin {
     | 'litiges'
     | 'marques'
     | 'agents'
+    | 'messages'
     | 'parametres';
   chemin: string;
   roles: readonly Role[];
@@ -28,6 +29,7 @@ export const ECRANS: readonly EcranAdmin[] = [
   // Les référentiels relèvent de l'administrateur seul (section 13).
   { cle: 'marques', chemin: '/marques', roles: [Role.ADMIN] },
   { cle: 'agents', chemin: '/agents', roles: [Role.ADMIN] },
+  { cle: 'messages', chemin: '/messages', roles: [Role.ADMIN] },
   { cle: 'parametres', chemin: '/parametres', roles: [Role.ADMIN] },
 ];
 

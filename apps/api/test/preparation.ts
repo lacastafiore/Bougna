@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { TestProject } from 'vitest/node';
-import { modelesNotification } from '../prisma/modeles';
+import { modelesNotification } from '../src/notifications/modeles';
 import { parametres } from '../prisma/parametres';
 import { PrismaClient } from '../src/generated/prisma/client';
 

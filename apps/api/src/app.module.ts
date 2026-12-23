@@ -3,6 +3,8 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AuthController } from './auth/auth.controller';
+import { EmailController } from './auth/email.controller';
+import { EmailService } from './auth/email.service';
 import { AuthService } from './auth/auth.service';
 import {
   AgentsDoubleAuthentificationController,
@@ -27,6 +29,8 @@ import { AvertissementsService } from './litiges/avertissements.service';
 import { LitigesService } from './litiges/litiges.service';
 import { EnvoisService } from './notifications/envois.service';
 import { Messager, MessagerSimule } from './notifications/messager';
+import { ModelesController } from './notifications/modeles.controller';
+import { ModelesService } from './notifications/modeles.service';
 import { NotificationsController } from './notifications/notifications.controller';
 import { MessagerExpo } from './notifications/expo-push';
 import { RecusPushService } from './notifications/recus-push.service';
@@ -127,12 +131,14 @@ class UtilisateursModule {}
   ],
   controllers: [
     AuthController,
+    EmailController,
     DoubleAuthentificationController,
     AgentsDoubleAuthentificationController,
   ],
   providers: [
     AuthService,
     DoubleAuthentificationService,
+    EmailService,
     JetonsService,
     OtpService,
     ReponseSessionService,
@@ -201,6 +207,9 @@ class ReservationsModule {}
 })
 class LitigesModule {}
 
+@Module({ controllers: [ModelesController], providers: [ModelesService] })
+class ModelesModule {}
+
 @Module({
   imports: [AuthModule],
   controllers: [SuppressionController],
@@ -220,6 +229,7 @@ class SuppressionModule {}
     VersementsModule,
     ReservationsModule,
     LitigesModule,
+    ModelesModule,
     SuppressionModule,
   ],
   controllers: [

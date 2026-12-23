@@ -6,7 +6,6 @@ import { historiserStatut, tracerAlerte, verrouillerUtilisateur } from '../commu
 import { controlerEcheance } from '../domaine/eligibilite';
 import { ecartEnJours, jourLocal } from '../domaine/temps';
 import { TRANSITIONS_KYC, verifierTransition } from '../domaine/transitions';
-import type { Evenement } from '../notifications/notifications.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -61,46 +60,48 @@ export class EcheancesService {
     utilisateurId: string,
     aujourdhui: string,
   ): Promise<void> {
-    const evenement = await this.prisma.$transaction(async (tx): Promise<Evenement | null> => {
-      await verrouillerUtilisateur(tx, utilisateurId);
-      // Condition relue sous verrou : le document a pu être remplacé, ou traité
-      // par une autre instance de l'API.
-      const { count } = await tx.documentKyc.updateMany({
-        where: {
-          id: documentId,
-          statut: StatutDocument.VALIDE,
-          deletedAt: null,
-          dateExpiration: { lt: depuisJour(aujourdhui) },
-        },
-        data: { statut: StatutDocument.EXPIRE },
-      });
-      if (count === 0) return null;
-      await historiserStatut(tx, {
-        entite: 'DOCUMENT_KYC',
-        entiteId: documentId,
-        ancienStatut: StatutDocument.VALIDE,
-        nouveauStatut: StatutDocument.EXPIRE,
-      });
+    const evenement = await this.prisma.$transaction(
+      async (tx): Promise<'IDENTITE_EXPIREE' | null> => {
+        await verrouillerUtilisateur(tx, utilisateurId);
+        // Condition relue sous verrou : le document a pu être remplacé, ou traité
+        // par une autre instance de l'API.
+        const { count } = await tx.documentKyc.updateMany({
+          where: {
+            id: documentId,
+            statut: StatutDocument.VALIDE,
+            deletedAt: null,
+            dateExpiration: { lt: depuisJour(aujourdhui) },
+          },
+          data: { statut: StatutDocument.EXPIRE },
+        });
+        if (count === 0) return null;
+        await historiserStatut(tx, {
+          entite: 'DOCUMENT_KYC',
+          entiteId: documentId,
+          ancienStatut: StatutDocument.VALIDE,
+          nouveauStatut: StatutDocument.EXPIRE,
+        });
 
-      const { statutKyc } = await tx.utilisateur.findUniqueOrThrow({
-        where: { id: utilisateurId },
-      });
-      if (statutKyc !== StatutKyc.VALIDE) return null;
-      verifierTransition(TRANSITIONS_KYC, statutKyc, StatutKyc.SUSPENDU);
-      await tx.utilisateur.update({
-        where: { id: utilisateurId },
-        data: { statutKyc: StatutKyc.SUSPENDU },
-      });
-      await historiserStatut(tx, {
-        entite: 'UTILISATEUR_KYC',
-        entiteId: utilisateurId,
-        ancienStatut: statutKyc,
-        nouveauStatut: StatutKyc.SUSPENDU,
-        commentaire: "Pièce d'identité expirée",
-      });
-      return 'IDENTITE_EXPIREE';
-    });
-    if (evenement) await this.notifications.notifier(utilisateurId, evenement);
+        const { statutKyc } = await tx.utilisateur.findUniqueOrThrow({
+          where: { id: utilisateurId },
+        });
+        if (statutKyc !== StatutKyc.VALIDE) return null;
+        verifierTransition(TRANSITIONS_KYC, statutKyc, StatutKyc.SUSPENDU);
+        await tx.utilisateur.update({
+          where: { id: utilisateurId },
+          data: { statutKyc: StatutKyc.SUSPENDU },
+        });
+        await historiserStatut(tx, {
+          entite: 'UTILISATEUR_KYC',
+          entiteId: utilisateurId,
+          ancienStatut: statutKyc,
+          nouveauStatut: StatutKyc.SUSPENDU,
+          commentaire: "Pièce d'identité expirée",
+        });
+        return 'IDENTITE_EXPIREE';
+      },
+    );
+    if (evenement) await this.notifications.notifier(utilisateurId, evenement, {});
   }
 
   private async alerter(documentId: string, utilisateurId: string, jours: number): Promise<void> {

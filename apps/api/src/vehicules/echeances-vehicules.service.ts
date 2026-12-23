@@ -109,7 +109,12 @@ export class EcheancesVehiculesService {
       });
       return true;
     });
-    if (suspendue) await this.notifier(document, 'DOCUMENT_VEHICULE_EXPIRE');
+    if (suspendue)
+      await this.notifications.notifier(
+        vehicule.loueurId,
+        'DOCUMENT_VEHICULE_EXPIRE',
+        variablesDocument(document),
+      );
   }
 
   private async alerter(document: DocumentSuivi, jours: number): Promise<void> {
@@ -127,20 +132,17 @@ export class EcheancesVehiculesService {
       return renouvellement === 0 && (await tracerAlerte(tx, id, jours));
     });
     if (aEnvoyer) {
-      await this.notifier(document, 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE', { jours: String(jours) });
+      await this.notifications.notifier(vehicule.loueurId, 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE', {
+        ...variablesDocument(document),
+        jours: String(jours),
+      });
     }
   }
-
-  private notifier(
-    { type, vehicule }: DocumentSuivi,
-    evenement: Parameters<NotificationsService['notifier']>[1],
-    variables: Record<string, string> = {},
-  ): Promise<void> {
-    return this.notifications.notifier(vehicule.loueurId, evenement, {
-      vehicule_id: vehicule.id,
-      vehicule: nomVehicule(vehicule),
-      document: LIBELLES[type] ?? 'un document',
-      ...variables,
-    });
-  }
 }
+
+/** L'identifiant sert au lien de la notification. */
+const variablesDocument = ({ type, vehicule }: DocumentSuivi) => ({
+  vehicule_id: vehicule.id,
+  vehicule: nomVehicule(vehicule),
+  document: LIBELLES[type] ?? 'un document',
+});

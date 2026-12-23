@@ -64,6 +64,21 @@ export const schemaModificationProfil = z
     error: 'Aucune modification demandée',
   });
 
+/** Un canal absent ne change pas. Les emails obligatoires partent toujours. */
+export const schemaPreferencesNotification = z
+  .strictObject({ push: z.boolean(), emails: z.boolean() })
+  .partial()
+  .refine((choix) => Object.values(choix).some((valeur) => valeur !== undefined), {
+    error: 'Aucune modification demandée',
+  });
+
+/** Le code part à la nouvelle adresse ; le mot de passe protège une session volée. */
+export const schemaChangementEmail = z.object({
+  email: schemaEmail,
+  motDePasse: z.string().min(1, 'Le mot de passe est obligatoire').max(128),
+});
+export const schemaConfirmationEmail = z.object({ email: schemaEmail, code: schemaCodeOtp });
+
 /** Rôles du back-office (arbitrage ÉTAPE 0). */
 export const ROLES_AGENT = [Role.ADMIN, Role.MODERATEUR, Role.FINANCE] as const;
 export type RoleAgent = (typeof ROLES_AGENT)[number];
@@ -191,6 +206,9 @@ export type ReinitialisationMotDePasse = z.output<typeof schemaReinitialisationM
 export type Rafraichissement = z.output<typeof schemaRafraichissement>;
 export type AjoutRole = z.output<typeof schemaAjoutRole>;
 export type ModificationProfil = z.output<typeof schemaModificationProfil>;
+export type PreferencesNotification = z.output<typeof schemaPreferencesNotification>;
+export type ChangementEmail = z.output<typeof schemaChangementEmail>;
+export type ConfirmationEmail = z.output<typeof schemaConfirmationEmail>;
 export type SuppressionCompte = z.output<typeof schemaSuppressionCompte>;
 export type RetraitAppareil = z.output<typeof schemaRetraitAppareil>;
 export type AppareilSaisi = z.output<typeof schemaAppareil>;

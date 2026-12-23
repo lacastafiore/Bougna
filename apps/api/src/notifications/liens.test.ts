@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { modelesNotification } from '../../prisma/modeles';
+import { modelesNotification } from './modeles';
 import { lienNotification } from './liens';
-import type { Evenement } from './notifications.service';
+import type { Evenement } from './evenements';
 
 describe('lienNotification', () => {
   const ids = { reservation_id: 'r1', vehicule_id: 'v1' };
@@ -21,7 +21,7 @@ describe('lienNotification', () => {
 
   it("n'invente pas de lien sans identifiant, et connaît tous les modèles", () => {
     for (const { evenement } of modelesNotification) {
-      expect(lienNotification(evenement as Evenement, ids)).not.toBeUndefined();
+      expect(lienNotification(evenement, ids)).not.toBeUndefined();
     }
     for (const evenement of ['RAPPEL_RETOUR', 'LITIGE_CLOS', 'ANNONCE_PUBLIEE'] as const) {
       expect(lienNotification(evenement, {})).toBeNull();

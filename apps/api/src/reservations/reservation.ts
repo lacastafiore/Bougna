@@ -145,7 +145,7 @@ export function variablesReservation(reservation: {
   dateDebut: Date;
   dateFin: Date;
   vehicule: { marque: string; modele: string };
-}): Record<string, string> {
+}) {
   return {
     reservation_id: reservation.id,
     reference: reservation.reference,

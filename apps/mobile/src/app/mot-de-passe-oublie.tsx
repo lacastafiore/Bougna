@@ -10,7 +10,7 @@ import { Bouton } from '@/composants/Bouton';
 import { Champ } from '@/composants/Champ';
 import { ChampCode } from '@/composants/ChampCode';
 import { Ecran } from '@/composants/Ecran';
-import { RenvoiCode } from '@/composants/RenvoiCode';
+import { demanderCode, RenvoiCode } from '@/composants/RenvoiCode';
 import { Texte } from '@/composants/Texte';
 import { useFormulaire } from '@/outils/formulaire';
 import { annoncer } from '@/outils/memoire';
@@ -86,7 +86,7 @@ export default function MotDePasseOublie() {
           />
           <BandeauErreur erreur={changement.error} />
           <Bouton titre={t('oubli.valider')} onPress={valider} enCours={changement.isPending} />
-          <RenvoiCode route="/auth/password/forgot" telephone={telephone} dejaEnvoye />
+          <RenvoiCode envoyer={() => demanderCode('/auth/password/forgot', telephone)} dejaEnvoye />
         </>
       )}
     </Ecran>

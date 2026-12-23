@@ -224,6 +224,7 @@ export type EntiteHistorisee = (typeof EntiteHistorisee)[keyof typeof EntiteHist
 export const ObjetOtp = {
   INSCRIPTION: 'INSCRIPTION',
   REINITIALISATION_MOT_DE_PASSE: 'REINITIALISATION_MOT_DE_PASSE',
+  CHANGEMENT_EMAIL: 'CHANGEMENT_EMAIL',
 } as const;
 
 export type ObjetOtp = (typeof ObjetOtp)[keyof typeof ObjetOtp];
