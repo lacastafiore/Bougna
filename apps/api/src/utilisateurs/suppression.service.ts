@@ -153,6 +153,7 @@ export class SuppressionService {
         dateNaissance: null,
         datePermis: null,
         photoUrl: null,
+        emailRefuseLe: null,
         ...empreintes,
         deletedAt,
       },

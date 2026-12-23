@@ -17,7 +17,7 @@ const enBase = (id: string) => c.prisma.utilisateur.findUniqueOrThrow({ where: {
 const revenir = async (coordonnees: object) => {
   const saisie = c.inscription(coordonnees);
   const { body } = await c.appeler('post', '/auth/register').send(saisie).expect(201);
-  const code = c.messager.code(saisie.telephone);
+  const code = c.messager.code(saisie.email);
   const session = await c
     .appeler('post', '/auth/otp/verify')
     .send({ inscriptionId: body.inscriptionId, code })

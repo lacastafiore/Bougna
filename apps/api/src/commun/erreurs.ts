@@ -22,5 +22,7 @@ export const conflit = (code: string, message: string, details?: unknown) =>
   new ErreurApi(HttpStatus.CONFLICT, code, message, details);
 export const invalide = (code: string, message: string, details?: unknown) =>
   new ErreurApi(HttpStatus.UNPROCESSABLE_ENTITY, code, message, details);
+export const indisponible = (code: string, message: string) =>
+  new ErreurApi(HttpStatus.SERVICE_UNAVAILABLE, code, message);
 export const tropDeRequetes = (code: string, message: string, attendreSecondes: number) =>
   new ErreurApi(HttpStatus.TOO_MANY_REQUESTS, code, message, { attendreSecondes });

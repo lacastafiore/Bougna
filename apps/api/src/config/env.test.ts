@@ -16,6 +16,8 @@ const PRODUCTION = {
   CHIFFREMENT_SECRET: 'c'.repeat(32),
   PAIEMENT_WEBHOOK_SECRET: 'd'.repeat(32),
   PAIEMENT_SIMULE_AUTORISE: 'oui',
+  CODES_CANAL: 'EMAIL',
+  RESEND_API_KEY: 'cle-de-test',
 };
 
 describe('configuration de production', () => {
@@ -27,6 +29,7 @@ describe('configuration de production', () => {
   });
   it.each([
     ['S3_CHIFFREMENT', 'aucun'],
+    ['RESEND_API_KEY', ''],
     ['JWT_SECRET', 'court'],
     ['JWT_SECRET', 'b'.repeat(32)],
     ['PAIEMENT_SIMULE_AUTORISE', 'non'],

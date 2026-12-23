@@ -51,11 +51,18 @@ export const fr = {
   },
   motDePasse: {
     titre: 'Choisir un mot de passe',
-    intro: 'Nous envoyons un code par SMS au numéro de votre compte.',
+    intro: {
+      EMAIL: 'Saisissez le téléphone de votre compte : nous envoyons un code à son adresse email.',
+      SMS: 'Nous envoyons un code par SMS au numéro de votre compte.',
+    },
     telephone: 'Téléphone',
     recevoir: 'Recevoir le code',
-    envoye: 'Si un compte existe pour {{telephone}}, un code vient d’être envoyé par SMS.',
-    code: 'Code reçu par SMS',
+    envoye: {
+      EMAIL:
+        'Si un compte existe pour {{telephone}}, un code vient d’être envoyé à son adresse email. Regardez aussi dans vos courriers indésirables.',
+      SMS: 'Si un compte existe pour {{telephone}}, un code vient d’être envoyé par SMS.',
+    },
+    code: 'Code reçu',
     nouveau: 'Nouveau mot de passe',
     nouveauAide: '8 caractères au moins.',
     enregistrer: 'Enregistrer le mot de passe',
@@ -453,7 +460,7 @@ export const fr = {
     nonProtege: 'Téléphone pas encore associé',
     ajouter: 'Ajouter un agent',
     ajouterTexte:
-      'L’agent choisit son mot de passe avec un code reçu par SMS. S’il a déjà un compte Bougna, saisissez le même email et le même téléphone : il garde son mot de passe.',
+      'L’agent choisit son mot de passe avec un code envoyé à son adresse email. S’il a déjà un compte Bougna, saisissez le même email et le même téléphone : il garde son mot de passe.',
     prenom: 'Prénom',
     nom: 'Nom',
     email: 'Email',
@@ -489,7 +496,7 @@ export const fr = {
       reservation: 'Réservation et annulation',
       comptes: 'Loueurs, conducteurs et annonces',
       contact: 'Contact et conditions d’utilisation',
-      sms: 'Codes envoyés par SMS',
+      sms: 'Codes d’inscription et de mot de passe',
       autres: 'Autres',
     },
     noms: {

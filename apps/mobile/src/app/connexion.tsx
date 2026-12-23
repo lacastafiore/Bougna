@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { type ComponentRef, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TextInput } from 'react-native';
+import { type TextInput, View } from 'react-native';
 import { api } from '@/api';
 import { ErreurApi } from '@/api/erreurs';
 import { ouvrirSession, useSession } from '@/api/session';
@@ -52,9 +52,13 @@ export default function Connexion() {
   };
   return (
     <Ecran retour="/" largeur={420}>
-      <Logo />
-      <Texte variante="titre">{t('connexion.titre')}</Texte>
-      <Texte>{t('connexion.intro')}</Texte>
+      <View style={{ alignItems: 'center' }}>
+        <Logo />
+      </View>
+      <Texte variante="titre" style={{ textAlign: 'center' }}>
+        {t('connexion.titre')}
+      </Texte>
+      <Texte style={{ textAlign: 'center' }}>{t('connexion.intro')}</Texte>
       <Champ
         libelle={t('connexion.identifiant')}
         value={valeurs.identifiant}

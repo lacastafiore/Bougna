@@ -54,6 +54,7 @@ export class UtilisateursService {
       prenom: u.prenom,
       nom: u.nom,
       email: u.email,
+      emailRefuse: u.emailRefuseLe !== null,
       telephone: u.telephone,
       roles: u.roles.map(({ role }) => role),
       statutKyc: u.statutKyc,

@@ -13,6 +13,7 @@ export function Ecran({
   titre,
   retour,
   largeur = 560,
+  centre = false,
   pied,
   children,
 }: {
@@ -20,6 +21,8 @@ export function Ecran({
   /** Page où revenir quand il n'y a pas d'historique (lien ouvert directement), ou action. */
   retour?: Href | (() => void);
   largeur?: number;
+  /** Titre centré : inscription, connexion et mot de passe. */
+  centre?: boolean;
   /** Barre fixe en bas de l'écran : prix et action principale. */
   pied?: ReactNode;
   children: ReactNode;
@@ -54,9 +57,11 @@ export function Ecran({
                   }}
                 />
               )}
-              <Texte variante="titre" style={{ flex: 1 }}>
+              <Texte variante="titre" style={[styles.titre, centre && styles.centre]}>
                 {titre}
               </Texte>
+              {/* Même largeur que le bouton retour, pour un titre au milieu de la page. */}
+              {centre && retour !== undefined && <View style={styles.contrepoids} />}
             </View>
           )}
           {children}
@@ -74,6 +79,9 @@ const styles = StyleSheet.create({
   contenu: { flexGrow: 1, paddingHorizontal: espaces.l, alignItems: 'center' },
   colonne: { width: '100%', gap: espaces.l },
   entete: { flexDirection: 'row', alignItems: 'center', gap: espaces.m, minHeight: CIBLE_TACTILE },
+  titre: { flex: 1 },
+  centre: { textAlign: 'center' },
+  contrepoids: { width: CIBLE_TACTILE },
   pied: {
     flexDirection: 'row',
     alignItems: 'center',

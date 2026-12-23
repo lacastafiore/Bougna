@@ -28,6 +28,8 @@ import { LitigesService } from './litiges/litiges.service';
 import { EnvoisService } from './notifications/envois.service';
 import { Messager, MessagerSimule } from './notifications/messager';
 import { NotificationsController } from './notifications/notifications.controller';
+import { MessagerResend } from './notifications/resend';
+import { WebhookResendController } from './notifications/webhook-resend.controller';
 import { NotificationsService } from './notifications/notifications.service';
 import { PaiementsController, WebhooksController } from './paiements/paiements.controller';
 import { PaiementsService } from './paiements/paiements.service';
@@ -75,7 +77,19 @@ import { VersementsService } from './versements/versements.service';
 /** Services techniques, disponibles dans tous les modules. */
 const socle = [
   { provide: ENV, useFactory: chargerEnv },
-  { provide: Messager, useClass: MessagerSimule },
+  {
+    provide: Messager,
+    inject: [ENV, ParametresService],
+    useFactory: (env: Env, parametres: ParametresService): Messager => {
+      const simule = new MessagerSimule(env);
+      if (!env.RESEND_API_KEY || env.NODE_ENV === 'test') return simule;
+      return new MessagerResend(
+        env,
+        simule,
+        async () => (await parametres.lire())['contact.email'],
+      );
+    },
+  },
   PrismaService,
   ParametresService,
   LimiteurService,
@@ -206,7 +220,13 @@ class SuppressionModule {}
     LitigesModule,
     SuppressionModule,
   ],
-  controllers: [HealthController, ConfigController, ReglagesController, NotificationsController],
+  controllers: [
+    HealthController,
+    ConfigController,
+    ReglagesController,
+    NotificationsController,
+    WebhookResendController,
+  ],
   providers: [
     { provide: APP_FILTER, useClass: FiltreErreurs },
     // Dans cet ordre : limitation de débit, puis connexion et rôles.

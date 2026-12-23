@@ -227,6 +227,21 @@ small {
 }
 .connexion .carte {
   padding: 28px;
+  justify-items: center;
+}
+.connexion .carte > * {
+  max-width: 100%;
+}
+.connexion form,
+.connexion .etape {
+  width: 100%;
+}
+.connexion h1,
+.connexion p {
+  text-align: center;
+}
+.connexion .champ p {
+  text-align: start;
 }
 .etape {
   display: grid;

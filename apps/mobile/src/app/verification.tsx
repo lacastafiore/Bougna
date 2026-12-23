@@ -37,14 +37,16 @@ export default function Verification() {
   // Page rechargée : se connecter permet de reprendre l'inscription.
   if (!enCours) return <Redirect href="/connexion" />;
 
-  const { inscriptionId, telephone } = enCours;
+  const { inscriptionId, telephone, canal, destination } = enCours;
   const envoyer = (code: string) => {
     const corps = formulaire.valider(schemaVerificationOtp, { inscriptionId, code });
     if (corps && !verification.isPending) verification.mutate(corps);
   };
   return (
-    <Ecran titre={t('verification.titre')} retour="/inscription" largeur={420}>
-      <Texte>{t('verification.intro', { telephone })}</Texte>
+    <Ecran titre={t('verification.titre')} retour="/inscription" largeur={420} centre>
+      <Texte style={{ textAlign: 'center' }}>
+        {t(`verification.intro.${canal}`, { destination })}
+      </Texte>
       <ChampCode
         valeur={formulaire.valeurs.code}
         erreur={formulaire.erreurs.code}

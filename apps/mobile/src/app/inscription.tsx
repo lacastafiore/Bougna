@@ -85,13 +85,15 @@ export default function PageInscription() {
     if (corps && !inscription.isPending) inscription.mutate(corps);
   };
   const aides: Partial<Record<string, string>> = {
-    telephone: t('inscription.telephoneAide'),
+    [config.data?.codesCanal === 'SMS' ? 'telephone' : 'email']: t('inscription.codeAide'),
     motDePasse: t('inscription.motDePasseAide'),
   };
   return (
-    <Ecran titre={t('inscription.titre')} retour="/connexion" largeur={420}>
+    <Ecran titre={t('inscription.titre')} retour="/connexion" largeur={420} centre>
       <View style={{ gap: espaces.s }} accessibilityRole="radiogroup">
-        <Texte variante="etiquette">{t('inscription.profil')}</Texte>
+        <Texte variante="etiquette" style={{ textAlign: 'center' }}>
+          {t('inscription.profil')}
+        </Texte>
         <View style={styles.profils}>
           {(['CLIENT', 'LOUEUR'] as const).map((profil) => {
             const choisi = valeurs.profil === profil;
@@ -115,7 +117,9 @@ export default function PageInscription() {
             );
           })}
         </View>
-        <Texte variante="petit">{t('inscription.profilAide')}</Texte>
+        <Texte variante="petit" style={{ textAlign: 'center' }}>
+          {t('inscription.profilAide')}
+        </Texte>
       </View>
       {CHAMPS.map(([champ, reglages]) => (
         <Champ

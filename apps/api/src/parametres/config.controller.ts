@@ -1,14 +1,18 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Inject } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { type ReponseConfig, schemaReponseConfig } from '@bougna/shared';
 import { Public } from '../auth/gardes';
 import { ApiReponse } from '../commun/zod';
+import { ENV, type Env } from '../config/env';
 import { ParametresService } from './parametres.service';
 
 @ApiTags('configuration')
 @Controller('config')
 export class ConfigController {
-  constructor(private readonly parametres: ParametresService) {}
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    private readonly parametres: ParametresService,
+  ) {}
 
   /** Valeurs dont les applications ont besoin avant toute connexion. */
   @Get()
@@ -19,6 +23,7 @@ export class ConfigController {
     return {
       cguVersion: parametres['cgu.version'],
       documentTailleMaxMo: parametres['document.taille_max_mo'],
+      codesCanal: this.env.CODES_CANAL,
       otpDelaiRenvoiSecondes: parametres['otp.delai_renvoi_secondes'],
       rechercheRayonKm: parametres['recherche.rayon_km'],
       dureeMinHeures: parametres['reservation.duree_min_heures'],

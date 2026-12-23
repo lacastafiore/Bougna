@@ -110,7 +110,7 @@ export async function attribuerRoles(
 
 /**
  * Comptes du back-office (section 13). L'agent choisit lui-même son mot de passe
- * avec un code reçu par SMS : personne d'autre ne le connaît.
+ * avec un code reçu par email : personne d'autre ne le connaît.
  */
 @Injectable()
 export class AgentsService {
