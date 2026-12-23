@@ -141,6 +141,7 @@ describe('validation KYC (US-ADM-01)', () => {
       ['KYC_VALIDE', moderateur.id],
       ['KYC_CONSULTE', admin.id],
     ]);
+    await c.envois.terminer();
     const notifications = await c.prisma.notification.findMany({ where: { utilisateurId: id } });
     // Aucun téléphone enregistré : l'échec du push est tracé (US-SYS-03).
     expect(Object.fromEntries(notifications.map((n) => [n.canal, n.statutEnvoi]))).toEqual({
@@ -155,7 +156,7 @@ describe('validation KYC (US-ADM-01)', () => {
     await agir(id, 'reject', { documentId, motif: 'Photo illisible' }).expect(204);
     const { body } = await c.appeler('get', '/me/documents', jeton);
     expect(body[0]).toMatchObject({ statut: 'REJETE', motifRejet: 'Photo illisible' });
-    const recu = c.messager.messages.findLast((m) => m.destinataire === email);
+    const recu = (await c.recus(email)).at(-1);
     expect(recu?.contenu).toContain('Photo illisible');
     await c.deposer(jeton, 'PIECE_IDENTITE').expect(201);
     expect((await moi(jeton)).statutKyc).toBe('EN_ATTENTE');
@@ -211,8 +212,6 @@ describe('validation KYC (US-ADM-01)', () => {
 describe("renouvellement et expiration de la pièce d'identité", () => {
   const dans = (jours: number) => new Date(Date.now() + jours * 24 * 60 * 60 * 1000);
   const controler = () => c.app.get(EcheancesService).controler();
-  const recus = (email: string, texte: string) =>
-    c.messager.messages.filter((m) => m.destinataire === email && m.contenu.includes(texte));
   const deposerNouvelle = async (jeton: string) =>
     (await c.deposer(jeton, 'PIECE_IDENTITE').expect(201)).body.id as string;
 
@@ -243,7 +242,7 @@ describe("renouvellement et expiration de la pièce d'identité", () => {
     const { body } = await c.appeler('get', '/me/documents', jeton).expect(200);
     expect(body.map((d: { id: string }) => d.id)).toEqual([acceptee]);
     expect(acceptee).not.toBe(documentId);
-    expect(recus(email, 'nouvelle pièce')).toHaveLength(1);
+    expect(await c.recus(email, 'nouvelle pièce')).toHaveLength(1);
   });
 
   it("suspend à l'expiration, puis rétablit avec la nouvelle pièce", async () => {
@@ -252,7 +251,7 @@ describe("renouvellement et expiration de la pièce d'identité", () => {
     await controler();
     await controler();
     expect((await moi(jeton)).statutKyc).toBe('SUSPENDU');
-    expect(recus(email, 'a expiré')).toHaveLength(1);
+    expect(await c.recus(email, 'a expiré')).toHaveLength(1);
     await agir(id, 'reinstate', { motif: 'Erreur' }, admin.jeton).expect(409);
 
     await agir(id, 'approve', { documentId: await deposerNouvelle(jeton) }).expect(204);
@@ -274,8 +273,8 @@ describe("renouvellement et expiration de la pièce d'identité", () => {
     await prevenu.expirerDans(30);
     await enRenouvellement.expirerDans(30);
     await Promise.all([controler(), controler()]);
-    expect(recus(prevenu.email, 'expire dans 30 jours')).toHaveLength(1);
-    expect(recus(enRenouvellement.email, 'expire dans')).toHaveLength(0);
+    expect(await c.recus(prevenu.email, 'expire dans 30 jours')).toHaveLength(1);
+    expect(await c.recus(enRenouvellement.email, 'expire dans')).toHaveLength(0);
     expect((await moi(prevenu.jeton)).statutKyc).toBe('VALIDE');
   });
 });

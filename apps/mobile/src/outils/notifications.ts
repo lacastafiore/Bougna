@@ -1,0 +1,47 @@
+import type { ReponseNotification } from '@bougna/shared';
+import type { NomIcone } from '@/composants/Icone';
+import { ajouterJours, jourLocal } from './dates';
+
+export type Anciennete = 'aujourdhui' | 'semaine' | 'avant';
+
+/** Groupes de la maquette, en jours de Libreville. */
+export function anciennete(date: string, maintenant: Date): Anciennete {
+  const jour = jourLocal(date);
+  const aujourdhui = jourLocal(maintenant);
+  if (jour >= aujourdhui) return 'aujourdhui';
+  return jour > ajouterJours(aujourdhui, -7) ? 'semaine' : 'avant';
+}
+
+/** Indique la première notification de chaque groupe, qui en porte le titre. */
+export function grouper<T extends { id: string; date: string }>(
+  notifications: readonly T[],
+  maintenant: Date,
+): Map<string, Anciennete> {
+  const titres = new Map<string, Anciennete>();
+  let precedent: Anciennete | undefined;
+  for (const { id, date } of notifications) {
+    const groupe = anciennete(date, maintenant);
+    if (groupe !== precedent) titres.set(id, groupe);
+    precedent = groupe;
+  }
+  return titres;
+}
+
+/** Icône selon le sujet : le début du nom de l'événement. */
+export function iconeNotification(evenement: ReponseNotification['evenement']): NomIcone {
+  const icones: [RegExp, NomIcone][] = [
+    [/^RAPPEL/, 'attente'],
+    [/^(KYC|IDENTITE)/, 'identite'],
+    [/^ANNONCE/, 'voiture'],
+    [/^DOCUMENT/, 'document'],
+    [/^LITIGE/, 'message'],
+    [/^(SANCTION|AVERTISSEMENT|ALERTE)/, 'alerte'],
+    [/^(PAIEMENT|VERSEMENT|MOYEN)/, 'revenus'],
+    [/^(ETAT_DES_LIEUX|RETOUR)/, 'valide'],
+  ];
+  return icones.find(([motif]) => motif.test(evenement))?.[1] ?? 'calendrier';
+}
+
+/** Pages du loueur : l'application change d'espace avant de les ouvrir. */
+export const estPageLoueur = (lien: string): boolean =>
+  /^\/(annonces|revenus|profil\/identite)(\/|$)/.test(lien);

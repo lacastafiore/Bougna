@@ -7,6 +7,7 @@ import { AppModule } from '../src/app.module';
 import { configurer } from '../src/application';
 import type { ReponseActivation } from '@bougna/shared';
 import { JetonsService } from '../src/auth/jetons.service';
+import { EnvoisService } from '../src/notifications/envois.service';
 import { type Message, Messager } from '../src/notifications/messager';
 import { codeTotp } from '../src/domaine/totp';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -17,7 +18,10 @@ export const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 
 export class MessagerTest extends Messager {
   readonly messages: Message[] = [];
+  /** Destinataires pour lesquels le prestataire est en panne. */
+  readonly enPanne = new Set<string>();
   async envoyer(message: Message): Promise<void> {
+    if (this.enPanne.has(message.destinataire)) throw new Error('Prestataire indisponible');
     this.messages.push(message);
   }
   /** Dernier code reçu par SMS. */
@@ -72,6 +76,15 @@ export async function demarrer() {
   configurer(app);
   await app.init();
   const prisma = app.get(PrismaService);
+  const envois = app.get(EnvoisService);
+
+  /** Messages reçus par une adresse, une fois les envois en arrière-plan terminés. */
+  const recus = async (destinataire: string, texte = '') => {
+    await envois.terminer();
+    return messager.messages.filter(
+      (m) => m.destinataire === destinataire && m.contenu.includes(texte),
+    );
+  };
 
   const appeler = (
     methode: 'get' | 'post' | 'patch' | 'delete',
@@ -145,6 +158,8 @@ export async function demarrer() {
     app,
     prisma,
     messager,
+    envois,
+    recus,
     stockage,
     appeler,
     inscription,

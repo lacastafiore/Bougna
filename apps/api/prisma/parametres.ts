@@ -33,6 +33,18 @@ export const parametres: {
     description: "Rappel au loueur avant l'échéance de sa réponse, 2 h (US-SYS-02)",
   },
   {
+    cle: 'rappel.depart_minutes',
+    valeur: '[1440,120]',
+    type: TypeParametre.JSON,
+    description: 'Rappels avant le départ, au client et au loueur : J-1 et H-2 (section 16)',
+  },
+  {
+    cle: 'rappel.retour_minutes',
+    valeur: '[120]',
+    type: TypeParametre.JSON,
+    description: 'Rappels avant le retour, au client et au loueur : H-2 (section 16)',
+  },
+  {
     cle: 'reservation.tampon_minutes',
     valeur: '120',
     type: TypeParametre.ENTIER,

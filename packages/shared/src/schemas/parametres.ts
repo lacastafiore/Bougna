@@ -34,6 +34,9 @@ export const schemaParametres = z
     'reservation.duree_min_heures': entierPositif,
     'reservation.duree_max_jours': entierPositif,
     'reservation.tolerance_retour_minutes': entier,
+    /** Minutes avant l'échéance ; une liste vide supprime le rappel. */
+    'rappel.depart_minutes': z.array(entierPositif),
+    'rappel.retour_minutes': z.array(entierPositif),
     'recherche.rayon_km': entierPositif,
     'conducteur.age_min': z.int().min(18).max(99),
     'conducteur.anciennete_permis_ans': entier,

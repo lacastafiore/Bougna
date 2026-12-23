@@ -95,7 +95,7 @@ describe('paiement', () => {
     const { reference } = await c.prisma.reservation.findUniqueOrThrow({
       where: { id: reservationId },
     });
-    const message = c.messager.messages.findLast((m) => m.destinataire === finance.email);
+    const message = (await c.recus(finance.email)).at(-1);
     expect(message?.contenu).toContain(reference);
   });
 
@@ -195,6 +195,63 @@ describe('demande sans réponse', () => {
       { montant: 90_000, statut: 'EFFECTUE' },
     ]);
     expect((await p.evenements(client.id)).at(-1)).toBe('DEMANDE_EXPIREE');
+  });
+});
+
+describe('rappels', () => {
+  const HEURE = 60;
+  const fixer = (id: string, data: object) => c.prisma.reservation.update({ where: { id }, data });
+  /** Réservation confirmée il y a trois jours. */
+  const louerDepuisLongtemps = async () => {
+    const location = await p.louer();
+    await c.prisma.reservationHistorique.updateMany({
+      where: { reservationId: location.id },
+      data: { date: ilYA(72 * HEURE) },
+    });
+    return location;
+  };
+  const rappels = async ({ id }: { id: string }) =>
+    (await p.evenements(id)).filter((evenement) => evenement.startsWith('RAPPEL'));
+
+  it('prévient les deux parties la veille du départ, puis deux heures avant', async () => {
+    const { id, client, loueur } = await louerDepuisLongtemps();
+    await fixer(id, { dateDebut: ilYA(-25 * HEURE) });
+    await p.traitements.executer();
+    expect(await rappels(client)).toEqual([]);
+
+    await fixer(id, { dateDebut: ilYA(-23 * HEURE) });
+    await p.traitements.executer();
+    await p.traitements.executer();
+    expect(await rappels(client)).toEqual(['RAPPEL_DEPART']);
+    expect(await rappels(loueur)).toEqual(['RAPPEL_DEPART_LOUEUR']);
+    expect(await c.recus(client.email, 'commence le')).toHaveLength(1);
+
+    await fixer(id, { dateDebut: ilYA(-1 * HEURE), rappelDepartLe: ilYA(22 * HEURE) });
+    await p.traitements.executer();
+    await p.traitements.executer();
+    expect(await rappels(client)).toEqual(['RAPPEL_DEPART', 'RAPPEL_DEPART']);
+  });
+
+  it("ne rappelle ni une réservation qui vient d'être confirmée, ni une annulée", async () => {
+    const recente = await p.louer();
+    await fixer(recente.id, { dateDebut: ilYA(-1 * HEURE) });
+    const annulee = await louerDepuisLongtemps();
+    await fixer(annulee.id, { dateDebut: ilYA(-1 * HEURE), statut: 'ANNULEE_CLIENT' });
+    await p.traitements.executer();
+    expect(await rappels(recente.client)).toEqual([]);
+    expect(await rappels(annulee.client)).toEqual([]);
+  });
+
+  it('prévient les deux parties deux heures avant le retour', async () => {
+    const location = await p.louer();
+    await p.demarrerLocation(location);
+    await p.traitements.executer();
+    expect(await rappels(location.client)).toEqual([]);
+    await fixer(location.id, { dateFin: ilYA(-1 * HEURE) });
+    await p.traitements.executer();
+    await p.traitements.executer();
+    expect(await rappels(location.client)).toEqual(['RAPPEL_RETOUR']);
+    expect(await rappels(location.loueur)).toEqual(['RAPPEL_RETOUR_LOUEUR']);
   });
 });
 
@@ -437,7 +494,8 @@ describe('versement', () => {
 });
 
 describe('modèles de messages', () => {
-  it('aucun message envoyé ne garde une variable non remplie', () => {
+  it('aucun message envoyé ne garde une variable non remplie', async () => {
+    await c.envois.terminer();
     const oublies = c.messager.messages.filter((m) => /\{\w+\}/.test(m.titre + m.contenu));
     expect(oublies).toEqual([]);
     expect(new Set(modelesNotification.map((m) => `${m.evenement}/${m.canal}`)).size).toBe(

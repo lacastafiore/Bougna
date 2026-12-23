@@ -13,6 +13,7 @@ import { Icone } from '@/composants/Icone';
 import { Logo } from '@/composants/Logo';
 import { Texte } from '@/composants/Texte';
 import { CarteVehicule } from '@/ecrans/CarteVehicule';
+import { Cloche } from '@/ecrans/Cloche';
 import { ChampsRecherche } from '@/ecrans/ChampsRecherche';
 import { Sanctions } from '@/ecrans/Sanctions';
 import type { Criteres } from '@/outils/criteres';
@@ -37,7 +38,12 @@ export default function Accueil() {
   };
   return (
     <Ecran largeur={1120}>
-      {mobile && <Logo />}
+      {mobile && (
+        <View style={[styles.entete, { justifyContent: 'space-between' }]}>
+          <Logo />
+          <Cloche />
+        </View>
+      )}
       <View>
         <Texte>
           {moi ? t('accueil.bonjourPrenom', { prenom: moi.prenom }) : t('accueil.bonjour')}

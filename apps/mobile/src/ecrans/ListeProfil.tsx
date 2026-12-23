@@ -4,6 +4,7 @@ import { type Href, usePathname, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import type { Espace } from '@/api/espace';
+import { useNonLues } from '@/api/notifications';
 import { useAjouterRole, useMoi } from '@/api/requetes';
 import { choisirEspace, fermerSession, useSession } from '@/api/session';
 import { BandeauErreur } from '@/composants/Bandeau';
@@ -22,6 +23,7 @@ export function ListeProfil() {
   const chemin = usePathname();
   const espace = useSession((s) => s.espace);
   const { data: moi, error, refetch } = useMoi();
+  const nonLues = useNonLues();
   const ajout = useAjouterRole();
   const deconnexion = useMutation({ mutationFn: fermerSession });
   if (!moi) {
@@ -68,6 +70,12 @@ export function ListeProfil() {
           titre={t('profil.informations')}
           aide={t('profil.informationsAide')}
           {...ouvrir('/profil/informations')}
+        />
+        <LigneReglage
+          icone="cloche"
+          titre={t('notifications.titre')}
+          aide={nonLues > 0 ? t('notifications.nonLues', { count: nonLues }) : undefined}
+          {...ouvrir('/notifications')}
         />
         {espace === 'client' ? (
           <LigneReglage
