@@ -89,6 +89,9 @@ permet de les vérifier.
 
 ### Nouvelle installation en production
 
+Sur un serveur, tout se fait avec Docker : voir [`infra/production/README.md`](infra/production/README.md).
+Ce qui suit décrit les mêmes étapes sans Docker.
+
 Avec `NODE_ENV=production`, `pnpm db:seed` charge les villes, catégories, équipements et paramètres,
 mais ne crée aucun compte de test. Une fois l'API construite (`pnpm build`) :
 

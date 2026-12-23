@@ -17,6 +17,9 @@ coverage/
 .env.*
 !.env.example
 
+# Sauvegardes de la base en ligne (données personnelles)
+infra/production/sauvegardes/
+
 # Expo natif généré
 apps/mobile/ios/
 apps/mobile/android/

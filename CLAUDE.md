@@ -83,6 +83,7 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - Vehicle brands: the `marque` table, seeded once by its migration (not by the seed, which would bring back a renamed brand), managed at `/admin/brands` by ADMIN only. `vehicule.marque` stays the brand name, with a foreign key on `marque.nom` in `ON UPDATE CASCADE`: renaming a brand fixes its listings. Brands are hidden (`actif`), never deleted; a hidden brand stays valid on the listings that already have it. `marque_nom_minuscule_key` (hand-written) makes names unique regardless of case.
 - Cities and quartiers: `apps/api/prisma/lieux.ts` (sources and rules in its header; never copy from Google Maps), loaded by `pnpm db:seed`, which is replayable. To rename a quartier, add it to `quartiersRenommes` so that its listings keep it; removing a line does not remove it from the database (set `actif` to false). Long lists in the app use `composants/ListeDeroulante.tsx`.
 - Mobile sheets (`composants/Feuille.tsx`): the scroll area gets a computed `maxHeight`. Do not go back to `flexShrink`: on Android it collapsed to zero when the keyboard opened.
+- Production (`infra/production/`, guide in its README): one server, one `Dockerfile` with the targets `preparation` (migrations + seed, runs before each API start), `api`, `admin` (Next standalone, only when `NEXT_SORTIE=standalone`) and `web` (Expo web export served by Caddy, pre-compressed). Caddy is the only public service: `app.`, `api.`, `admin.` and `fichiers.<domaine>`, the last one limited to GET on a precise file. Everything goes through `bougna.sh`; settings and secrets are in `infra/production/.env`, created on the server and git-ignored. A new API variable must also be added to its `docker-compose.yml`. The API reaches storage through `S3_ENDPOINT` and signs links for `S3_ENDPOINT_PUBLIC`. Backups (`sauvegarde.sh`) cover the database and the files, not the `.env`. To try it locally, use the domain `bougna.localhost`, with `RESEND_API_KEY` empty and `CODES_CANAL=SMS` so that nothing is sent.
 - `next.config.ts` takes only `NEXT_PUBLIC_API_URL` from the root `.env`.
 - `pnpm dev:valider` (`apps/api/prisma/valider.ts`) stands in for the back office in development: through the local API, it approves pending identity documents and listings, then sends the payouts due.
 - `pnpm db:demo` (`apps/api/prisma/demo.ts`) publishes 12 vehicles with generated illustrations, owned by `loueur@bougna.test`.
@@ -240,7 +241,13 @@ Ils remplacent les règles du cahier des charges sur les litiges (10.4 et 10.5 :
 - Expéditeur `Bougna <notifications@bougna.co>`. Les réponses arrivent à l'email de contact de Bougna (ADM-05), modifiable à tout moment sans mise à jour.
 - Lot BGN-23 : l'adresse email se change depuis le profil, avec le mot de passe et un code envoyé à la nouvelle adresse ; l'ancienne est prévenue.
 
-À valider par l'utilisateur : la liste exacte des emails obligatoires. Sont facultatifs les rappels, l'état des lieux, le retour confirmé, les messages de l'autre partie dans un litige, et le suivi des annonces, des documents et de la pièce d'identité (sauf une suspension).
+Emails obligatoires (validés le 2026-12-23) : sécurité, argent, réservations, litiges et sanctions. Sont facultatifs les rappels, l'état des lieux, le retour confirmé, les messages de l'autre partie dans un litige, et le suivi des annonces, des documents et de la pièce d'identité (sauf une suspension).
+
+## Arbitrages validés (mise en ligne)
+
+- Hébergement : un VPS avec Docker. Hostinger (Royaume-Uni) pour un mois d'essai, puis OVH VPS-2 à Gravelines dès son retour en stock. Le domaine et la démo restent chez PlanetHoster, dont l'offre The World n'a pas PostGIS.
+- La vitesse vue du Gabon prime dans le choix de l'hébergeur.
+- Le serveur d'essai garde les paiements et les SMS simulés : ni vrais clients, ni vraies pièces d'identité.
 
 ## Références
 

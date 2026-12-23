@@ -61,8 +61,9 @@ export class StockageService {
   }
 
   lienPublic(cle: string): string {
-    const { S3_PUBLIC_URL: base, S3_ENDPOINT, S3_BUCKET_PUBLIC } = this.env;
-    return `${(base ?? `${S3_ENDPOINT}/${S3_BUCKET_PUBLIC}`).replace(/\/$/, '')}/${cle}`;
+    const { S3_PUBLIC_URL: base, S3_ENDPOINT, S3_ENDPOINT_PUBLIC, S3_BUCKET_PUBLIC } = this.env;
+    const stockage = S3_ENDPOINT_PUBLIC ?? S3_ENDPOINT;
+    return `${(base ?? `${stockage}/${S3_BUCKET_PUBLIC}`).replace(/\/$/, '')}/${cle}`;
   }
 
   supprimerPrive(cle: string): Promise<void> {
@@ -83,8 +84,8 @@ export class StockageService {
   }
 
   lienPrive(cle: string): Promise<string> {
-    const { S3_ENDPOINT } = this.env;
-    const adresse = adresseVueDeLAppareil(S3_ENDPOINT);
+    const { S3_ENDPOINT, S3_ENDPOINT_PUBLIC } = this.env;
+    const adresse = S3_ENDPOINT_PUBLIC ?? adresseVueDeLAppareil(S3_ENDPOINT);
     return getSignedUrl(
       adresse === S3_ENDPOINT ? this.s3 : this.ouvrir(adresse),
       new GetObjectCommand({ Bucket: this.env.S3_BUCKET_PRIVE, Key: cle }),

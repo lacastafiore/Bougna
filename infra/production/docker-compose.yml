@@ -1,0 +1,178 @@
+name: bougna-production
+
+# Bougna en ligne, sur un seul serveur. À lancer par ./bougna.sh, qui lit les réglages
+# dans infra/production/.env. Seul « web » est joignable depuis Internet.
+
+x-commun: &commun
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+x-base: &base
+  DATABASE_URL: postgresql://bougna:${POSTGRES_PASSWORD:?}@postgres:5432/bougna?schema=public
+
+services:
+  postgres:
+    <<: *commun
+    image: postgis/postgis:17-3.5
+    command: ['postgres', '-c', 'shared_buffers=512MB', '-c', 'effective_cache_size=2GB']
+    shm_size: 256m
+    mem_limit: 2g
+    environment:
+      POSTGRES_USER: bougna
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: bougna
+      TZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../postgres/init/01-extensions.sql:/docker-entrypoint-initdb.d/20-extensions.sql:ro
+    healthcheck:
+      # Par le réseau : pendant la création de la base, seul l'accès local répond.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U bougna -d bougna']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Compteurs des limites d'appels : rien à conserver.
+  redis:
+    <<: *commun
+    image: redis:7-alpine
+    command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '128mb']
+    mem_limit: 256m
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Photos et documents, en attendant le stockage S3 d'un hébergeur.
+  minio:
+    <<: *commun
+    image: bitnamilegacy/minio:latest
+    mem_limit: 1g
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?}
+      # Chiffre les documents privés sur le disque.
+      MINIO_KMS_SECRET_KEY: bougna:${S3_CLE_CHIFFREMENT:?}
+      MINIO_DEFAULT_BUCKETS: bougna-public:download,bougna-prive
+      MINIO_BROWSER: 'off'
+    volumes:
+      - minio-data:/bitnami/minio/data
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/minio/health/live']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  preparation:
+    <<: *commun
+    restart: 'no'
+    image: bougna/preparation
+    build: { context: ../.., dockerfile: infra/production/Dockerfile, target: preparation }
+    environment: *base
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *commun
+    image: bougna/api
+    build: { context: ../.., dockerfile: infra/production/Dockerfile, target: api }
+    mem_limit: 1500m
+    environment:
+      <<: *base
+      NODE_ENV: production
+      API_PORT: 3000
+      TRUST_PROXY: 1
+      CORS_ORIGINS: https://app.${DOMAINE:?},https://admin.${DOMAINE}
+      APPLICATION_URL: https://app.${DOMAINE}
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_ENDPOINT_PUBLIC: https://fichiers.${DOMAINE}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET_PUBLIC: bougna-public
+      S3_BUCKET_PRIVE: bougna-prive
+      S3_CHIFFREMENT: AES256
+      JWT_SECRET: ${JWT_SECRET:?}
+      OTP_SECRET: ${OTP_SECRET:?}
+      CHIFFREMENT_SECRET: ${CHIFFREMENT_SECRET:?}
+      PAIEMENT_WEBHOOK_SECRET: ${PAIEMENT_WEBHOOK_SECRET:?}
+      PAIEMENT_SIMULE_AUTORISE: ${PAIEMENT_SIMULE_AUTORISE:-non}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
+      EMAIL_EXPEDITEUR: ${EMAIL_EXPEDITEUR:-Bougna <notifications@bougna.co>}
+      CODES_CANAL: ${CODES_CANAL:-EMAIL}
+      PUSH_ACTIF: ${PUSH_ACTIF:-non}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+    depends_on:
+      preparation: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://localhost:3000/api/v1/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  admin:
+    <<: *commun
+    image: bougna/admin
+    build:
+      context: ../..
+      dockerfile: infra/production/Dockerfile
+      target: admin
+      args: { NEXT_PUBLIC_API_URL: 'https://api.${DOMAINE}/api/v1' }
+    mem_limit: 512m
+
+  web:
+    <<: *commun
+    image: bougna/web
+    build:
+      context: ../..
+      dockerfile: infra/production/Dockerfile
+      target: web
+      args: { EXPO_PUBLIC_API_URL: 'https://api.${DOMAINE}/api/v1' }
+    mem_limit: 512m
+    environment:
+      DOMAINE: ${DOMAINE}
+      INDEXATION: ${INDEXATION:-non}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      # Certificats : à conserver, leur nombre est limité par semaine.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api: { condition: service_healthy }
+      admin: { condition: service_started }
+
+  # Chaque nuit à 2 h UTC, et à la demande par ./bougna.sh sauvegarder.
+  sauvegarde:
+    <<: *commun
+    image: postgis/postgis:17-3.5
+    entrypoint: ['bash', '/sauvegarde.sh']
+    command: ['chaque-nuit']
+    environment:
+      PGHOST: postgres
+      PGUSER: bougna
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: bougna
+      JOURS_CONSERVES: ${JOURS_CONSERVES:-14}
+    volumes:
+      - ./sauvegarde.sh:/sauvegarde.sh:ro
+      - ./sauvegardes:/sauvegardes
+      - minio-data:/fichiers
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  postgres-data:
+  minio-data:
+  caddy-data:
+  caddy-config:

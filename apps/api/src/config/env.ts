@@ -38,6 +38,8 @@ const schemaEnv = z
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().min(1),
     S3_ENDPOINT: z.url(),
+    /** Stockage vu des appareils, si l'API le joint par une autre adresse (réseau interne). */
+    S3_ENDPOINT_PUBLIC: facultatif.pipe(z.url().optional()),
     S3_REGION: z.string().default('us-east-1'),
     S3_ACCESS_KEY: z.string().min(1),
     S3_SECRET_KEY: z.string().min(1),
