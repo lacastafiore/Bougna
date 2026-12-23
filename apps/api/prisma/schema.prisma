@@ -229,6 +229,7 @@ enum TypeSanction {
 enum ObjetOtp {
   INSCRIPTION
   REINITIALISATION_MOT_DE_PASSE
+  CHANGEMENT_EMAIL
 }
 
 // ───────────────────────────── Comptes et KYC ─────────────────────────────
@@ -246,6 +247,9 @@ model Utilisateur {
   emailVerifieLe     DateTime? @map("email_verifie_le") @db.Timestamptz
   /// La messagerie refuse nos emails (webhook de Resend) : ne plus y écrire
   emailRefuseLe      DateTime? @map("email_refuse_le") @db.Timestamptz
+  /// Préférences de notification (section 16) ; les emails obligatoires partent toujours
+  acceptePush        Boolean   @default(true) @map("accepte_push")
+  accepteEmails      Boolean   @default(true) @map("accepte_emails")
   motDePasseHash     String    @map("mot_de_passe_hash")
   dateNaissance      DateTime? @map("date_naissance") @db.Date
   /// Date d'obtention du permis (client, 10.6)
@@ -881,6 +885,8 @@ model Notification {
   titre           String
   contenu         String
   lien            String?
+  /// Email à prévenir à la place de celui du compte (ancienne adresse)
+  adresse         String?
   lu              Boolean           @default(false)
   envoyeLe        DateTime?         @map("envoye_le") @db.Timestamptz
   statutEnvoi     StatutEnvoi       @default(EN_ATTENTE) @map("statut_envoi")

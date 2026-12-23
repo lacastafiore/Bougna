@@ -17,7 +17,7 @@ import { penaliteLoueur } from '../domaine/annulation';
 import { ajouterMinutes } from '../domaine/temps';
 import { TRANSITIONS_LITIGE, verifierTransition } from '../domaine/transitions';
 import type { Prisma } from '../generated/prisma/client';
-import type { Evenement, Message } from '../notifications/notifications.service';
+import type { Message } from '../notifications/notifications.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PresentationReservationService } from '../reservations/presentation-reservation.service';
@@ -123,7 +123,11 @@ export class AdminLitigesService {
     await this.traiter(id, agent, async (tx, reservation, litige) => {
       exigerOuvert(litige);
       await tx.litigeMessage.create({ data: { litigeId: id, auteurId: agent.id, texte } });
-      return this.prevenirLesDeux(reservation, 'LITIGE_MESSAGE_BOUGNA');
+      return this.prevenirLesDeux(reservation, (destinataire) => [
+        destinataire,
+        'LITIGE_MESSAGE_BOUGNA',
+        variablesReservation(reservation),
+      ]);
     });
   }
 
@@ -151,7 +155,11 @@ export class AdminLitigesService {
         apres: { statut: StatutLitige.CLOS, issue, conclusion },
         ip: agent.ip,
       });
-      return this.prevenirLesDeux(reservation, 'LITIGE_CLOS', { conclusion });
+      return this.prevenirLesDeux(reservation, (destinataire) => [
+        destinataire,
+        'LITIGE_CLOS',
+        { ...variablesReservation(reservation), conclusion },
+      ]);
     });
   }
 
@@ -202,17 +210,14 @@ export class AdminLitigesService {
         apres: { sanctionId: sanction.id, litigeId: id, type, motif, jours: jours ?? null },
         ip: agent.ip,
       });
-      const evenement: Evenement = {
-        [TypeSanction.AVERTISSEMENT]: 'SANCTION_AVERTISSEMENT' as const,
-        [TypeSanction.SUSPENSION]: 'SANCTION_SUSPENSION' as const,
-        [TypeSanction.EXCLUSION]: 'SANCTION_EXCLUSION' as const,
-      }[type];
-      const variables = {
-        ...variablesReservation(reservation),
-        motif,
-        date: finLe ? formaterInstant(finLe) : '',
-      };
-      if (type !== TypeSanction.AVERTISSEMENT) return [[utilisateurId, evenement, variables]];
+      const variables = { ...variablesReservation(reservation), motif };
+      if (type === TypeSanction.EXCLUSION) {
+        return [[utilisateurId, 'SANCTION_EXCLUSION', variables]];
+      }
+      if (type === TypeSanction.SUSPENSION) {
+        const date = finLe ? formaterInstant(finLe) : '';
+        return [[utilisateurId, 'SANCTION_SUSPENSION', { ...variables, date }]];
+      }
 
       const nombre = await tx.sanction.count({
         where: { utilisateurId, ...AVERTISSEMENTS_EN_COURS },
@@ -223,7 +228,7 @@ export class AdminLitigesService {
         (await this.suspendre(tx, { litigeId: id, utilisateurId, nombre, agent }));
       return [
         ...retraits,
-        [utilisateurId, suspendu ? 'SANCTION_SUSPENSION_AUTO' : evenement, compte],
+        [utilisateurId, suspendu ? 'SANCTION_SUSPENSION_AUTO' : 'SANCTION_AVERTISSEMENT', compte],
       ];
     });
   }
@@ -317,14 +322,9 @@ export class AdminLitigesService {
 
   private prevenirLesDeux(
     reservation: Reservation,
-    evenement: Evenement,
-    ajouts: Record<string, string> = {},
+    composer: (destinataireId: string) => Message,
   ): Message[] {
-    const variables = { ...variablesReservation(reservation), ...ajouts };
-    return [
-      [reservation.clientId, evenement, variables],
-      [reservation.loueurId, evenement, variables],
-    ];
+    return [composer(reservation.clientId), composer(reservation.loueurId)];
   }
 
   /**

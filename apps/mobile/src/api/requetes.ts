@@ -1,6 +1,9 @@
 import type {
   AjoutRole,
+  ChangementEmail,
+  ConfirmationEmail,
   ModificationProfil,
+  PreferencesNotification,
   ReponseConfig,
   ReponseDocument,
   ReponseMoi,
@@ -40,6 +43,28 @@ export function useModifierProfil() {
   return useMutation({
     mutationFn: (corps: ModificationProfil) =>
       api.appeler<ReponseMoi>('/me', { methode: 'PATCH', corps }),
+    onSuccess: (moi) => requetes.setQueryData(CLE_MOI, moi),
+  });
+}
+
+export function useChoisirNotifications() {
+  const requetes = useQueryClient();
+  return useMutation({
+    mutationFn: (corps: PreferencesNotification) =>
+      api.appeler<ReponseMoi>('/me/notification-preferences', { methode: 'PATCH', corps }),
+    onSuccess: (moi) => requetes.setQueryData(CLE_MOI, moi),
+  });
+}
+
+/** Envoie un code à la nouvelle adresse. */
+export const demanderEmail = (corps: ChangementEmail) =>
+  api.appeler('/me/email', { methode: 'POST', corps });
+
+export function useConfirmerEmail() {
+  const requetes = useQueryClient();
+  return useMutation({
+    mutationFn: (corps: ConfirmationEmail) =>
+      api.appeler<ReponseMoi>('/me/email/verify', { methode: 'POST', corps }),
     onSuccess: (moi) => requetes.setQueryData(CLE_MOI, moi),
   });
 }

@@ -8,70 +8,13 @@ import {
 import { introuvable } from '../commun/erreurs';
 import { PrismaService } from '../prisma/prisma.service';
 import { EnvoisService } from './envois.service';
+import type { Evenement, VariablesDe } from './evenements';
 import { lienNotification } from './liens';
 
-export type Evenement =
-  | 'KYC_VALIDE'
-  | 'ETAT_DES_LIEUX_PRET'
-  | 'ETAT_DES_LIEUX_A_CORRIGER'
-  | 'KYC_REJETE'
-  | 'KYC_SUSPENDU'
-  | 'KYC_RETABLI'
-  | 'IDENTITE_RENOUVELEE'
-  | 'IDENTITE_BIENTOT_EXPIREE'
-  | 'IDENTITE_EXPIREE'
-  | 'ANNONCE_PUBLIEE'
-  | 'ANNONCE_REFUSEE'
-  | 'ANNONCE_SUSPENDUE'
-  | 'ANNONCE_RETABLIE'
-  | 'DOCUMENT_VEHICULE_VALIDE'
-  | 'DOCUMENT_VEHICULE_REJETE'
-  | 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE'
-  | 'DOCUMENT_VEHICULE_EXPIRE'
-  | 'NOUVELLE_DEMANDE'
-  | 'RAPPEL_DEMANDE'
-  | 'RAPPEL_DEPART'
-  | 'RAPPEL_DEPART_LOUEUR'
-  | 'RAPPEL_RETOUR'
-  | 'RAPPEL_RETOUR_LOUEUR'
-  | 'RESERVATION_RECUE'
-  | 'RESERVATION_CONFIRMEE'
-  | 'RESERVATION_REFUSEE'
-  | 'RESERVATION_EXPIREE'
-  | 'DEMANDE_EXPIREE'
-  | 'DEMANDE_EXPIREE_LOUEUR'
-  | 'PAIEMENT_REUSSI'
-  | 'PAIEMENT_ECHOUE'
-  | 'PAIEMENT_TARDIF'
-  | 'ANNULATION_ENREGISTREE'
-  | 'ANNULATION_PAR_CLIENT'
-  | 'ANNULATION_PAR_LOUEUR'
-  | 'ANNULATION_PAR_BOUGNA'
-  | 'ANNULATION_PAR_BOUGNA_LOUEUR'
-  | 'AVERTISSEMENT_ANNULATION'
-  | 'VERSEMENT_EFFECTUE'
-  | 'VERSEMENT_ECHOUE'
-  | 'MOYEN_ENCAISSEMENT_MODIFIE'
-  | 'ALERTE_FINANCE'
-  | 'RETOUR_CONFIRME'
-  | 'LITIGE_OUVERT'
-  | 'LITIGE_MESSAGE'
-  | 'LITIGE_MESSAGE_BOUGNA'
-  | 'LITIGE_CLOS'
-  | 'LITIGE_A_TRAITER'
-  | 'SANCTION_AVERTISSEMENT'
-  | 'SANCTION_SUSPENSION'
-  | 'SANCTION_SUSPENSION_AUTO'
-  | 'SANCTION_EXCLUSION'
-  | 'AVERTISSEMENT_RETIRE'
-  | 'SANCTION_LEVEE';
-
 /** Arguments de notifier(), à garder jusqu'à la fin de la transaction. */
-export type Message = [
-  utilisateurId: string,
-  evenement: Evenement,
-  variables: Record<string, string>,
-];
+export type Message = {
+  [E in Evenement]: [utilisateurId: string, evenement: E, variables: VariablesDe<E>];
+}[Evenement];
 
 /** Remplace {variable} ; une variable inconnue reste visible pour être repérée. */
 export function remplirModele(modele: string, variables: Record<string, string>): string {
@@ -92,10 +35,33 @@ export class NotificationsService {
    * en arrière-plan (US-SYS-03). À appeler après la transaction métier : un échec
    * ne doit jamais annuler l'opération.
    */
-  async notifier(
+  notifier<E extends Evenement>(
+    utilisateurId: string,
+    evenement: E,
+    variables: VariablesDe<E>,
+  ): Promise<void> {
+    return this.enregistrer(utilisateurId, evenement, variables);
+  }
+
+  /** Message préparé pendant une transaction, à envoyer une fois celle-ci validée. */
+  transmettre([utilisateurId, evenement, variables]: Message): Promise<void> {
+    return this.enregistrer(utilisateurId, evenement, variables);
+  }
+
+  /** Prévient aussi l'ancienne adresse : c'est elle que lit le vrai titulaire du compte. */
+  prevenirAncienneAdresse(
+    utilisateurId: string,
+    ancienne: string | undefined,
+    variables: VariablesDe<'EMAIL_MODIFIE'>,
+  ): Promise<void> {
+    return this.enregistrer(utilisateurId, 'EMAIL_MODIFIE', variables, ancienne);
+  }
+
+  private async enregistrer(
     utilisateurId: string,
     evenement: Evenement,
-    variables: Record<string, string> = {},
+    variables: { reservation_id?: string; vehicule_id?: string },
+    adresse?: string,
   ): Promise<void> {
     try {
       const utilisateur = await this.prisma.utilisateur.findFirst({
@@ -118,6 +84,7 @@ export class NotificationsService {
           titre: remplirModele(titre, valeurs),
           contenu: remplirModele(contenu, valeurs),
           lien,
+          adresse: canal === CanalNotification.EMAIL ? adresse : undefined,
           prochainEssaiLe: new Date(),
         })),
         select: { id: true },
@@ -138,10 +105,10 @@ export class NotificationsService {
     return this.alerter([Role.ADMIN], 'LITIGE_A_TRAITER', variables);
   }
 
-  private async alerter(
+  private async alerter<E extends Evenement>(
     roles: Role[],
-    evenement: Evenement,
-    variables: Record<string, string>,
+    evenement: E,
+    variables: VariablesDe<E>,
   ): Promise<void> {
     const agents = await this.prisma.utilisateur.findMany({
       where: { deletedAt: null, roles: { some: { role: { in: roles } } } },

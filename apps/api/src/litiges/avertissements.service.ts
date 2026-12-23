@@ -31,7 +31,7 @@ export class AvertissementsService {
           await verrouillerUtilisateur(tx, utilisateurId);
           return retirerAvertissements(tx, utilisateurId, seuil);
         });
-        for (const message of messages) await this.notifications.notifier(...message);
+        for (const message of messages) await this.notifications.transmettre(message);
       } catch (erreur) {
         this.logger.error(`Avertissements de ${utilisateurId} : ${String(erreur)}`);
       }

@@ -24,6 +24,7 @@ import {
   type DepotDocument,
   DOCUMENTS_UTILISATEUR,
   type ModificationProfil,
+  type PreferencesNotification,
   type ReponseDocument,
   type ReponseMoi,
   schemaAjoutRole,
@@ -31,6 +32,7 @@ import {
   schemaRetraitAppareil,
   schemaDepotDocument,
   schemaModificationProfil,
+  schemaPreferencesNotification,
   schemaReponseDocument,
   schemaReponseMoi,
 } from '@bougna/shared';
@@ -68,6 +70,18 @@ export class MoiController {
     @Body(new ValidationZod(schemaModificationProfil)) saisie: ModificationProfil,
   ): Promise<ReponseMoi> {
     return this.utilisateurs.modifier(moi.id, saisie);
+  }
+
+  /** Coupe ou rétablit le push et les emails facultatifs (section 16). */
+  @Patch('notification-preferences')
+  @ApiCorps(schemaPreferencesNotification)
+  @ApiReponse(200, schemaReponseMoi)
+  @ApiErreurs(422)
+  choisirNotifications(
+    @Connecte() moi: UtilisateurConnecte,
+    @Body(new ValidationZod(schemaPreferencesNotification)) saisie: PreferencesNotification,
+  ): Promise<ReponseMoi> {
+    return this.utilisateurs.choisirNotifications(moi.id, saisie);
   }
 
   /** Active le profil client ou loueur sur le compte. */

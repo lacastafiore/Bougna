@@ -5,6 +5,7 @@ const TRACES = {
   transactions: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
   versements: 'M3 7h18v12H3zM3 11h18M7 15h4',
   litiges: 'M12 3l10 18H2zM12 10v5M12 18h.01',
+  messages: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5',
   agents:
     'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2 20c0-3.500 3-6 7-6s7 2.500 7 6M16 4.500a3.500 3.500 0 0 1 0 6.200M18 14.500c2.400.8 4 2.800 4 5.500',
   parametres:

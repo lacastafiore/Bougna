@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 const USAGE: Record<ObjetOtp, string> = {
   INSCRIPTION: 'Saisissez ce code pour activer votre compte :',
   REINITIALISATION_MOT_DE_PASSE: 'Saisissez ce code pour choisir un nouveau mot de passe :',
+  CHANGEMENT_EMAIL: 'Saisissez ce code pour utiliser cette adresse sur votre compte :',
 };
 
 type Coordonnees = { telephone: string; email: string };
@@ -38,6 +39,8 @@ export class OtpService {
   /** Envoie un code ; le précédent ne fonctionne plus. */
   async envoyer(compte: Coordonnees, objet: ObjetOtp): Promise<void> {
     const { telephone } = compte;
+    // Une adresse se prouve en y recevant le code, et ce code ne vaut que pour elle.
+    const adresse = objet === ObjetOtp.CHANGEMENT_EMAIL ? compte.email : '';
     const regles = await this.parametres.lire();
     const code = String(randomInt(1_000_000)).padStart(6, '0');
     const duree = regles['otp.duree_minutes'];
@@ -75,14 +78,16 @@ export class OtpService {
         data: {
           telephone,
           objet,
-          codeHash: this.hacher(telephone, objet, code).toString('hex'),
+          codeHash: this.hacher(telephone, objet, code, adresse).toString('hex'),
           createdAt: maintenant,
           expireLe: ajouterMinutes(maintenant, duree),
         },
       });
     });
 
-    const { canal, destination } = this.destination(compte);
+    const { canal, destination } = adresse
+      ? { canal: CanalNotification.EMAIL, destination: adresse }
+      : this.destination(compte);
     try {
       await this.messager.envoyer({
         canal,
@@ -104,7 +109,7 @@ export class OtpService {
   }
 
   /** Consomme le code. Chaque essai est compté, même en cas d'appels simultanés. */
-  async verifier(telephone: string, objet: ObjetOtp, code: string): Promise<void> {
+  async verifier(telephone: string, objet: ObjetOtp, code: string, adresse = ''): Promise<void> {
     const regles = await this.parametres.lire();
     const refus = () =>
       invalide('OTP_INVALIDE', 'Code incorrect ou expiré. Vous pouvez en demander un nouveau.');
@@ -124,7 +129,7 @@ export class OtpService {
       data: { tentatives: { increment: 1 } },
     });
     const correct = timingSafeEqual(
-      this.hacher(telephone, objet, code),
+      this.hacher(telephone, objet, code, adresse),
       Buffer.from(dernier.codeHash, 'hex'),
     );
     if (essai === 0 || !correct) throw refus();
@@ -140,9 +145,9 @@ export class OtpService {
    * Empreinte avec secret : un code à 6 chiffres serait retrouvé en un instant
    * à partir d'une simple empreinte si la base fuitait.
    */
-  private hacher(telephone: string, objet: ObjetOtp, code: string): Buffer {
+  private hacher(telephone: string, objet: ObjetOtp, code: string, adresse: string): Buffer {
     return createHmac('sha256', this.env.OTP_SECRET)
-      .update(`${telephone}:${objet}:${code}`)
+      .update(`${telephone}:${objet}:${code}${adresse && `:${adresse}`}`)
       .digest();
   }
 }

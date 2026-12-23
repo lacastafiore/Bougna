@@ -14,7 +14,7 @@ import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, Role, StatutKyc } from '../src/generated/prisma/client';
 import { lieux, quartiersRenommes } from './lieux';
-import { modelesNotification } from './modeles';
+import { modelesNotification } from '../src/notifications/modeles';
 import { parametres } from './parametres';
 
 const fichierEnv = resolve(__dirname, '../../../.env');

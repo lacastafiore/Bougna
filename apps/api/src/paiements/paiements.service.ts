@@ -256,7 +256,7 @@ export class PaiementsService {
         : this.echouer(tx, reservation, paiement, champs);
     });
     await this.remboursements.executer(suites.remboursementId);
-    for (const message of suites.messages) await this.notifications.notifier(...message);
+    for (const message of suites.messages) await this.notifications.transmettre(message);
     if (suites.anomalie) {
       await this.notifications.alerterFinance({
         operation: 'Un débit qui ne correspond pas à la réservation',

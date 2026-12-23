@@ -1,4 +1,5 @@
 import { type ReponseMoi, schemaModificationProfil } from '@bougna/shared';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useModifierProfil, useMoi } from '@/api/requetes';
 import { BandeauErreur } from '@/composants/Bandeau';
@@ -18,6 +19,7 @@ export function Informations() {
 
 function Formulaire({ moi }: { moi: ReponseMoi }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const modification = useModifierProfil();
   const formulaire = useFormulaire({ prenom: moi.prenom, nom: moi.nom });
   const { valeurs, erreurs, changer } = formulaire;
@@ -45,9 +47,6 @@ function Formulaire({ moi }: { moi: ReponseMoi }) {
         />
       ))}
       {fige && <Texte variante="petit">{t('informations.nomFige')}</Texte>}
-      <Champ libelle={t('inscription.telephone')} value={moi.telephone} editable={false} />
-      <Champ libelle={t('inscription.email')} value={moi.email} editable={false} />
-      <Texte variante="petit">{t('informations.contactFige')}</Texte>
       <BandeauErreur erreur={modification.error} />
       {!fige && (
         <Bouton
@@ -56,6 +55,18 @@ function Formulaire({ moi }: { moi: ReponseMoi }) {
           enCours={modification.isPending}
         />
       )}
+      <Champ
+        libelle={t('inscription.telephone')}
+        value={moi.telephone}
+        editable={false}
+        aide={t('informations.telephoneFige')}
+      />
+      <Champ libelle={t('inscription.email')} value={moi.email} editable={false} />
+      <Bouton
+        genre="secondaire"
+        titre={t('email.modifier')}
+        onPress={() => router.navigate('/profil/email')}
+      />
     </>
   );
 }

@@ -8,7 +8,7 @@ import { BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
 import { ChampCode } from '@/composants/ChampCode';
 import { Ecran } from '@/composants/Ecran';
-import { RenvoiCode } from '@/composants/RenvoiCode';
+import { demanderCode, RenvoiCode } from '@/composants/RenvoiCode';
 import { Texte } from '@/composants/Texte';
 import { ApresConnexion } from '@/ecrans/ApresConnexion';
 import { useFormulaire } from '@/outils/formulaire';
@@ -62,7 +62,10 @@ export default function Verification() {
         onPress={() => envoyer(formulaire.valeurs.code)}
         enCours={verification.isPending}
       />
-      <RenvoiCode route="/auth/otp/send" telephone={telephone} dejaEnvoye={codeEnvoye} />
+      <RenvoiCode
+        envoyer={() => demanderCode('/auth/otp/send', telephone)}
+        dejaEnvoye={codeEnvoye}
+      />
       <Bouton
         genre="lien"
         titre={t('verification.corriger')}

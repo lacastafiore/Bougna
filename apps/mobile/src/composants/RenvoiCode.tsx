@@ -10,14 +10,18 @@ import { formaterDuree } from '@/outils/messages';
 import { Bandeau, BandeauErreur } from './Bandeau';
 import { Bouton } from './Bouton';
 
+/** Demande d'un code pour un compte dont on n'a que le numéro. */
+export const demanderCode = (
+  route: '/auth/otp/send' | '/auth/password/forgot',
+  telephone: string,
+) => api.appeler(route, { methode: 'POST', corps: { telephone }, publique: true });
+
 /** Renvoi d'un code, une fois le délai imposé par l'API écoulé. */
 export function RenvoiCode({
-  route,
-  telephone,
+  envoyer,
   dejaEnvoye,
 }: {
-  route: '/auth/otp/send' | '/auth/password/forgot';
-  telephone: string;
+  envoyer: () => Promise<unknown>;
   dejaEnvoye: boolean;
 }) {
   const { t } = useTranslation();
@@ -25,7 +29,7 @@ export function RenvoiCode({
   const [restant, lancer] = useCompteARebours();
   const demarre = useRef(false);
   const renvoi = useMutation({
-    mutationFn: () => api.appeler(route, { methode: 'POST', corps: { telephone }, publique: true }),
+    mutationFn: envoyer,
     onSuccess: () => lancer(delai),
     onError: (erreur) => lancer(attenteConseillee(erreur) ?? 0),
   });

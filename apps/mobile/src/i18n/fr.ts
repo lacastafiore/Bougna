@@ -933,7 +933,7 @@ export const fr = {
     compte: 'Compte',
     informations: 'Informations personnelles',
     emailRefuse:
-      "Nos emails n'arrivent plus à {{email}} : l'adresse est refusée, ou un message a été signalé comme indésirable. Contactez Bougna pour la corriger.",
+      "Nos emails n'arrivent plus à {{email}} : l'adresse est refusée, ou un message a été signalé comme indésirable. Indiquez une autre adresse.",
     informationsAide: 'Nom, téléphone, email',
     conducteur: 'Profil conducteur',
     conducteurComplet: 'Complet',
@@ -954,7 +954,39 @@ export const fr = {
   informations: {
     titre: 'Informations personnelles',
     nomFige: 'Le nom ne change plus après le dépôt de la pièce d’identité.',
-    contactFige: 'Le téléphone et l’email servent à vous connecter : ils ne sont pas modifiables.',
+    telephoneFige: 'Il sert à vous connecter et n’est pas modifiable.',
+  },
+  email: {
+    titre: 'Changer d’adresse email',
+    modifier: 'Changer d’adresse email',
+    intro:
+      'Votre adresse actuelle est {{email}}. Nous enverrons un code à la nouvelle, pour vérifier qu’elle est bien à vous.',
+    nouvelle: 'Nouvelle adresse email',
+    motDePasse: 'Votre mot de passe',
+    envoyer: 'Recevoir le code',
+    code: 'Nous avons envoyé un code à 6 chiffres à {{email}}. Regardez aussi dans vos courriers indésirables.',
+    valider: 'Changer mon adresse',
+    corriger: 'Corriger l’adresse',
+    change: 'Votre adresse est maintenant {{email}}.',
+  },
+  preferences: {
+    titre: 'Préférences de notification',
+    tout: 'Téléphone et emails',
+    pushSeul: 'Téléphone, et emails importants',
+    emailsSeuls: 'Emails seulement',
+    essentiel: 'Emails importants seulement',
+    intro:
+      'Choisissez comment Bougna vous prévient. Tous les messages restent dans la page « Notifications ».',
+    canaux: 'Me prévenir par',
+    push: 'Notifications sur le téléphone',
+    pushAide: 'Demandes, paiements, rappels de départ et de retour.',
+    emails: 'Emails',
+    emailsAide: 'Rappels, suivi de vos annonces et de vos documents.',
+    obligatoiresTitre: 'Certains emails partent toujours',
+    obligatoires:
+      'Ceux qui concernent une réservation, votre argent, un litige, une sanction ou la sécurité de votre compte.',
+    sansRappel:
+      'Vous ne recevrez plus de rappel avant un départ ou un retour : pensez à ouvrir l’application.',
   },
   conducteur: {
     titre: 'Profil conducteur',

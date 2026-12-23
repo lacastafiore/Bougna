@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { modelesNotification } from '../prisma/modeles';
+import { modelesNotification } from '../src/notifications/modeles';
 import { RemboursementsService } from '../src/paiements/remboursements.service';
 import { VersementsService } from '../src/versements/versements.service';
 import { JetonsService } from '../src/auth/jetons.service';

@@ -370,7 +370,7 @@ export class ReservationsService {
       action(tx, await prendreReservation(tx, id, acces)),
     );
     await this.remboursements.executer(remboursementId);
-    for (const message of messages) await this.notifications.notifier(...message);
+    for (const message of messages) await this.notifications.transmettre(message);
   }
 
   /** Met fin à une réservation payée : décompte figé et remboursement demandé. */
@@ -481,7 +481,7 @@ export class ReservationsService {
     tx: Prisma.TransactionClient,
     loueurId: string,
     seuil: number,
-    variables: Record<string, string>,
+    variables: ReturnType<typeof variablesReservation>,
   ): Promise<Message> {
     await verrouillerUtilisateur(tx, loueurId);
     const { nbAnnulations } = await tx.loueurProfil.upsert({

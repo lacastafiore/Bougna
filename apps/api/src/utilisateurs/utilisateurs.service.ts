@@ -3,6 +3,7 @@ import {
   type AjoutRole,
   type AppareilSaisi,
   type ModificationProfil,
+  type PreferencesNotification,
   type ReponseMoi,
   Role,
   StatutKyc,
@@ -55,6 +56,7 @@ export class UtilisateursService {
       nom: u.nom,
       email: u.email,
       emailRefuse: u.emailRefuseLe !== null,
+      preferences: { push: u.acceptePush, emails: u.accepteEmails },
       telephone: u.telephone,
       roles: u.roles.map(({ role }) => role),
       statutKyc: u.statutKyc,
@@ -99,6 +101,17 @@ export class UtilisateursService {
         dateNaissance: saisie.dateNaissance && depuisJour(saisie.dateNaissance),
         datePermis: saisie.datePermis && depuisJour(saisie.datePermis),
       },
+    });
+    return this.lire(id);
+  }
+
+  async choisirNotifications(
+    id: string,
+    { push, emails }: PreferencesNotification,
+  ): Promise<ReponseMoi> {
+    await this.prisma.utilisateur.update({
+      where: { id },
+      data: { acceptePush: push, accepteEmails: emails },
     });
     return this.lire(id);
   }

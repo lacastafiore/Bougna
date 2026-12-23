@@ -1,9 +1,10 @@
-import { CanalNotification } from '../src/generated/prisma/enums';
+import { CanalNotification } from '@bougna/shared';
+import type { Evenement } from './evenements';
 
 const { PUSH, EMAIL } = CanalNotification;
 
-/** Textes par défaut des notifications (section 16), modifiables en base. */
-const messages: { evenement: string; titre: string; contenu: string }[] = [
+/** Textes par défaut des notifications (section 16). L'administrateur les modifie en base. */
+const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
   {
     evenement: 'KYC_VALIDE',
     titre: 'Votre dossier est validé',
@@ -46,6 +47,12 @@ const messages: { evenement: string; titre: string; contenu: string }[] = [
     contenu:
       "Bonjour {prenom}, votre pièce d'identité a expiré : vos annonces ne sont plus " +
       'visibles. Déposez la nouvelle depuis votre profil pour les rétablir.',
+  },
+  {
+    evenement: 'EMAIL_MODIFIE',
+    titre: 'Votre adresse email a changé',
+    contenu:
+      "Bonjour {prenom}, les messages de votre compte Bougna partent maintenant à l'adresse {adresse}. Si ce n'est pas vous, contactez Bougna au plus vite.",
   },
   {
     evenement: 'ANNONCE_PUBLIEE',

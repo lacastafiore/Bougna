@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CanalNotification, StatutEnvoi } from '@bougna/shared';
 import { ajouterMinutes } from '../domaine/temps';
 import { PrismaService } from '../prisma/prisma.service';
+import { trouverEvenement } from './evenements';
 import { EchecDefinitif, EchecReporte, Messager, TelephoneInconnu } from './messager';
 
 /** Attente avant chaque nouvel essai. Après le dernier, l'échec est définitif. */
@@ -12,6 +13,27 @@ const RESERVE_MINUTES = 5;
 /** Un message tout juste créé part déjà : la reprise lui laisse le temps. */
 const DELAI_REPRISE_MINUTES = 1;
 const PAR_LOT = 200;
+
+/** Préférences de la personne (section 16), relues à chaque envoi, et adresse hors service. */
+export function raisonDeNePasEnvoyer({
+  canal,
+  evenement,
+  adresse,
+  utilisateur,
+}: {
+  canal: CanalNotification;
+  evenement: string;
+  adresse: string | null;
+  utilisateur: { acceptePush: boolean; accepteEmails: boolean; emailRefuseLe: Date | null };
+}): string | null {
+  if (canal === CanalNotification.PUSH) {
+    return utilisateur.acceptePush ? null : "Push coupé par l'utilisateur";
+  }
+  if (canal !== CanalNotification.EMAIL) return null;
+  if (utilisateur.emailRefuseLe && !adresse) return 'Adresse refusée par la messagerie';
+  const obligatoire = trouverEvenement(evenement)?.emailObligatoire ?? true;
+  return utilisateur.accepteEmails || obligatoire ? null : "Emails coupés par l'utilisateur";
+}
 
 /**
  * File d'envoi des notifications, tenue en base : rien ne se perd si l'API
@@ -84,24 +106,20 @@ export class EnvoisService implements OnModuleDestroy {
     });
     // Compte supprimé entre-temps : ses notifications ont disparu avec lui.
     if (!notification || notification.utilisateur.deletedAt) return;
-    const { canal, titre, contenu, lien, utilisateur, tentatives } = notification;
-    if (canal === CanalNotification.EMAIL && utilisateur.emailRefuseLe) {
-      return this.noter(id, {
-        statutEnvoi: StatutEnvoi.ECHOUE,
-        prochainEssaiLe: null,
-        erreur: 'Adresse refusée par la messagerie',
-      });
-    }
+    const { canal, titre, contenu, lien, adresse, utilisateur, tentatives } = notification;
     const destinataires = {
-      [CanalNotification.EMAIL]: [utilisateur.email],
+      [CanalNotification.EMAIL]: [adresse ?? utilisateur.email],
       [CanalNotification.SMS]: [utilisateur.telephone],
       [CanalNotification.PUSH]: utilisateur.appareils.map((a) => a.pushToken),
     }[canal];
-    if (destinataires.length === 0) {
+    const empechement =
+      raisonDeNePasEnvoyer(notification) ??
+      (destinataires.length === 0 ? 'Aucun destinataire pour ce canal' : null);
+    if (empechement) {
       return this.noter(id, {
         statutEnvoi: StatutEnvoi.ECHOUE,
         prochainEssaiLe: null,
-        erreur: 'Aucun destinataire pour ce canal',
+        erreur: empechement,
       });
     }
 

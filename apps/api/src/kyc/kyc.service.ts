@@ -100,7 +100,7 @@ export class KycService {
       if (activer) await this.changerStatut(tx, dossier, StatutKyc.VALIDE, agent);
       return activer;
     });
-    await this.notifications.notifier(id, actif ? 'KYC_VALIDE' : 'IDENTITE_RENOUVELEE');
+    await this.notifications.notifier(id, actif ? 'KYC_VALIDE' : 'IDENTITE_RENOUVELEE', {});
   }
 
   /** Rejeter un renouvellement ne change pas le statut du loueur. */
@@ -136,7 +136,7 @@ export class KycService {
         data: { nbAnnulations: 0 },
       });
     });
-    await this.notifications.notifier(id, 'KYC_RETABLI');
+    await this.notifications.notifier(id, 'KYC_RETABLI', {});
   }
 
   /** Verrouille le dossier : deux décisions, ou un dépôt, ne peuvent pas se croiser. */

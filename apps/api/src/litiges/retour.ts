@@ -51,6 +51,7 @@ async function reprendreSanctionsLoueur(
   tx: Prisma.TransactionClient,
   ancienId: string,
   nouveauId: string,
+  ancienStatut: StatutKyc | null,
 ) {
   const { nbAnnulations, suspension } = await sanctionsLoueur(tx, ancienId);
   if (nbAnnulations > 0) {
@@ -62,7 +63,7 @@ async function reprendreSanctionsLoueur(
     });
   }
   if (suspension) {
-    // État de départ du compte, et non une transition : seul un administrateur le lève,
+    // Sanction qui suit la personne, et non une transition : seul un administrateur la lève,
     // après validation d'une pièce d'identité.
     await tx.utilisateur.update({
       where: { id: nouveauId },
@@ -71,7 +72,7 @@ async function reprendreSanctionsLoueur(
     await historiserStatut(tx, {
       entite: 'UTILISATEUR_KYC',
       entiteId: nouveauId,
-      ancienStatut: null,
+      ancienStatut,
       nouveauStatut: StatutKyc.SUSPENDU,
       // Avec un auteur, pour rester une sanction (voir suspensionKyc).
       auteurId: suspension.auteurId === ancienId ? nouveauId : (suspension.auteurId ?? undefined),
@@ -82,13 +83,14 @@ async function reprendreSanctionsLoueur(
 }
 
 /**
- * La personne revient avec le même numéro ou le même email : ses sanctions passent
- * sur le nouveau compte, avec leurs dates. L'ancien compte y renvoie désormais.
+ * La personne revient avec le même numéro ou le même email, dès l'inscription ou en
+ * changeant d'email plus tard (`statutKyc` est alors celui de son compte) : ses sanctions
+ * passent sur le nouveau compte, avec leurs dates. L'ancien compte y renvoie désormais.
  */
 export async function reprendreSanctions(
   tx: Prisma.TransactionClient,
   chiffrement: ChiffrementService,
-  nouveau: Coordonnees & { id: string },
+  nouveau: Coordonnees & { id: string; statutKyc?: StatutKyc },
 ): Promise<void> {
   const { empreinteTelephone, empreinteEmail } = empreintes(chiffrement, nouveau);
   const anciens = await tx.utilisateur.findMany({
@@ -114,7 +116,7 @@ export async function reprendreSanctions(
       where: { utilisateurId: id },
       data: { utilisateurId: nouveau.id },
     });
-    const loueur = await reprendreSanctionsLoueur(tx, id, nouveau.id);
+    const loueur = await reprendreSanctionsLoueur(tx, id, nouveau.id, nouveau.statutKyc ?? null);
     await journaliser(tx, {
       acteurId: null,
       action: 'SANCTIONS_REPRISES',

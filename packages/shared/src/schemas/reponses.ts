@@ -42,6 +42,8 @@ export const schemaReponseMoi = z.object({
   email: z.string(),
   /** Nos emails n'arrivent plus à cette adresse. */
   emailRefuse: z.boolean(),
+  /** Canaux que la personne accepte. */
+  preferences: z.object({ push: z.boolean(), emails: z.boolean() }),
   telephone: z.string(),
   roles: z.array(z.enum(Role)),
   statutKyc: z.enum(StatutKyc),
