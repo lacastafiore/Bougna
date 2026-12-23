@@ -24,7 +24,7 @@ const modifier = (id: string, roles: string[], jeton = admin.jeton) =>
   c.appeler('patch', `/admin/agents/${id}`, jeton).send({ roles });
 
 describe('agents du back-office', () => {
-  it('crée un compte dont l’agent choisit le mot de passe par SMS', async () => {
+  it('crée un compte dont l’agent choisit le mot de passe par email', async () => {
     const corps = saisie();
     const { body } = await ajouter(corps).expect(201);
     expect(body).toEqual({
@@ -33,12 +33,10 @@ describe('agents du back-office', () => {
       derniereConnexion: null,
       doubleAuthentification: false,
     });
-    const { telephone } = corps;
+    const { telephone, email } = corps;
     await c.appeler('post', '/auth/password/forgot').send({ telephone }).expect(204);
-    await expect
-      .poll(() => c.messager.messages.some((m) => m.destinataire === telephone))
-      .toBe(true);
-    const code = c.messager.code(telephone);
+    await expect.poll(() => c.messager.messages.some((m) => m.destinataire === email)).toBe(true);
+    const code = c.messager.code(email);
     await c
       .appeler('post', '/auth/password/reset')
       .send({ telephone, code, nouveauMotDePasse: MOT_DE_PASSE })

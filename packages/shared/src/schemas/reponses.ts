@@ -9,6 +9,8 @@ const jour = z.iso.date();
 export const schemaReponseConfig = z.object({
   cguVersion: z.string(),
   documentTailleMaxMo: z.number(),
+  /** Les codes d'inscription et de mot de passe arrivent par email ou par SMS. */
+  codesCanal: z.enum(['EMAIL', 'SMS']),
   otpDelaiRenvoiSecondes: z.number(),
   /** Rayon par défaut d'une recherche autour d'une position (RG-04). */
   rechercheRayonKm: z.number(),
@@ -38,6 +40,8 @@ export const schemaReponseMoi = z.object({
   prenom: z.string(),
   nom: z.string(),
   email: z.string(),
+  /** Nos emails n'arrivent plus à cette adresse. */
+  emailRefuse: z.boolean(),
   telephone: z.string(),
   roles: z.array(z.enum(Role)),
   statutKyc: z.enum(StatutKyc),
@@ -60,6 +64,9 @@ export const schemaReponseMoi = z.object({
 export const schemaReponseInscription = z.object({
   inscriptionId: schemaId,
   telephone: z.string(),
+  /** Où le code est envoyé. */
+  canal: z.enum(['EMAIL', 'SMS']),
+  destination: z.string(),
 });
 
 /**

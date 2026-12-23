@@ -7,7 +7,7 @@ import type { Espace } from '@/api/espace';
 import { useNonLues } from '@/api/notifications';
 import { useAjouterRole, useMoi } from '@/api/requetes';
 import { choisirEspace, fermerSession, useSession } from '@/api/session';
-import { BandeauErreur } from '@/composants/Bandeau';
+import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
 import { EtatErreur, Squelette } from '@/composants/Etats';
 import { GroupeReglages, LigneReglage } from '@/composants/Reglages';
 import { Texte } from '@/composants/Texte';
@@ -64,6 +64,9 @@ export function ListeProfil() {
           {`${t(espace === 'client' ? 'profil.roleClient' : 'profil.roleLoueur')} · ${moi.email}`}
         </Texte>
       </View>
+      {moi.emailRefuse && (
+        <Bandeau ton="attention">{t('profil.emailRefuse', { email: moi.email })}</Bandeau>
+      )}
       <GroupeReglages titre={t('profil.compte')}>
         <LigneReglage
           icone="profil"

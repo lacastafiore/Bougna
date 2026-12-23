@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NotificationsService } from '../src/notifications/notifications.service';
+import { signerWebhook } from '../src/notifications/webhook-resend';
 import { type Contexte, demarrer } from './outils';
 import { ilYA } from './parcours';
 
@@ -81,6 +82,58 @@ describe("file d'envoi", () => {
       statutEnvoi: 'ECHOUE',
       prochainEssaiLe: null,
     });
+  });
+});
+
+describe('adresses en erreur', () => {
+  const SECRET = process.env.RESEND_WEBHOOK_SECRET!;
+  const webhook = (evenement: object, secret = SECRET) => {
+    const corps = JSON.stringify(evenement);
+    const horodatage = String(Math.floor(Date.now() / 1000));
+    const signature = signerWebhook(secret, 'msg_1', horodatage, Buffer.from(corps));
+    return c
+      .appeler('post', '/webhooks/email/resend')
+      .set('Content-Type', 'application/json')
+      .set('svix-id', 'msg_1')
+      .set('svix-timestamp', horodatage)
+      .set('svix-signature', `v1,${signature.toString('base64')}`)
+      .send(corps);
+  };
+
+  it("n'insiste pas quand le prestataire refuse l'adresse", async () => {
+    const { id, email } = await c.creerCompte('LOUEUR');
+    c.messager.refuses.add(email);
+    await notifier(id);
+    await c.envois.terminer();
+    expect(await lire(id)).toMatchObject({
+      statutEnvoi: 'ECHOUE',
+      tentatives: 1,
+      prochainEssaiLe: null,
+    });
+  });
+
+  it("n'écrit plus à une adresse signalée par le webhook, et le dit à la personne", async () => {
+    const { id, email, jeton } = await c.creerCompte('LOUEUR');
+    await notifier(id);
+    expect(await c.recus(email, 'RAV4')).toHaveLength(1);
+    const envoyee = await lire(id);
+    const rejet = (type: string) => ({
+      type: 'email.bounced',
+      data: { to: [email], tags: { notification_id: envoyee.id }, bounce: { type } },
+    });
+    const refusee = async () =>
+      (await c.appeler('get', '/me', jeton).expect(200)).body.emailRefuse as boolean;
+
+    await webhook(rejet('Permanent'), 'whsec_dW4tYXV0cmUtc2VjcmV0LWRlLXRlc3Q=').expect(401);
+    await webhook(rejet('Transient')).expect(204);
+    expect(await refusee()).toBe(false);
+    await webhook(rejet('Permanent')).expect(204);
+    await webhook(rejet('Permanent')).expect(204);
+    expect(await refusee()).toBe(true);
+    expect(await lire(id)).toMatchObject({ statutEnvoi: 'ECHOUE' });
+
+    await notifier(id);
+    expect(await c.recus(email, 'RAV4')).toHaveLength(1);
   });
 });
 

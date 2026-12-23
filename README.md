@@ -59,7 +59,7 @@ migrations dans `apps/api/prisma/migrations/`.
 
 Le back-office valide les pièces d'identité et les annonces, suit les transactions, verse aux loueurs
 et règle les paramètres. Un agent ajouté dans l'écran Agents choisit son mot de passe avec « Première
-connexion » ; en développement, le code SMS s'affiche dans la console de l'API.
+connexion » ; en développement, le code s'affiche dans la console de l'API.
 
 À la première connexion au back-office, chaque agent associe une application d'authentification (Google
 Authenticator, Microsoft Authenticator…) en scannant un QR code, puis garde ses codes de secours. Un code
@@ -101,7 +101,7 @@ pnpm admin:premier
 `pnpm admin:premier` demande le nom, l'email, le téléphone et le mot de passe du tout premier
 administrateur. À lancer dans un terminal (`docker exec -it` dans un conteneur). Elle refuse dès qu'un
 administrateur existe : les agents suivants s'ajoutent dans l'écran Agents, et choisissent leur mot de
-passe avec un code SMS. Il faut donc d'abord brancher un prestataire SMS. Prévoir au moins deux
+passe avec un code reçu par email, d'où une clé Resend obligatoire (voir « Emails »). Prévoir au moins deux
 administrateurs : l'un peut aider l'autre s'il perd son téléphone.
 
 ## Lancer les applications
@@ -113,12 +113,23 @@ administrateurs : l'un peut aider l'autre s'il perd son téléphone.
 | `pnpm dev:admin`  | Back-office — http://localhost:3001                       |
 | `pnpm dev:mobile` | Expo — touche `w` pour le web, QR code pour Expo Go       |
 
-L'application mobile a besoin de l'API (`pnpm dev:api`). Les SMS sont simulés : le code d'inscription
-s'affiche dans la console de l'API. Sur un téléphone relié au même réseau Wi-Fi, l'adresse
+L'application mobile a besoin de l'API (`pnpm dev:api`). Le code d'inscription part par
+email ; sans clé Resend, il s'affiche dans la console de l'API. Sur un téléphone relié au même réseau Wi-Fi, l'adresse
 `localhost` de l'API est remplacée d'elle-même par celle de l'ordinateur ; si l'application ne
 répond pas, vérifier que le pare-feu laisse passer les ports 3000 et 8081.
 
 Documentation OpenAPI de l'API : http://localhost:3000/api/docs
+
+### Emails
+
+Les emails partent avec [Resend](https://resend.com) ; les SMS et le push restent simulés. Dans le `.env` :
+`RESEND_API_KEY` (clé « Sending access ») et `EMAIL_ESSAIS_AUTORISES`, la liste des adresses qui
+reçoivent de vrais emails hors production. Pour toutes les autres, l'email est seulement écrit dans la
+console de l'API. Les réponses arrivent à l'email de contact réglé dans les paramètres du back-office.
+
+En production, créer aussi un webhook dans Resend vers `<API>/api/v1/webhooks/email/resend`
+(événements `email.bounced`, `email.complained`, `email.suppressed`) et copier son secret dans
+`RESEND_WEBHOOK_SECRET` : l'API cesse alors d'écrire aux adresses en erreur.
 
 Paiements : au MVP, ils sont simulés et aucun argent ne circule. Le numéro du payeur choisit le
 résultat, quelques secondes après la demande : fin en `00` = refusé, `98` = payé sans notification

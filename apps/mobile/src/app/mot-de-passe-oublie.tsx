@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api';
+import { useConfig } from '@/api/requetes';
 import { BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
 import { Champ } from '@/composants/Champ';
@@ -21,6 +22,7 @@ export default function MotDePasseOublie() {
   const [telephone, setTelephone] = useState<string>();
   const formulaire = useFormulaire({ telephone: '', code: '', nouveauMotDePasse: '' });
   const { valeurs, erreurs, changer } = formulaire;
+  const canal = useConfig().data?.codesCanal ?? 'EMAIL';
 
   const demande = useMutation({
     mutationFn: async (corps: { telephone: string }) => {
@@ -50,7 +52,7 @@ export default function MotDePasseOublie() {
     <Ecran titre={t('oubli.titre')} retour="/connexion" largeur={420}>
       {telephone === undefined ? (
         <>
-          <Texte>{t('oubli.intro')}</Texte>
+          <Texte>{t(`oubli.intro.${canal}`)}</Texte>
           <Champ
             libelle={t('inscription.telephone')}
             value={valeurs.telephone}
@@ -66,7 +68,7 @@ export default function MotDePasseOublie() {
         </>
       ) : (
         <>
-          <Texte>{t('oubli.envoye', { telephone })}</Texte>
+          <Texte>{t(`oubli.envoye.${canal}`, { telephone })}</Texte>
           <ChampCode
             valeur={valeurs.code}
             erreur={erreurs.code}

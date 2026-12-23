@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 import {
+  CanalNotification,
   type Connexion,
   type Inscription,
   ObjetOtp,
@@ -41,7 +42,7 @@ export class AuthService {
     private readonly chiffrement: ChiffrementService,
   ) {}
 
-  /** US-GEN-01 : le compte reste inactif jusqu'à la vérification du téléphone. */
+  /** US-GEN-01 : le compte reste inactif jusqu'à la vérification du code. */
   async inscrire(saisie: Inscription): Promise<ReponseInscription> {
     const { telephone, email, prenom, nom, profil, cguVersion } = saisie;
     const regles = await this.parametres.lire();
@@ -87,19 +88,20 @@ export class AuthService {
     }
 
     try {
-      await this.otp.envoyer(telephone, ObjetOtp.INSCRIPTION);
+      await this.otp.envoyer(saisie, ObjetOtp.INSCRIPTION);
     } catch (erreur) {
       // Le compte existe : l'écran de saisie du code permet de demander un renvoi.
       this.logger.warn(`Code d'inscription non envoyé : ${String(erreur)}`);
     }
-    return { inscriptionId, telephone };
+    return { inscriptionId, telephone, ...this.otp.destination(saisie) };
   }
 
   async renvoyerCode(telephone: string): Promise<void> {
-    const enAttente = await this.prisma.utilisateur.count({
+    const enAttente = await this.prisma.utilisateur.findFirst({
       where: { telephone, telephoneVerifieLe: null },
+      select: { telephone: true, email: true },
     });
-    if (enAttente > 0) await this.otp.envoyer(telephone, ObjetOtp.INSCRIPTION);
+    if (enAttente) await this.otp.envoyer(enAttente, ObjetOtp.INSCRIPTION);
   }
 
   async verifierInscription(
@@ -117,7 +119,12 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.utilisateur.updateMany({
         where: { id: inscriptionId, telephoneVerifieLe: null },
-        data: { telephoneVerifieLe: maintenant, derniereConnexion: maintenant },
+        data: {
+          telephoneVerifieLe: maintenant,
+          emailVerifieLe:
+            this.otp.destination(inscription).canal === CanalNotification.EMAIL ? maintenant : null,
+          derniereConnexion: maintenant,
+        },
       });
       if (count === 0) throw inscriptionCaduque();
       await reprendreSanctions(tx, this.chiffrement, inscription);
@@ -148,9 +155,10 @@ export class AuthService {
     }
     const { id, telephone, telephoneVerifieLe } = utilisateur;
     if (!telephoneVerifieLe) {
-      throw interdit('TELEPHONE_NON_VERIFIE', 'Vérifiez votre téléphone pour activer le compte.', {
+      throw interdit('TELEPHONE_NON_VERIFIE', 'Saisissez le code reçu pour activer le compte.', {
         inscriptionId: id,
         telephone,
+        ...this.otp.destination(utilisateur),
       } satisfies ReponseInscription);
     }
     await this.prisma.utilisateur.update({
@@ -171,10 +179,11 @@ export class AuthService {
   }
 
   private async envoyerReinitialisation(telephone: string): Promise<void> {
-    const comptes = await this.prisma.utilisateur.count({
+    const compte = await this.prisma.utilisateur.findFirst({
       where: { telephone, deletedAt: null, telephoneVerifieLe: { not: null } },
+      select: { telephone: true, email: true },
     });
-    if (comptes > 0) await this.otp.envoyer(telephone, ObjetOtp.REINITIALISATION_MOT_DE_PASSE);
+    if (compte) await this.otp.envoyer(compte, ObjetOtp.REINITIALISATION_MOT_DE_PASSE);
   }
 
   async reinitialiser(saisie: ReinitialisationMotDePasse, ip: string): Promise<void> {

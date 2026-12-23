@@ -1,15 +1,19 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
-import { CanalNotification, type ObjetOtp } from '@bougna/shared';
-import { invalide, tropDeRequetes } from '../commun/erreurs';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { CanalNotification, type ObjetOtp, type ReponseInscription } from '@bougna/shared';
+import { indisponible, invalide, tropDeRequetes } from '../commun/erreurs';
 import { ENV, type Env } from '../config/env';
 import { ajouterMinutes, HEURE_MS } from '../domaine/temps';
 import { Messager } from '../notifications/messager';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 
+type Coordonnees = { telephone: string; email: string };
+
 @Injectable()
 export class OtpService {
+  private readonly logger = new Logger('Codes');
+
   constructor(
     @Inject(ENV) private readonly env: Env,
     private readonly prisma: PrismaService,
@@ -17,8 +21,18 @@ export class OtpService {
     private readonly messager: Messager,
   ) {}
 
-  /** Envoie un code par SMS ; le précédent ne fonctionne plus. */
-  async envoyer(telephone: string, objet: ObjetOtp): Promise<void> {
+  /** Où part le code d'un compte : son email tant que les SMS sont simulés. */
+  destination({
+    telephone,
+    email,
+  }: Coordonnees): Pick<ReponseInscription, 'canal' | 'destination'> {
+    const canal = this.env.CODES_CANAL;
+    return { canal, destination: canal === CanalNotification.EMAIL ? email : telephone };
+  }
+
+  /** Envoie un code ; le précédent ne fonctionne plus. */
+  async envoyer(compte: Coordonnees, objet: ObjetOtp): Promise<void> {
+    const { telephone } = compte;
     const regles = await this.parametres.lire();
     const code = String(randomInt(1_000_000)).padStart(6, '0');
     const duree = regles['otp.duree_minutes'];
@@ -63,12 +77,22 @@ export class OtpService {
       });
     });
 
-    await this.messager.envoyer({
-      canal: CanalNotification.SMS,
-      destinataire: telephone,
-      titre: 'Code Bougna',
-      contenu: `Bougna : votre code est ${code}. Il expire dans ${duree} min. Ne le communiquez à personne.`,
-    });
+    const { canal, destination } = this.destination(compte);
+    try {
+      await this.messager.envoyer({
+        canal,
+        destinataire: destination,
+        titre: 'Votre code Bougna',
+        contenu: `Bougna : votre code est ${code}. Il expire dans ${duree} min. Ne le communiquez à personne.`,
+        code,
+      });
+    } catch (erreur) {
+      this.logger.error(`Code non envoyé : ${String(erreur)}`);
+      throw indisponible(
+        'CODE_NON_ENVOYE',
+        "Le code n'a pas pu être envoyé. Réessayez dans une minute.",
+      );
+    }
   }
 
   /** Consomme le code. Chaque essai est compté, même en cas d'appels simultanés. */

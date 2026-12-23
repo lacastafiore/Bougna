@@ -31,10 +31,14 @@ describe('inscription (US-GEN-01)', () => {
     const refus = await connecter(compte.telephone).expect(403);
     expect(refus.body).toMatchObject({
       code: 'TELEPHONE_NON_VERIFIE',
-      details: { inscriptionId: compte.inscriptionId },
+      details: {
+        inscriptionId: compte.inscriptionId,
+        canal: 'EMAIL',
+        destination: compte.email,
+      },
     });
 
-    const code = c.messager.code(compte.telephone);
+    const code = c.messager.code(compte.email);
     const { body } = await verifier(compte.inscriptionId, code).expect(200);
     expect(body.utilisateur).toMatchObject({ roles: ['LOUEUR'], statutKyc: 'NON_SOUMIS' });
     await c.appeler('get', '/me', body.accessToken).expect(200);
@@ -42,8 +46,24 @@ describe('inscription (US-GEN-01)', () => {
       where: { id: compte.inscriptionId },
       include: { loueurProfil: true },
     });
-    expect(enBase).toMatchObject({ cguVersion: '1.0', cguAccepteesLe: expect.any(Date) });
+    expect(enBase).toMatchObject({
+      cguVersion: '1.0',
+      cguAccepteesLe: expect.any(Date),
+      // Le code est parti par email : on saura plus tard quels numéros restent à vérifier.
+      emailVerifieLe: expect.any(Date),
+    });
     expect(enBase.loueurProfil).not.toBeNull();
+  });
+
+  it("dit quand le renvoi du code n'est pas parti", async () => {
+    const compte = await inscrire();
+    await vieillirCodes(compte.telephone);
+    c.messager.enPanne.add(compte.email);
+    const { body } = await c
+      .appeler('post', '/auth/otp/send')
+      .send({ telephone: compte.telephone })
+      .expect(503);
+    expect(body.code).toBe('CODE_NON_ENVOYE');
   });
 
   it('refuse un téléphone ou un email déjà utilisé', async () => {
@@ -60,7 +80,7 @@ describe('inscription (US-GEN-01)', () => {
     const intrus = await inscrire({ motDePasse: 'mot-de-passe-intrus' });
     await vieillirCodes(intrus.telephone);
     const titulaire = await inscrire({ telephone: intrus.telephone });
-    const code = c.messager.code(titulaire.telephone);
+    const code = c.messager.code(titulaire.email);
     await verifier(intrus.inscriptionId, code).expect(422);
     await verifier(titulaire.inscriptionId, code).expect(200);
     await connecter(titulaire.telephone, 'mot-de-passe-intrus').expect(401);
@@ -68,7 +88,7 @@ describe('inscription (US-GEN-01)', () => {
 
   it('refuse un code trop essayé ou expiré', async () => {
     const compte = await inscrire();
-    const code = c.messager.code(compte.telephone);
+    const code = c.messager.code(compte.email);
     for (let i = 0; i < 5; i++) {
       await verifier(compte.inscriptionId, autreCode(code)).expect(422);
     }
@@ -79,7 +99,7 @@ describe('inscription (US-GEN-01)', () => {
       where: { telephone: tardif.telephone },
       data: { expireLe: new Date(Date.now() - 1000) },
     });
-    await verifier(tardif.inscriptionId, c.messager.code(tardif.telephone)).expect(422);
+    await verifier(tardif.inscriptionId, c.messager.code(tardif.email)).expect(422);
   });
 
   it('limite les renvois de code', async () => {
@@ -177,13 +197,13 @@ describe('mot de passe oublié', () => {
   it('change le mot de passe et ferme les sessions', async () => {
     const { telephone, email, refreshToken } = await c.creerCompte('CLIENT');
     await vieillirCodes(telephone);
-    const recus = () => c.messager.messages.filter((m) => m.destinataire === telephone).length;
+    const recus = () => c.messager.messages.filter((m) => m.destinataire === email).length;
     await c.appeler('post', '/auth/password/forgot').send({ telephone }).expect(204);
     await expect.poll(recus).toBe(2);
 
     const corps = {
       telephone,
-      code: c.messager.code(telephone),
+      code: c.messager.code(email),
       nouveauMotDePasse: 'nouveau-mot-de-passe',
     };
     await c.appeler('post', '/auth/password/reset').send(corps).expect(204);
@@ -226,6 +246,7 @@ describe('erreurs et documentation', () => {
     expect(config.body).toEqual({
       cguVersion: '1.0',
       documentTailleMaxMo: 10,
+      codesCanal: 'EMAIL',
       otpDelaiRenvoiSecondes: 60,
       rechercheRayonKm: 10,
       dureeMinHeures: 24,

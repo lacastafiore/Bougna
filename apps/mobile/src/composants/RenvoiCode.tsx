@@ -10,7 +10,7 @@ import { formaterDuree } from '@/outils/messages';
 import { Bandeau, BandeauErreur } from './Bandeau';
 import { Bouton } from './Bouton';
 
-/** Renvoi d'un code par SMS, une fois le délai imposé par l'API écoulé. */
+/** Renvoi d'un code, une fois le délai imposé par l'API écoulé. */
 export function RenvoiCode({
   route,
   telephone,

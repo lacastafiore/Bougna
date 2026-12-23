@@ -3,7 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { CanalNotification, StatutEnvoi } from '@bougna/shared';
 import { ajouterMinutes } from '../domaine/temps';
 import { PrismaService } from '../prisma/prisma.service';
-import { Messager } from './messager';
+import { EchecDefinitif, EchecReporte, Messager } from './messager';
 
 /** Attente avant chaque nouvel essai. Après le dernier, l'échec est définitif. */
 const NOUVEAUX_ESSAIS_MINUTES = [1, 5, 30, 120];
@@ -84,7 +84,14 @@ export class EnvoisService implements OnModuleDestroy {
     });
     // Compte supprimé entre-temps : ses notifications ont disparu avec lui.
     if (!notification || notification.utilisateur.deletedAt) return;
-    const { canal, titre, contenu, utilisateur, tentatives } = notification;
+    const { canal, titre, contenu, lien, utilisateur, tentatives } = notification;
+    if (canal === CanalNotification.EMAIL && utilisateur.emailRefuseLe) {
+      return this.noter(id, {
+        statutEnvoi: StatutEnvoi.ECHOUE,
+        prochainEssaiLe: null,
+        erreur: 'Adresse refusée par la messagerie',
+      });
+    }
     const destinataires = {
       [CanalNotification.EMAIL]: [utilisateur.email],
       [CanalNotification.SMS]: [utilisateur.telephone],
@@ -100,7 +107,7 @@ export class EnvoisService implements OnModuleDestroy {
 
     const resultats = await Promise.allSettled(
       destinataires.map((destinataire) =>
-        this.messager.envoyer({ canal, destinataire, titre, contenu }),
+        this.messager.envoyer({ canal, destinataire, titre, contenu, lien, notificationId: id }),
       ),
     );
     if (resultats.some((r) => r.status === 'fulfilled')) {
@@ -111,15 +118,25 @@ export class EnvoisService implements OnModuleDestroy {
         erreur: null,
       });
     }
-    const echec = resultats.find((r) => r.status === 'rejected');
-    const attente = NOUVEAUX_ESSAIS_MINUTES[tentatives - 1];
-    const erreur = String(echec?.reason);
-    if (attente === undefined) this.logger.warn(`Notification ${id} abandonnée : ${erreur}`);
+    const echecs = resultats.flatMap((r) => (r.status === 'rejected' ? [r.reason as unknown] : []));
+    const prochainEssaiLe = this.prochainEssai(echecs, tentatives);
+    const erreur = String(echecs[0]);
+    if (!prochainEssaiLe) this.logger.warn(`Notification ${id} abandonnée : ${erreur}`);
     return this.noter(id, {
-      statutEnvoi: attente === undefined ? StatutEnvoi.ECHOUE : StatutEnvoi.EN_ATTENTE,
-      prochainEssaiLe: attente === undefined ? null : ajouterMinutes(new Date(), attente),
+      statutEnvoi: prochainEssaiLe ? StatutEnvoi.EN_ATTENTE : StatutEnvoi.ECHOUE,
+      prochainEssaiLe,
       erreur,
     });
+  }
+
+  /** Null : abandonner. */
+  private prochainEssai(echecs: unknown[], tentatives: number): Date | null {
+    const attente = NOUVEAUX_ESSAIS_MINUTES[tentatives - 1];
+    if (attente === undefined || echecs.every((echec) => echec instanceof EchecDefinitif)) {
+      return null;
+    }
+    const reporte = echecs.find((echec) => echec instanceof EchecReporte);
+    return reporte?.reprendreLe ?? ajouterMinutes(new Date(), attente);
   }
 
   /** updateMany : le compte a pu être supprimé pendant l'envoi. */

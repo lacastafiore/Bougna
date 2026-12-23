@@ -48,7 +48,7 @@ export class AuthController {
     private readonly reponses: ReponseSessionService,
   ) {}
 
-  /** Crée un compte inactif et envoie un code par SMS. */
+  /** Crée un compte inactif et envoie un code, par email ou SMS (CODES_CANAL). */
   @Post('register')
   @LimiteParIp({ nom: 'inscription', max: 30, fenetreSecondes: HEURE })
   @ApiCorps(schemaInscription)

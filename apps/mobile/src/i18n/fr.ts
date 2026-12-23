@@ -116,7 +116,7 @@ export const fr = {
     prenom: 'Prénom',
     nom: 'Nom',
     telephone: 'Téléphone',
-    telephoneAide: 'Un code de vérification y sera envoyé par SMS.',
+    codeAide: 'Un code de vérification y sera envoyé.',
     email: 'Email',
     motDePasse: 'Mot de passe',
     motDePasseAide: '8 caractères au minimum.',
@@ -126,9 +126,13 @@ export const fr = {
     seConnecter: "J'ai déjà un compte",
   },
   verification: {
-    titre: 'Vérifiez votre téléphone',
-    intro: 'Saisissez le code à 6 chiffres envoyé au {{telephone}}.',
-    code: 'Code reçu par SMS',
+    titre: 'Saisissez votre code',
+    intro: {
+      EMAIL:
+        'Nous avons envoyé un code à 6 chiffres à {{destination}}. Regardez aussi dans vos courriers indésirables.',
+      SMS: 'Saisissez le code à 6 chiffres envoyé au {{destination}}.',
+    },
+    code: 'Code reçu',
     valider: 'Vérifier',
     renvoyer: 'Renvoyer le code',
     renvoyerDans: 'Renvoyer le code dans {{duree}}',
@@ -137,9 +141,16 @@ export const fr = {
   },
   oubli: {
     titre: 'Mot de passe oublié',
-    intro: 'Nous enverrons un code par SMS au numéro de votre compte.',
+    intro: {
+      EMAIL: 'Saisissez le téléphone de votre compte : nous enverrons un code à son adresse email.',
+      SMS: 'Nous enverrons un code par SMS au numéro de votre compte.',
+    },
     envoyer: 'Recevoir un code',
-    envoye: 'Si un compte existe pour le {{telephone}}, un code vient d’y être envoyé.',
+    envoye: {
+      EMAIL:
+        'Si un compte existe pour le {{telephone}}, un code vient d’être envoyé à son adresse email. Regardez aussi dans vos courriers indésirables.',
+      SMS: 'Si un compte existe pour le {{telephone}}, un code vient d’y être envoyé.',
+    },
     nouveau: 'Nouveau mot de passe',
     valider: 'Changer le mot de passe',
     change: 'Mot de passe changé. Connectez-vous avec le nouveau.',
@@ -916,6 +927,8 @@ export const fr = {
     roleLoueur: 'Loueur',
     compte: 'Compte',
     informations: 'Informations personnelles',
+    emailRefuse:
+      "Nos emails n'arrivent plus à {{email}} : l'adresse est refusée, ou un message a été signalé comme indésirable. Contactez Bougna pour la corriger.",
     informationsAide: 'Nom, téléphone, email',
     conducteur: 'Profil conducteur',
     conducteurComplet: 'Complet',

@@ -85,7 +85,7 @@ export default function PageInscription() {
     if (corps && !inscription.isPending) inscription.mutate(corps);
   };
   const aides: Partial<Record<string, string>> = {
-    telephone: t('inscription.telephoneAide'),
+    [config.data?.codesCanal === 'SMS' ? 'telephone' : 'email']: t('inscription.codeAide'),
     motDePasse: t('inscription.motDePasseAide'),
   };
   return (

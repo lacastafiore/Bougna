@@ -240,7 +240,12 @@ model Utilisateur {
   email              String    @unique
   /// Format E.164, ex. +24177000001
   telephone          String    @unique
+  /// Compte activé par le code d'inscription. Si ce code est parti par email
+  /// (emailVerifieLe rempli), rien ne prouve que le numéro appartient à la personne.
   telephoneVerifieLe DateTime? @map("telephone_verifie_le") @db.Timestamptz
+  emailVerifieLe     DateTime? @map("email_verifie_le") @db.Timestamptz
+  /// La messagerie refuse nos emails (webhook de Resend) : ne plus y écrire
+  emailRefuseLe      DateTime? @map("email_refuse_le") @db.Timestamptz
   motDePasseHash     String    @map("mot_de_passe_hash")
   dateNaissance      DateTime? @map("date_naissance") @db.Date
   /// Date d'obtention du permis (client, 10.6)

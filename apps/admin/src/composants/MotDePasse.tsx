@@ -1,5 +1,9 @@
-import { schemaDemandeOtp, schemaReinitialisationMotDePasse } from '@bougna/shared';
-import { useMutation } from '@tanstack/react-query';
+import {
+  type ReponseConfig,
+  schemaDemandeOtp,
+  schemaReinitialisationMotDePasse,
+} from '@bougna/shared';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api';
@@ -11,11 +15,16 @@ import { Bandeau } from './Elements';
 const envoyer = (chemin: string) => (corps: object) =>
   api.appeler<null>(chemin, { methode: 'POST', corps, publique: true });
 
-/** Premier mot de passe d'un agent, ou mot de passe oublié : un code arrive par SMS. */
+/** Premier mot de passe d'un agent, ou mot de passe oublié : un code arrive par email ou SMS. */
 export function MotDePasse({ revenir }: { revenir: () => void }) {
   const { t } = useTranslation();
   const [telephone, setTelephone] = useState<string>();
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
+  const config = useQuery({
+    queryKey: ['config'],
+    queryFn: () => api.appeler<ReponseConfig>('/config', { publique: true }),
+  });
+  const canal = config.data?.codesCanal ?? 'EMAIL';
   const demande = useMutation({ mutationFn: envoyer('/auth/password/forgot') });
   const changement = useMutation({ mutationFn: envoyer('/auth/password/reset') });
   const { isPending, error } = telephone ? changement : demande;
@@ -45,7 +54,11 @@ export function MotDePasse({ revenir }: { revenir: () => void }) {
 
   return (
     <form onSubmit={valider} method="post" noValidate>
-      <p>{telephone ? t('motDePasse.envoye', { telephone }) : t('motDePasse.intro')}</p>
+      <p>
+        {telephone
+          ? t(`motDePasse.envoye.${canal}`, { telephone })
+          : t(`motDePasse.intro.${canal}`)}
+      </p>
       {error && <Bandeau ton="rouge">{messageErreur(error)}</Bandeau>}
       {telephone ? (
         <>

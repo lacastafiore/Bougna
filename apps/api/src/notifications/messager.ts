@@ -1,6 +1,6 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { CanalNotification } from '@bougna/shared';
-import { ENV, type Env } from '../config/env';
+import type { Env } from '../config/env';
 
 export interface Message {
   canal: CanalNotification;
@@ -8,9 +8,28 @@ export interface Message {
   destinataire: string;
   titre: string;
   contenu: string;
+  /** Code à mettre en évidence, déjà présent dans le contenu. */
+  code?: string;
+  /** Chemin de la page de l'application où agir. */
+  lien?: string | null;
+  /** Notification d'origine : un nouvel essai avec le même identifiant ne part pas deux fois. */
+  notificationId?: string;
 }
 
-/** Point d'entrée des prestataires SMS, email et push, à brancher plus tard. */
+/** Réessayer ne servirait à rien : adresse invalide, message refusé. */
+export class EchecDefinitif extends Error {}
+
+/** Quota du prestataire atteint : inutile de réessayer avant cette date. */
+export class EchecReporte extends Error {
+  constructor(
+    message: string,
+    readonly reprendreLe: Date,
+  ) {
+    super(message);
+  }
+}
+
+/** Point d'entrée des prestataires SMS, email et push. Une exception = message non parti. */
 export abstract class Messager {
   abstract envoyer(message: Message): Promise<void>;
 }
@@ -24,10 +43,10 @@ export abstract class Messager {
 export class MessagerSimule extends Messager {
   private readonly logger = new Logger('MessageSimulé');
 
-  constructor(@Inject(ENV) private readonly env: Env) {
+  constructor(private readonly env: Env) {
     super();
     if (env.NODE_ENV === 'production') {
-      this.logger.warn('Aucun prestataire SMS, email ou push : les messages ne partent pas.');
+      this.logger.warn('Aucun prestataire SMS ou push : ces messages ne partent pas.');
     }
   }
 

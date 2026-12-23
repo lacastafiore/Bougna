@@ -4,6 +4,12 @@ import { z } from 'zod';
 
 const secret = z.string().min(32, 'Au moins 32 caractères');
 
+/** Une ligne « CLE= » du .env vaut une variable absente. */
+const facultatif = z
+  .string()
+  .optional()
+  .transform((valeur) => valeur?.trim() || undefined);
+
 const secrets = (env: {
   JWT_SECRET: string;
   OTP_SECRET: string;
@@ -53,6 +59,30 @@ const schemaEnv = z
     PAIEMENT_WEBHOOK_SECRET: secret,
     /** Le bac à sable accepte des paiements fictifs : à autoriser exprès en production. */
     PAIEMENT_SIMULE_AUTORISE: z.enum(['oui', 'non']).default('non'),
+    /** Clé Resend. Absente : les emails restent simulés. */
+    RESEND_API_KEY: facultatif,
+    /** Secret du webhook Resend, qui signale les adresses en erreur. */
+    RESEND_WEBHOOK_SECRET: facultatif.pipe(
+      z
+        .string()
+        .regex(/^whsec_.{16,}/, 'Le secret commence par whsec_')
+        .optional(),
+    ),
+    EMAIL_EXPEDITEUR: z.string().default('Bougna <notifications@bougna.co>'),
+    /** Hors production, seules ces adresses reçoivent de vrais emails. */
+    EMAIL_ESSAIS_AUTORISES: z
+      .string()
+      .default('')
+      .transform((valeur) =>
+        valeur
+          .split(',')
+          .map((adresse) => adresse.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    /** Adresse web de l'application, pour les boutons des emails. */
+    APPLICATION_URL: facultatif.pipe(z.url().optional()),
+    /** Envoi des codes d'inscription et de mot de passe. */
+    CODES_CANAL: z.enum(['EMAIL', 'SMS']).default('EMAIL'),
   })
   .refine((env) => new Set(secrets(env)).size === secrets(env).length, {
     error: 'Les secrets doivent tous être différents',
@@ -62,6 +92,13 @@ const schemaEnv = z
     error: 'Seul le paiement simulé existe : PAIEMENT_SIMULE_AUTORISE=oui (recette uniquement)',
     path: ['PAIEMENT_SIMULE_AUTORISE'],
   })
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || env.CODES_CANAL !== 'EMAIL' || env.RESEND_API_KEY,
+    {
+      error: "Sans clé Resend, aucun code ne partirait : l'inscription serait impossible",
+      path: ['RESEND_API_KEY'],
+    },
+  )
   .refine((env) => env.NODE_ENV !== 'production' || env.S3_CHIFFREMENT !== 'aucun', {
     error: 'Le chiffrement des documents est obligatoire en production',
     path: ['S3_CHIFFREMENT'],

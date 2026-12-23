@@ -35,6 +35,8 @@ export default defineConfig({
       JWT_SECRET: 'secret-de-test-pour-les-jetons-jwt-000',
       OTP_SECRET: 'secret-de-test-pour-les-codes-otp-0000',
       CHIFFREMENT_SECRET: 'secret-de-test-pour-le-chiffrement-000',
+      CODES_CANAL: 'EMAIL',
+      RESEND_WEBHOOK_SECRET: 'whsec_c2VjcmV0LWRlLXRlc3QtcG91ci1yZXNlbmQ=',
       PAIEMENT_WEBHOOK_SECRET: 'secret-de-test-pour-les-webhooks-0000',
     },
   },

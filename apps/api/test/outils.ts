@@ -8,7 +8,7 @@ import { configurer } from '../src/application';
 import type { ReponseActivation } from '@bougna/shared';
 import { JetonsService } from '../src/auth/jetons.service';
 import { EnvoisService } from '../src/notifications/envois.service';
-import { type Message, Messager } from '../src/notifications/messager';
+import { EchecDefinitif, type Message, Messager } from '../src/notifications/messager';
 import { codeTotp } from '../src/domaine/totp';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { StockageService } from '../src/stockage/stockage.service';
@@ -20,15 +20,17 @@ export class MessagerTest extends Messager {
   readonly messages: Message[] = [];
   /** Destinataires pour lesquels le prestataire est en panne. */
   readonly enPanne = new Set<string>();
+  /** Destinataires refusés pour de bon par le prestataire. */
+  readonly refuses = new Set<string>();
   async envoyer(message: Message): Promise<void> {
     if (this.enPanne.has(message.destinataire)) throw new Error('Prestataire indisponible');
+    if (this.refuses.has(message.destinataire)) throw new EchecDefinitif('Adresse invalide');
     this.messages.push(message);
   }
-  /** Dernier code reçu par SMS. */
-  code(telephone: string): string {
-    const sms = this.messages.findLast((m) => m.destinataire === telephone && m.canal === 'SMS');
-    const code = sms && /\b\d{6}\b/.exec(sms.contenu)?.[0];
-    if (!code) throw new Error(`Aucun code envoyé à ${telephone}`);
+  /** Dernier code reçu par email. */
+  code(email: string): string {
+    const code = this.messages.findLast((m) => m.destinataire === email && m.code)?.code;
+    if (!code) throw new Error(`Aucun code envoyé à ${email}`);
     return code;
   }
 }
@@ -59,7 +61,7 @@ const octet = () => randomInt(1, 255);
 export const nouvelleIp = () => `10.${octet()}.${octet()}.${octet()}`;
 const nouveauTelephone = () => `+24166${String(randomInt(1_000_000)).padStart(6, '0')}`;
 
-/** Démarre l'API complète ; seuls les SMS et le stockage de fichiers sont simulés. */
+/** Démarre l'API complète ; seuls les messages et le stockage de fichiers sont simulés. */
 export async function demarrer() {
   const messager = new MessagerTest();
   const stockage = new StockageTest();
@@ -117,7 +119,7 @@ export async function demarrer() {
     const saisie = inscription();
     const { body } = await appeler('post', '/auth/register').send(saisie).expect(201);
     const reponse = await appeler('post', '/auth/otp/verify')
-      .send({ inscriptionId: body.inscriptionId, code: messager.code(saisie.telephone) })
+      .send({ inscriptionId: body.inscriptionId, code: messager.code(saisie.email) })
       .expect(200);
     const session = reponse.body as ReponseSession;
     const { id } = session.utilisateur;
