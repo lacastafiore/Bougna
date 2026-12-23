@@ -928,8 +928,24 @@ model Appareil {
 
   utilisateur Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
 
+  recus RecuPush[]
+
   @@index([utilisateurId])
   @@map("appareil")
+}
+
+/// Push remis à Expo, dont le sort réel se lit un quart d'heure plus tard (RecusPushService).
+model RecuPush {
+  /// Identifiant donné par Expo
+  id         String   @id
+  appareilId String   @map("appareil_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  appareil Appareil @relation(fields: [appareilId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([appareilId])
+  @@map("recu_push")
 }
 
 // ───────────────────────── Authentification (14.1) ─────────────────────────

@@ -11,4 +11,11 @@ module.exports = ({ config }) =>
         icon: './assets/demarrage-expo-go.png',
         web: { ...config.web, name: config.name },
       }
-    : config;
+    : {
+        ...config,
+        android: {
+          ...config.android,
+          // Fichier Firebase, hors de git : une variable de type fichier le donne à EAS.
+          googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
+        },
+      };

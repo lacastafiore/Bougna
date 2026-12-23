@@ -195,7 +195,7 @@ describe('sessions', () => {
 
 describe('mot de passe oublié', () => {
   it('change le mot de passe et ferme les sessions', async () => {
-    const { telephone, email, refreshToken } = await c.creerCompte('CLIENT');
+    const { id, jeton, telephone, email, refreshToken } = await c.creerCompte('CLIENT');
     await vieillirCodes(telephone);
     const recus = () => c.messager.messages.filter((m) => m.destinataire === email).length;
     await c.appeler('post', '/auth/password/forgot').send({ telephone }).expect(204);
@@ -206,7 +206,12 @@ describe('mot de passe oublié', () => {
       code: c.messager.code(email),
       nouveauMotDePasse: 'nouveau-mot-de-passe',
     };
+    await c
+      .appeler('post', '/me/devices', jeton)
+      .send({ plateforme: 'ANDROID', pushToken: `essai-${telephone}` })
+      .expect(204);
     await c.appeler('post', '/auth/password/reset').send(corps).expect(204);
+    expect(await c.prisma.appareil.count({ where: { utilisateurId: id } })).toBe(0);
     await c.appeler('post', '/auth/password/reset').send(corps).expect(422);
     await rafraichir(refreshToken).expect(401);
     await connecter(email).expect(401);

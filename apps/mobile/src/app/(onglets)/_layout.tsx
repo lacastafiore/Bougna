@@ -1,14 +1,18 @@
 import { couleurs } from '@bougna/ui';
 import { Tabs } from 'expo-router/js-tabs';
 import { View } from 'react-native';
+import { useSession } from '@/api/session';
 import { Navigation } from '@/composants/Navigation';
+import { SuiviPush } from '@/ecrans/SuiviPush';
 import { useFormat } from '@/outils/ecran';
 
 export default function MiseEnPageOnglets() {
   const mobile = useFormat() === 'mobile';
+  const connecte = useSession((s) => s.statut === 'connecte');
   return (
     <View style={{ flex: 1, flexDirection: mobile ? 'column-reverse' : 'row' }}>
       <Navigation />
+      {connecte && <SuiviPush />}
       <View style={{ flex: 1 }}>
         <Tabs
           tabBar={() => null}

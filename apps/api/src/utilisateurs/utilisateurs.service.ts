@@ -138,4 +138,9 @@ export class UtilisateursService {
       create: { ...donnees, pushToken },
     });
   }
+
+  /** Sans effet si le téléphone est déjà passé à un autre compte. */
+  async retirerAppareil(utilisateurId: string, pushToken: string): Promise<void> {
+    await this.prisma.appareil.deleteMany({ where: { utilisateurId, pushToken } });
+  }
 }

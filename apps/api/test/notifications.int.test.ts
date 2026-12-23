@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NotificationsService } from '../src/notifications/notifications.service';
+import { RecusPushService } from '../src/notifications/recus-push.service';
 import { signerWebhook } from '../src/notifications/webhook-resend';
 import { type Contexte, demarrer } from './outils';
 import { ilYA } from './parcours';
@@ -82,6 +83,53 @@ describe("file d'envoi", () => {
       statutEnvoi: 'ECHOUE',
       prochainEssaiLe: null,
     });
+  });
+});
+
+describe('téléphones', () => {
+  const enregistrer = async (jeton: string) => {
+    const pushToken = randomUUID();
+    await c
+      .appeler('post', '/me/devices', jeton)
+      .send({ plateforme: 'ANDROID', pushToken })
+      .expect(204);
+    return pushToken;
+  };
+  const restants = async (utilisateurId: string) =>
+    (await c.prisma.appareil.findMany({ where: { utilisateurId } })).map((a) => a.pushToken);
+
+  it("oublie un téléphone sans l'application, dès l'envoi ou par son reçu", async () => {
+    const { id, jeton } = await c.creerCompte('LOUEUR');
+    const garde = await enregistrer(jeton);
+    const refuse = await enregistrer(jeton);
+    const tardif = await enregistrer(jeton);
+    c.messager.desinstalles.add(refuse);
+    await notifier(id);
+    await c.envois.terminer();
+    expect((await restants(id)).sort()).toEqual([garde, tardif].sort());
+
+    c.messager.recusPush.set(`recu-${garde}`, 'REMIS');
+    c.messager.recusPush.set(`recu-${tardif}`, 'TELEPHONE_INCONNU');
+    const recus = c.app.get(RecusPushService);
+    await recus.verifier();
+    // Trop tôt : Expo n'a pas encore la réponse de Firebase.
+    expect(await restants(id)).toHaveLength(2);
+    const deCeCompte = { appareil: { utilisateurId: id } };
+    await c.prisma.recuPush.updateMany({ where: deCeCompte, data: { createdAt: ilYA(16) } });
+    await recus.verifier();
+    expect(await restants(id)).toEqual([garde]);
+    expect(await c.prisma.recuPush.count({ where: deCeCompte })).toBe(0);
+  });
+
+  it('retire le téléphone à la déconnexion, pour son compte seulement', async () => {
+    const [un, autre] = [await c.creerCompte('LOUEUR'), await c.creerCompte('LOUEUR')];
+    const pushToken = await enregistrer(un.jeton);
+    const retirer = (jeton: string) =>
+      c.appeler('delete', '/me/devices', jeton).send({ pushToken }).expect(204);
+    await retirer(autre.jeton);
+    expect(await restants(un.id)).toEqual([pushToken]);
+    await retirer(un.jeton);
+    expect(await restants(un.id)).toEqual([]);
   });
 });
 

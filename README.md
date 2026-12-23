@@ -111,7 +111,7 @@ administrateurs : l'un peut aider l'autre s'il perd son téléphone.
 | `pnpm dev`        | Construit les packages partagés puis lance les trois apps |
 | `pnpm dev:api`    | API seule — santé : http://localhost:3000/api/v1/health   |
 | `pnpm dev:admin`  | Back-office — http://localhost:3001                       |
-| `pnpm dev:mobile` | Expo — touche `w` pour le web, QR code pour Expo Go       |
+| `pnpm dev:mobile` | Expo — `w` pour le web, `s` pour passer à Expo Go         |
 
 L'application mobile a besoin de l'API (`pnpm dev:api`). Le code d'inscription part par
 email ; sans clé Resend, il s'affiche dans la console de l'API. Sur un téléphone relié au même réseau Wi-Fi, l'adresse
@@ -122,7 +122,7 @@ Documentation OpenAPI de l'API : http://localhost:3000/api/docs
 
 ### Emails
 
-Les emails partent avec [Resend](https://resend.com) ; les SMS et le push restent simulés. Dans le `.env` :
+Les emails partent avec [Resend](https://resend.com) ; les SMS restent simulés. Dans le `.env` :
 `RESEND_API_KEY` (clé « Sending access ») et `EMAIL_ESSAIS_AUTORISES`, la liste des adresses qui
 reçoivent de vrais emails hors production. Pour toutes les autres, l'email est seulement écrit dans la
 console de l'API. Les réponses arrivent à l'email de contact réglé dans les paramètres du back-office.
@@ -130,6 +130,23 @@ console de l'API. Les réponses arrivent à l'email de contact réglé dans les 
 En production, créer aussi un webhook dans Resend vers `<API>/api/v1/webhooks/email/resend`
 (événements `email.bounced`, `email.complained`, `email.suppressed`) et copier son secret dans
 `RESEND_WEBHOOK_SECRET` : l'API cesse alors d'écrire aux adresses en erreur.
+
+### Notifications du téléphone (push)
+
+Elles passent par Expo, puis Firebase sur Android. Expo Go ne les reçoit pas : il faut installer une
+version d'essai, à refaire seulement quand un module natif, `app.json` ou une icône change. Le code, lui,
+arrive toujours de l'ordinateur par `pnpm dev:mobile`. Commandes à lancer depuis `apps/mobile` :
+
+1. `npx eas-cli@latest login`, puis `npx eas-cli@latest init`. L'identifiant du projet va dans
+   `app.json`, sous `extra.eas.projectId` (il n'est pas secret).
+2. Firebase, Paramètres du projet > Comptes de service : générer une clé privée, la déposer sur
+   [expo.dev](https://expo.dev) (projet > Credentials > Android > `ga.bougna.app` > FCM V1 service
+   account key), puis supprimer le fichier. Cette clé est secrète.
+3. Donner `google-services.json` (hors de git) à EAS :
+   `npx eas-cli@latest env:set development --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret`
+4. `npx eas-cli@latest build --platform android --profile development`, puis ouvrir le lien sur le
+   téléphone pour installer l'application.
+5. `PUSH_ACTIF=oui` dans le `.env`, et redémarrer l'API.
 
 Paiements : au MVP, ils sont simulés et aucun argent ne circule. Le numéro du payeur choisit le
 résultat, quelques secondes après la demande : fin en `00` = refusé, `98` = payé sans notification

@@ -19,6 +19,9 @@ export interface Message {
 /** Réessayer ne servirait à rien : adresse invalide, message refusé. */
 export class EchecDefinitif extends Error {}
 
+/** L'application n'est plus sur ce téléphone, ou n'y a plus le droit de notifier. */
+export class TelephoneInconnu extends EchecDefinitif {}
+
 /** Quota du prestataire atteint : inutile de réessayer avant cette date. */
 export class EchecReporte extends Error {
   constructor(
@@ -29,9 +32,20 @@ export class EchecReporte extends Error {
   }
 }
 
-/** Point d'entrée des prestataires SMS, email et push. Une exception = message non parti. */
+export type EtatRecu = 'REMIS' | 'TELEPHONE_INCONNU' | 'ECHOUE';
+
+/** Point d'entrée des prestataires SMS, email et push. */
 export abstract class Messager {
-  abstract envoyer(message: Message): Promise<void>;
+  /**
+   * Une exception = message non parti. Rend un numéro de reçu quand le prestataire
+   * ne connaît le sort du message que plus tard.
+   */
+  abstract envoyer(message: Message): Promise<string | void>;
+
+  /** Sort des messages déjà connu, par numéro de reçu. */
+  async lireRecus(_ids: string[]): Promise<Map<string, EtatRecu>> {
+    return new Map();
+  }
 }
 
 /**

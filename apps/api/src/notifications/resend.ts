@@ -3,7 +3,7 @@ import { CanalNotification } from '@bougna/shared';
 import type { Env } from '../config/env';
 import { composerEmail, ID_LOGO } from './email';
 import { LOGO_EMAIL } from './logo-email';
-import { EchecDefinitif, EchecReporte, type Message, Messager } from './messager';
+import { EchecDefinitif, EchecReporte, type EtatRecu, type Message, Messager } from './messager';
 
 const ADRESSE = 'https://api.resend.com/emails';
 const DELAI_MAX_MS = 10_000;
@@ -16,7 +16,7 @@ function lendemainUtc(maintenant: Date): Date {
 }
 
 /**
- * Emails réels par Resend. Les autres canaux restent simulés, comme les emails
+ * Emails réels par Resend. Les autres canaux vont au messager suivant, comme les emails
  * hors production vers une adresse absente de EMAIL_ESSAIS_AUTORISES : la base
  * de développement peut contenir les adresses de vraies personnes.
  */
@@ -25,17 +25,17 @@ export class MessagerResend extends Messager {
 
   constructor(
     private readonly env: Env,
-    private readonly simule: Messager,
+    private readonly suivant: Messager,
     /** Contact de Bougna réglé dans le back-office, qui reçoit les réponses. */
     private readonly lireAdresseReponse: () => Promise<string>,
   ) {
     super();
   }
 
-  async envoyer(message: Message): Promise<void> {
+  async envoyer(message: Message): Promise<string | void> {
     const { canal, destinataire, titre, contenu, code, lien, notificationId } = message;
     if (canal !== CanalNotification.EMAIL || !this.estAutorise(destinataire)) {
-      return this.simule.envoyer(message);
+      return this.suivant.envoyer(message);
     }
     const contact = await this.lireAdresseReponse();
     const { APPLICATION_URL } = this.env;
@@ -77,6 +77,10 @@ export class MessagerResend extends Messager {
     if (this.env.NODE_ENV === 'development') {
       this.logger.log(`EMAIL → ${destinataire} | ${titre} | envoyé pour de vrai`);
     }
+  }
+
+  override lireRecus(ids: string[]): Promise<Map<string, EtatRecu>> {
+    return this.suivant.lireRecus(ids);
   }
 
   private estAutorise(destinataire: string): boolean {

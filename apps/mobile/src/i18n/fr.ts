@@ -76,6 +76,11 @@ export const fr = {
     nonLues_other: '{{count}} non lues',
     nonLue: 'Non lue',
     toutLu: 'Tout marquer lu',
+    canal: 'Réservations et messages de Bougna',
+    coupeesTitre: 'Notifications coupées sur ce téléphone',
+    coupees:
+      'Autorisez Bougna à vous prévenir d’une demande, d’un paiement ou d’un départ, même quand l’application est fermée.',
+    reglages: 'Ouvrir les réglages du téléphone',
     groupes: { aujourdhui: 'Aujourd’hui', semaine: 'Cette semaine', avant: 'Plus ancien' },
     aucune: 'Aucune notification',
     aucuneTexte: 'Vos réservations, paiements et messages de Bougna apparaîtront ici.',

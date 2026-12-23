@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Patch,
@@ -19,6 +20,7 @@ import {
 import {
   type AjoutRole,
   type AppareilSaisi,
+  type RetraitAppareil,
   type DepotDocument,
   DOCUMENTS_UTILISATEUR,
   type ModificationProfil,
@@ -26,6 +28,7 @@ import {
   type ReponseMoi,
   schemaAjoutRole,
   schemaAppareil,
+  schemaRetraitAppareil,
   schemaDepotDocument,
   schemaModificationProfil,
   schemaReponseDocument,
@@ -127,5 +130,18 @@ export class MoiController {
     @Body(new ValidationZod(schemaAppareil)) saisie: AppareilSaisi,
   ): Promise<void> {
     return this.utilisateurs.enregistrerAppareil(moi.id, saisie);
+  }
+
+  /** Oublie ce téléphone, avant la déconnexion : il ne reçoit plus rien de ce compte. */
+  @Delete('devices')
+  @HttpCode(204)
+  @ApiCorps(schemaRetraitAppareil)
+  @ApiNoContentResponse()
+  @ApiErreurs(422)
+  retirerAppareil(
+    @Connecte() moi: UtilisateurConnecte,
+    @Body(new ValidationZod(schemaRetraitAppareil)) { pushToken }: RetraitAppareil,
+  ): Promise<void> {
+    return this.utilisateurs.retirerAppareil(moi.id, pushToken);
   }
 }

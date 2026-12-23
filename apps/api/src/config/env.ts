@@ -81,6 +81,10 @@ const schemaEnv = z
       ),
     /** Adresse web de l'application, pour les boutons des emails. */
     APPLICATION_URL: facultatif.pipe(z.url().optional()),
+    /** « oui » : les notifications partent vraiment vers les téléphones, par Expo. */
+    PUSH_ACTIF: z.enum(['oui', 'non']).default('non'),
+    /** Jeton Expo, si la sécurité renforcée du push est activée sur expo.dev. */
+    EXPO_ACCESS_TOKEN: facultatif,
     /** Envoi des codes d'inscription et de mot de passe. */
     CODES_CANAL: z.enum(['EMAIL', 'SMS']).default('EMAIL'),
   })

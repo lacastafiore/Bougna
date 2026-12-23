@@ -6,16 +6,17 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useFocusEffect } from 'expo-router';
+import { type Href, useFocusEffect, type useRouter } from 'expo-router';
 import { useCallback } from 'react';
+import { estPageLoueur } from '@/outils/notifications';
 import { api } from './index';
 import { pageSuivante } from './location';
-import { useSession } from './session';
+import { choisirEspace, useSession } from './session';
 
-const CLE_NOTIFICATIONS = ['notifications'];
+export const CLE_NOTIFICATIONS = ['notifications'];
 const CLE_LISTE = [...CLE_NOTIFICATIONS, 'liste'];
 const CLE_NON_LUES = [...CLE_NOTIFICATIONS, 'nonLues'];
-/** Sans push, la cloche se met à jour toute seule tant que l'application est ouverte. */
+/** Même sans push, la cloche se met à jour toute seule tant que l'application est ouverte. */
 const INTERROGATION_MS = 60_000;
 
 const useConnecte = () => useSession((s) => s.statut === 'connecte');
@@ -38,6 +39,17 @@ export function useNotifications() {
     enabled: connecte,
     staleTime: 0,
   });
+}
+
+/** Ouvre la page d'une notification, dans l'espace qui la contient. */
+export async function ouvrirLien(
+  router: ReturnType<typeof useRouter>,
+  lien: string,
+): Promise<void> {
+  if (estPageLoueur(lien) && useSession.getState().espace !== 'loueur') {
+    await choisirEspace('loueur');
+  }
+  router.navigate(lien as Href, { withAnchor: true });
 }
 
 export function useNonLues(): number {

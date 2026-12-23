@@ -131,6 +131,7 @@ export const schemaAppareil = z.object({
   plateforme: z.enum(Plateforme),
   pushToken: z.string().trim().min(1).max(500),
 });
+export const schemaRetraitAppareil = schemaAppareil.pick({ pushToken: true });
 
 export const DOCUMENTS_UTILISATEUR = [
   TypeDocument.PIECE_IDENTITE,
@@ -191,5 +192,6 @@ export type Rafraichissement = z.output<typeof schemaRafraichissement>;
 export type AjoutRole = z.output<typeof schemaAjoutRole>;
 export type ModificationProfil = z.output<typeof schemaModificationProfil>;
 export type SuppressionCompte = z.output<typeof schemaSuppressionCompte>;
+export type RetraitAppareil = z.output<typeof schemaRetraitAppareil>;
 export type AppareilSaisi = z.output<typeof schemaAppareil>;
 export type DepotDocument = z.output<typeof schemaDepotDocument>;
