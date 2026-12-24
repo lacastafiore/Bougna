@@ -151,6 +151,18 @@ arrive toujours de l'ordinateur par `pnpm dev:mobile`. Commandes à lancer depui
    téléphone pour installer l'application.
 5. `PUSH_ACTIF=oui` dans le `.env`, et redémarrer l'API.
 
+### Application Android reliée au serveur en ligne
+
+Le profil `essai` de `eas.json` construit une application autonome, reliée à `https://api.bougna.co` :
+elle n'a besoin ni de l'ordinateur ni du Wi-Fi. Depuis `apps/mobile`, une fois les étapes 1 à 3
+ci-dessus faites :
+
+`npx eas-cli@latest build --platform android --profile essai`
+
+Elle porte le même identifiant que la version de développement et **la remplace** sur le téléphone ; le
+lien de l'autre version permet de revenir en arrière. Toute modification de l'application demande une
+nouvelle construction ; une modification de l'API, non.
+
 Paiements : au MVP, ils sont simulés et aucun argent ne circule. Le numéro du payeur choisit le
 résultat, quelques secondes après la demande : fin en `00` = refusé, `98` = payé sans notification
 (confirmé après 3 min), `99` = jamais validé, autre = payé.

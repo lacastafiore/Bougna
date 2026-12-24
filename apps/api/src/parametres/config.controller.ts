@@ -24,6 +24,8 @@ export class ConfigController {
       cguVersion: parametres['cgu.version'],
       documentTailleMaxMo: parametres['document.taille_max_mo'],
       codesCanal: this.env.CODES_CANAL,
+      // Le prestataire simulé est le seul (config/env.ts) : à relier au vrai quand il existera.
+      paiementSimule: true,
       otpDelaiRenvoiSecondes: parametres['otp.delai_renvoi_secondes'],
       rechercheRayonKm: parametres['recherche.rayon_km'],
       dureeMinHeures: parametres['reservation.duree_min_heures'],

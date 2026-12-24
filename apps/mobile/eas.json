@@ -12,6 +12,18 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "essai": {
+      "distribution": "internal",
+      "environment": "development",
+      "node": "26.15.1",
+      "pnpm": "12.30.1",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.bougna.co/api/v1"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }
