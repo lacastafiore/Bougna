@@ -252,6 +252,7 @@ describe('erreurs et documentation', () => {
       cguVersion: '1.0',
       documentTailleMaxMo: 10,
       codesCanal: 'EMAIL',
+      paiementSimule: true,
       otpDelaiRenvoiSecondes: 60,
       rechercheRayonKm: 10,
       dureeMinHeures: 24,

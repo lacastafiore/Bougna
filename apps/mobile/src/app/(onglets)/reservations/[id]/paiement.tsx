@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 import { ErreurApi } from '@/api/erreurs';
 import { CLE_RESERVATIONS, usePaiement, usePayer, useReservation } from '@/api/location';
-import { useMoi } from '@/api/requetes';
+import { useConfig, useMoi } from '@/api/requetes';
 import { useSession } from '@/api/session';
 import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
@@ -114,6 +114,7 @@ function Formulaire({
 }) {
   const { t } = useTranslation();
   const { data: moi } = useMoi();
+  const config = useConfig();
   const cle = useCleIdempotence();
   const formulaire = useFormulaire<{ moyen: MoyenPaiement; telephone: string | null }>({
     moyen: 'AIRTEL_MONEY',
@@ -156,7 +157,7 @@ function Formulaire({
         onChangeText={(valeur) => changer('telephone', valeur)}
         erreur={erreurs.telephone}
       />
-      {__DEV__ && <Bandeau ton="info">{t('paiement.simulation')}</Bandeau>}
+      {config.data?.paiementSimule && <Bandeau ton="info">{t('paiement.simulation')}</Bandeau>}
       <BandeauErreur erreur={paiement.error} />
       <Bouton
         titre={t('paiement.payer', { montant: formaterMontant(reservation.montantTotal) })}

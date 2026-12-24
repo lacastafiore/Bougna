@@ -11,6 +11,8 @@ export const schemaReponseConfig = z.object({
   documentTailleMaxMo: z.number(),
   /** Les codes d'inscription et de mot de passe arrivent par email ou par SMS. */
   codesCanal: z.enum(['EMAIL', 'SMS']),
+  /** Aucun argent ne circule : l'écran de paiement doit le dire. */
+  paiementSimule: z.boolean(),
   otpDelaiRenvoiSecondes: z.number(),
   /** Rayon par défaut d'une recherche autour d'une position (RG-04). */
   rechercheRayonKm: z.number(),
