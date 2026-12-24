@@ -202,8 +202,9 @@ export class ReservationsService {
       }),
       this.prisma.reservation.count({ where }),
     ]);
+    const regles = await this.parametres.lire();
     return {
-      data: reservations.map((r) => this.presentation.resumer(r, vue)),
+      data: reservations.map((r) => this.presentation.resumer(r, vue, regles)),
       meta: { page, limit, total },
     };
   }
@@ -223,12 +224,14 @@ export class ReservationsService {
       include: inclusReservation,
       orderBy: [{ dateDebut: 'asc' }, { id: 'asc' }],
     });
-    return reservations.map((r) => this.presentation.resumer(r, 'client'));
+    const regles = await this.parametres.lire();
+    return reservations.map((r) => this.presentation.resumer(r, 'client', regles));
   }
 
   async lire(utilisateurId: string, id: string): Promise<ReponseReservation> {
     const reservation = await trouverReservation(this.prisma, id, accesPartie(utilisateurId));
-    return this.presentation.detailler(reservation, this.vue(reservation, utilisateurId));
+    const regles = await this.parametres.lire();
+    return this.presentation.detailler(reservation, this.vue(reservation, utilisateurId), regles);
   }
 
   /** US-CLI-07 : montant affiché avant que le client confirme son annulation. */

@@ -217,9 +217,19 @@ export const EntiteHistorisee = {
   REMBOURSEMENT: 'REMBOURSEMENT',
   VERSEMENT: 'VERSEMENT',
   LITIGE: 'LITIGE',
+  AVIS: 'AVIS',
+  REPONSE_AVIS: 'REPONSE_AVIS',
 } as const;
 
 export type EntiteHistorisee = (typeof EntiteHistorisee)[keyof typeof EntiteHistorisee];
+
+export const StatutAvis = {
+  EN_ATTENTE: 'EN_ATTENTE',
+  PUBLIE: 'PUBLIE',
+  REJETE: 'REJETE',
+} as const;
+
+export type StatutAvis = (typeof StatutAvis)[keyof typeof StatutAvis];
 
 export const ObjetOtp = {
   INSCRIPTION: 'INSCRIPTION',

@@ -89,7 +89,8 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - `pnpm dev:valider` (`apps/api/prisma/valider.ts`) stands in for the back office in development: through the local API, it approves pending identity documents and listings, then sends the payouts due.
 - `pnpm db:demo` (`apps/api/prisma/demo.ts`) publishes 12 vehicles with generated illustrations, owned by `loueur@bougna.test`.
 - `apps/mobile/metro.config.js` loads the root `.env`; only `EXPO_PUBLIC_*` reaches the bundle. In development on a phone, `localhost` in the API address is replaced by the address of the Expo server.
-- Out of MVP and absent from the schema: agence, option, avis, conversation/message, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
+- Reviews (`src/avis/`, pure rules in `domaine/avis.ts`, table `avis`): one row per author and booking. A client's review carries `vehiculeId` and `noteVehicule`, an owner's never does: this is how the two kinds are told apart. The period starts at the confirmed return, or 24 h after the planned end while the booking stays `EN_COURS`; the booking status never changes. `visibleLe` is the only truth for "readable and counted" (`AVIS_VISIBLES`), set in one place, `AvisService.publier`, which also recomputes the averages under locks. A review waits for the other one (or the end of the period), for its own 5 minutes, and for its text to be read by an agent; a review without text waits for nobody. A rejected text is hidden, its ratings still count. Agents send back the date of the text they read (`vuLe`), refused with a 409 if it changed. A client's rating (`utilisateur.noteClient`) only goes to that client and to owners holding one of their bookings, never to a public route. Authors are shown as « Sarah M. », or null (« Ancien membre ») once deleted. `AvisService.traiter` runs every minute (off in tests): publications, then one invitation per booking.
+- Out of the current schema: agence, option, conversation/message, facture. Status transitions of non-booking entities go to `historique_statut`; bookings use `reservation_historique`.
 
 ## Toolchain (Windows dev machine)
 
@@ -104,7 +105,7 @@ Ports: API 3000 (`/api/v1`, Swagger at `/api/docs`), admin 3001, Expo web 8081.
 - PostgreSQL + PostGIS, Prisma, Redis, MinIO en local. TanStack Query + Zustand côté front.
 - TypeScript strict, ESLint + Prettier, Husky/lint-staged, commits conventionnels.
 - PayPal, caution en séquestre, multi-agences, anglais/multi-devises : hors périmètre (V2).
-- Périmètre : MVP de la section 21 uniquement (Airtel Money / Moov Money, versement déclenché manuellement par l'admin).
+- Périmètre : le MVP de la section 21, puis les fonctions de la version 1.1, autorisées par l'utilisateur le 2026-12-24, un lot à la fois et avec son accord. La V2 reste hors périmètre. MVP (Airtel Money / Moov Money, versement déclenché manuellement par l'admin).
 
 ## Règles non négociables
 
@@ -230,7 +231,7 @@ Ils remplacent les règles du cahier des charges sur les litiges (10.4 et 10.5 :
 - Un avertissement reste affiché jusqu'à son retrait, après un nombre de bonnes locations. Trop d'avertissements suspendent le compte, que seul un administrateur rétablit ; la personne avertie peut contacter Bougna par téléphone ou email.
 - Toute sanction survit à la suppression du compte, pour le client comme pour le loueur : recréé avec le même numéro ou le même email, il retrouve ses avertissements, son compteur d'annulations et sa suspension de loueur. Une pièce d'identité expirée n'est pas une sanction.
 
-À valider par l'utilisateur : les deux seuils (3 avertissements, comme en 10.4 ; 3 bonnes locations) et la définition d'une bonne location ; les annulations du loueur comptées à part.
+Validé le 2026-12-24 : suspension après 3 avertissements ; un avertissement est retiré après UNE bonne location (rendue depuis l'avertissement, sans litige) ; les annulations du loueur sont comptées à part.
 
 ## Arbitrages validés (emails et notifications, après le MVP)
 
@@ -243,6 +244,17 @@ Ils remplacent les règles du cahier des charges sur les litiges (10.4 et 10.5 :
 - Lot BGN-23 : l'adresse email se change depuis le profil, avec le mot de passe et un code envoyé à la nouvelle adresse ; l'ancienne est prévenue.
 
 Emails obligatoires (validés le 2026-12-23) : sécurité, argent, réservations, litiges et sanctions. Sont facultatifs les rappels, l'état des lieux, le retour confirmé, les messages de l'autre partie dans un litige, et le suivi des annonces, des documents et de la pièce d'identité (sauf une suspension).
+
+## Arbitrages validés (avis et notes, version 1.1, BGN-27)
+
+- Un seul formulaire : le client note le véhicule et le loueur, le loueur note le client, de 1 à 5, avec un commentaire facultatif.
+- Un avis se donne dans les 14 jours après le retour. Sans retour confirmé, il s'ouvre 24 h après la fin prévue, sans changer le statut de la réservation.
+- Il devient visible quand les deux avis sont donnés, ou à la fin du délai.
+- L'auteur peut le modifier pendant 5 minutes, sauf si Bougna a déjà décidé. Une seule réponse est possible.
+- Un modérateur ou un administrateur relit les commentaires et les réponses avant publication ; les notes sans texte passent directement. Une mauvaise note seule n'est pas un motif de rejet.
+- La note du client est vue par lui-même et par les loueurs qui reçoivent sa réservation, jamais par le public.
+- Nom affiché : prénom et initiale, puis « Ancien membre » si le compte est supprimé.
+- Un avis n'a aucun effet sur l'argent ni sur les sanctions ; un litige n'empêche pas d'en donner un.
 
 ## Arbitrages validés (mise en ligne)
 

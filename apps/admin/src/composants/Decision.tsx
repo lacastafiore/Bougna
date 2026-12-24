@@ -13,7 +13,7 @@ export interface Proposition extends Demande {
   fait: string | ((reponse: unknown) => string);
   ton: 'ok' | 'danger';
   /** Absent : aucun motif. Sinon, qui le lira : « interne », personne hors de Bougna. */
-  motif?: 'loueur' | 'parties' | 'interne';
+  motif?: 'loueur' | 'auteur' | 'parties' | 'interne';
   /** Demande la part rendue au client, en pourcentage. */
   remboursement?: boolean;
 }
@@ -28,6 +28,7 @@ interface Props {
 
 const AIDES = {
   loueur: 'decision.motifAide',
+  auteur: 'decision.motifAuteur',
   parties: 'decision.motifParties',
   interne: 'decision.motifInterne',
 } as const;

@@ -8,8 +8,8 @@
 // - index géographique PostGIS sur vehicule (RG-04) ;
 // - contraintes CHECK sur les dates et montants.
 //
-// Hors MVP (section 21), donc absents : agence, option, avis, conversation/message,
-// litige, facture. Ils arriveront avec leurs lots.
+// Absents pour l'instant : agence, option, conversation/message, facture. Ils
+// arriveront avec leurs lots.
 
 generator client {
   provider     = "prisma-client"
@@ -198,6 +198,8 @@ enum EntiteHistorisee {
   REMBOURSEMENT
   VERSEMENT
   LITIGE
+  AVIS
+  REPONSE_AVIS
 }
 
 enum MotifLitige {
@@ -224,6 +226,13 @@ enum TypeSanction {
   AVERTISSEMENT
   SUSPENSION
   EXCLUSION
+}
+
+/// Modération d'un texte : commentaire ou réponse
+enum StatutAvis {
+  EN_ATTENTE
+  PUBLIE
+  REJETE
 }
 
 enum ObjetOtp {
@@ -257,6 +266,9 @@ model Utilisateur {
   langue             String    @default("fr")
   statutKyc          StatutKyc @default(NON_SOUMIS) @map("statut_kyc")
   photoUrl           String?   @map("photo_url")
+  /// Moyenne des avis des loueurs sur ce client, jamais publique
+  noteClient         Decimal?  @map("note_client") @db.Decimal(3, 2)
+  nbAvisClient       Int       @default(0) @map("nb_avis_client")
   derniereConnexion  DateTime? @map("derniere_connexion") @db.Timestamptz
   cguVersion         String?   @map("cgu_version")
   cguAccepteesLe     DateTime? @map("cgu_acceptees_le") @db.Timestamptz
@@ -297,6 +309,8 @@ model Utilisateur {
   sanctions              Sanction[]                @relation("SanctionUtilisateur")
   sanctionsPrononcees    Sanction[]                @relation("SanctionAgent")
   sanctionsLevees        Sanction[]                @relation("SanctionLevee")
+  avisDonnes             Avis[]                    @relation("AvisAuteur")
+  avisRecus              Avis[]                    @relation("AvisCible")
 
   @@index([empreinteTelephone])
   @@index([empreinteEmail])
@@ -326,6 +340,7 @@ model LoueurProfil {
   tauxCommissionSpecifique Decimal?        @map("taux_commission_specifique") @db.Decimal(5, 2)
   modeReservationDefaut    ModeReservation @default(INSTANTANEE) @map("mode_reservation_defaut")
   noteMoyenne              Decimal?        @map("note_moyenne") @db.Decimal(3, 2)
+  nbAvis                   Int             @default(0) @map("nb_avis")
   /// Annulations à l'initiative du loueur (pénalités, 10.4)
   nbAnnulations            Int             @default(0) @map("nb_annulations")
   createdAt                DateTime        @default(now()) @map("created_at") @db.Timestamptz
@@ -416,6 +431,7 @@ model Vehicule {
   latitude              Float
   longitude             Float
   noteMoyenne           Decimal?           @map("note_moyenne") @db.Decimal(3, 2)
+  nbAvis                Int                @default(0) @map("nb_avis")
   createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt             DateTime?          @map("deleted_at") @db.Timestamptz
@@ -431,6 +447,7 @@ model Vehicule {
   indisponibilites Indisponibilite[]
   reservations     Reservation[]
   documents        DocumentKyc[]
+  avis             Avis[]
 
   @@index([loueurId])
   @@index([statut, villeId])
@@ -569,6 +586,8 @@ model Reservation {
   /// Dernier rappel avant le départ, puis avant le retour (section 16)
   rappelDepartLe       DateTime?         @map("rappel_depart_le") @db.Timestamptz
   rappelRetourLe       DateTime?         @map("rappel_retour_le") @db.Timestamptz
+  /// Invitation à donner son avis, envoyée une fois aux deux parties
+  invitationAvisLe     DateTime?         @map("invitation_avis_le") @db.Timestamptz
   /// Paliers de remboursement acceptés par le client (10.4)
   politiqueAnnulation  Json              @map("politique_annulation")
   motifAnnulation      String?           @map("motif_annulation")
@@ -587,6 +606,7 @@ model Reservation {
   paiements     Paiement[]
   versement     VersementReservation?
   litiges       Litige[]
+  avis          Avis[]
 
   @@index([clientId, statut])
   @@index([loueurId, statut])
@@ -750,6 +770,53 @@ model Sanction {
   @@index([utilisateurId])
   @@index([litigeId])
   @@map("sanction")
+}
+
+// ───────────────────────────────── Avis ─────────────────────────────────
+
+/// Un avis par personne et par location (10.6). Le client note le véhicule et le
+/// loueur, le loueur note le client. Il reste caché jusqu'à visible_le.
+model Avis {
+  id                String      @id @default(uuid(7)) @db.Uuid
+  reservationId     String      @map("reservation_id") @db.Uuid
+  auteurId          String      @map("auteur_id") @db.Uuid
+  /// Personne notée : le loueur, ou le client
+  cibleId           String      @map("cible_id") @db.Uuid
+  /// Rempli, avec sa note, si et seulement si l'auteur est le client (CHECK)
+  vehiculeId        String?     @map("vehicule_id") @db.Uuid
+  noteVehicule      Int?        @map("note_vehicule")
+  /// Note de la personne, de 1 à 5
+  note              Int
+  commentaire       String?
+  /// Modération du commentaire ; null sans commentaire (CHECK). Rejeté, le texte
+  /// reste caché mais les notes comptent.
+  statut            StatutAvis?
+  motifRejet        String?     @map("motif_rejet")
+  /// Première décision d'un agent : l'auteur ne peut plus modifier son avis
+  modereLe          DateTime?   @map("modere_le") @db.Timestamptz
+  /// Dernier envoi de l'auteur ; un agent ne décide que sur le texte qu'il a lu
+  modifieLe         DateTime    @default(now()) @map("modifie_le") @db.Timestamptz
+  /// Devenu visible et compté dans les moyennes ; ne redevient jamais caché
+  visibleLe         DateTime?   @map("visible_le") @db.Timestamptz
+  /// Réponse de la personne notée, une seule fois
+  reponse           String?
+  reponseStatut     StatutAvis? @map("reponse_statut")
+  reponseMotifRejet String?     @map("reponse_motif_rejet")
+  reponseLe         DateTime?   @map("reponse_le") @db.Timestamptz
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  reservation Reservation @relation(fields: [reservationId], references: [id])
+  auteur      Utilisateur @relation("AvisAuteur", fields: [auteurId], references: [id])
+  cible       Utilisateur @relation("AvisCible", fields: [cibleId], references: [id])
+  vehicule    Vehicule?   @relation(fields: [vehiculeId], references: [id], onDelete: Restrict)
+
+  @@unique([reservationId, auteurId])
+  @@index([vehiculeId, visibleLe])
+  @@index([cibleId, visibleLe])
+  @@index([statut])
+  @@index([reponseStatut])
+  @@map("avis")
 }
 
 // ─────────────────────────────── Paiements ───────────────────────────────

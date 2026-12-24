@@ -15,6 +15,9 @@ import { AuthGuard } from './auth/gardes';
 import { DUREE_ACCES_SECONDES, JetonsService } from './auth/jetons.service';
 import { OtpService } from './auth/otp.service';
 import { ReponseSessionService } from './auth/reponse-session.service';
+import { AdminAvisController, AvisController } from './avis/avis.controller';
+import { AvisService } from './avis/avis.service';
+import { ModerationAvisService } from './avis/moderation-avis.service';
 import { ChiffrementService } from './commun/chiffrement';
 import { FiltreErreurs } from './commun/filtre-erreurs';
 import { LimiteurGuard, LimiteurService } from './commun/limiteur';
@@ -207,6 +210,13 @@ class ReservationsModule {}
 })
 class LitigesModule {}
 
+@Module({
+  imports: [ReservationsModule],
+  controllers: [AvisController, AdminAvisController],
+  providers: [AvisService, ModerationAvisService],
+})
+class AvisModule {}
+
 @Module({ controllers: [ModelesController], providers: [ModelesService] })
 class ModelesModule {}
 
@@ -229,6 +239,7 @@ class SuppressionModule {}
     VersementsModule,
     ReservationsModule,
     LitigesModule,
+    AvisModule,
     ModelesModule,
     SuppressionModule,
   ],

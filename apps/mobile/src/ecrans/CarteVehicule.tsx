@@ -3,6 +3,7 @@ import { couleurs, espaces, rayons } from '@bougna/ui';
 import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Moyenne } from '@/composants/Etoiles';
 import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { nommerJours } from '@/outils/messages';
@@ -30,16 +31,10 @@ export function CarteVehicule({
       >
         <Photo adresse={v.miniature} style={vertical ? styles.photoHaute : styles.photo} />
         <View style={styles.textes}>
-          <View style={styles.titre}>
-            <Texte variante="fort" numberOfLines={1} style={{ flex: 1 }}>
-              {`${v.marque} ${v.modele} ${v.annee}`}
-            </Texte>
-            {v.note !== null && (
-              <Texte variante="petit" accessibilityLabel={t('vehicule.note', { note: v.note })}>
-                {`★ ${v.note.toLocaleString('fr-FR')}`}
-              </Texte>
-            )}
-          </View>
+          <Texte variante="fort" numberOfLines={1}>
+            {`${v.marque} ${v.modele} ${v.annee}`}
+          </Texte>
+          {v.note !== null && <Moyenne note={v.note} nbAvis={v.nbAvis} />}
           <Texte variante="petit" numberOfLines={1}>
             {lieu.filter(Boolean).join(' · ')}
           </Texte>
@@ -74,5 +69,4 @@ const styles = StyleSheet.create({
   photo: { width: 116 },
   photoHaute: { width: '100%', aspectRatio: 16 / 10 },
   textes: { flex: 1, minWidth: 0, gap: 2, padding: espaces.m },
-  titre: { flexDirection: 'row', alignItems: 'center', gap: espaces.s },
 });

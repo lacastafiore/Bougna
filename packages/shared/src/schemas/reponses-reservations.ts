@@ -11,6 +11,7 @@ import {
   TypeMoyenEncaissement,
   TypeParametre,
 } from '../enums';
+import { avisDonne, avisRecu } from './reponses-avis';
 import { schemaCoordonnees, schemaId } from './communs';
 import { schemaControle } from './etat-des-lieux';
 import { schemaPage } from './reponses';
@@ -55,6 +56,10 @@ export const schemaReponseResumeReservation = resume.extend({
   /** Ce qui revient au loueur après une annulation. Donné au loueur seulement. */
   partLoueurAnnulation: z.number().nullable(),
   litigeOuvert: z.boolean(),
+  /** L'utilisateur peut donner son avis maintenant. */
+  avisPossible: z.boolean(),
+  /** Note du client, donnée au loueur seulement ; null sans avis. */
+  noteClient: z.object({ note: z.number(), nbAvis: z.number() }).nullable(),
 });
 
 /** Photo d'une partie du véhicule ; les liens durent 5 minutes. */
@@ -113,6 +118,15 @@ export const schemaReponseReservation = schemaReponseResumeReservation.extend({
     vidange: z.boolean(),
   }),
   paiement: z.object({ id: schemaId, statut: z.enum(StatutPaiement) }).nullable(),
+  avis: z.object({
+    /** Dernier moment pour donner un avis ; null tant que ce n'est pas ouvert. */
+    jusquAu: instant.nullable(),
+    /** L'autre partie a donné le sien, encore caché ou non. */
+    autreDonne: z.boolean(),
+    donne: avisDonne.nullable(),
+    /** Null tant qu'il n'est pas visible. */
+    recu: avisRecu.nullable(),
+  }),
 });
 
 /** Montants affichés avant de confirmer une annulation (US-CLI-07). */

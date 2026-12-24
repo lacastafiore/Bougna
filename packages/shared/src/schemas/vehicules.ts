@@ -135,6 +135,8 @@ export const schemaRecherche = schemaPagination
     /** Les bornes portent sur le prix par jour. */
     prixMin: schemaPrixFiltre.optional(),
     prixMax: schemaPrixFiltre.optional(),
+    /** Note moyenne du véhicule ; un véhicule sans avis est alors écarté. */
+    noteMin: z.coerce.number().min(1).max(5).optional(),
     tri: z.enum(TRIS_RECHERCHE).default('pertinence'),
   })
   .refine(finApresDebut, ERREUR_PERIODE)

@@ -4,6 +4,7 @@ import { ErreurApi, ErreurReseau } from '@/api/client';
 import { ECRANS, ecranDe, ecransPermis, estAgent } from './acces';
 import {
   actionsAnnonce,
+  actionsAvis,
   actionsDocument,
   actionsKyc,
   annulationPossible,
@@ -37,6 +38,7 @@ describe('accès par rôle', () => {
     expect(ecransPermis([Role.MODERATEUR]).map(({ cle }) => cle)).toEqual([
       'identites',
       'annonces',
+      'avis',
     ]);
     expect(ecransPermis([Role.ADMIN]).map(({ cle }) => cle)).toContain('marques');
     expect(ecransPermis([Role.FINANCE]).map(({ cle }) => cle)).toEqual([
@@ -52,6 +54,12 @@ describe('accès par rôle', () => {
     expect(ecranDe('/annonces')?.cle).toBe('annonces');
     expect(ecranDe('/annonces-x')).toBeUndefined();
   });
+});
+
+it('propose de publier ou de retirer un texte selon son état', () => {
+  expect(actionsAvis('EN_ATTENTE')).toEqual(['rejeter', 'publier']);
+  expect(actionsAvis('PUBLIE')).toEqual(['retirer']);
+  expect(actionsAvis('REJETE')).toEqual(['publier']);
 });
 
 describe('filtre dans l’adresse', () => {

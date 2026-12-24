@@ -65,3 +65,8 @@ describe('notifications', () => {
     expect(estPageLoueur('/')).toBe(false);
   });
 });
+
+it('distingue un avis d’un avertissement', () => {
+  expect(iconeNotification('AVIS_RECU')).toBe('etoile');
+  expect(iconeNotification('AVERTISSEMENT_LEVE')).toBe('alerte');
+});

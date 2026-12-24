@@ -30,6 +30,7 @@ export const EXEMPLES = {
   date: '31/01/2027 à 18:00',
   conclusion: 'accord trouvé entre les parties.',
   adresse: 'a•••@exemple.com',
+  note: '5',
 } as const;
 export type Variable = keyof typeof EXEMPLES;
 
@@ -275,6 +276,30 @@ export const EVENEMENTS = {
     page: 'reservation',
     emailObligatoire: false,
     variables: LOCATION,
+  },
+  AVIS_INVITATION: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: false,
+    variables: [...LOCATION, 'echeance'],
+  },
+  AVIS_RECU: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: false,
+    variables: [...LOCATION, 'note'],
+  },
+  AVIS_REPONSE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: false,
+    variables: LOCATION,
+  },
+  AVIS_REJETE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: false,
+    variables: [...LOCATION, 'motif'],
   },
   VERSEMENT_EFFECTUE: {
     groupe: 'argent',

@@ -1,5 +1,6 @@
 export * from './constantes';
 export * from './enums';
+export * from './schemas/avis';
 export * from './schemas/communs';
 export * from './schemas/comptes';
 export * from './schemas/etat-des-lieux';

@@ -35,6 +35,7 @@ export function iconeNotification(evenement: ReponseNotification['evenement']): 
     [/^ANNONCE/, 'voiture'],
     [/^DOCUMENT/, 'document'],
     [/^LITIGE/, 'message'],
+    [/^AVIS/, 'etoile'],
     [/^(SANCTION|AVERTISSEMENT|ALERTE)/, 'alerte'],
     [/^(PAIEMENT|VERSEMENT|MOYEN)/, 'revenus'],
     [/^(ETAT_DES_LIEUX|RETOUR)/, 'valide'],

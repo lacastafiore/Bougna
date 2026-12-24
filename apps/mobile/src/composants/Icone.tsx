@@ -4,6 +4,8 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 const cercle = <Circle cx="12" cy="12" r="9" />;
 
+export const ETOILE = 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z';
+
 /** Tracés des maquettes, plus quelques-uns dans le même style. */
 const traces = {
   accueil: <Path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10" />,
@@ -109,6 +111,7 @@ const traces = {
     </>
   ),
   demandes: <Path d="M3 13h5l1.5 3h5L16 13h5M3 13l3-8h12l3 8v6H3z" />,
+  etoile: <Path d={ETOILE} />,
   suite: <Path d="M9 6l6 6-6 6" />,
   retour: <Path d="M15 6l-6 6 6 6" />,
   oeil: (

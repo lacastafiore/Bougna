@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   Carburant,
+  type Parametres,
   type ReponseEtatDesLieux,
   type ReponseLitige,
   type ReponsePhotoEtat,
@@ -10,12 +11,14 @@ import {
   schemaPolitiqueAnnulation,
   StatutLitige,
 } from '@bougna/shared';
+import { versAvisDonne, versAvisRecu } from '../avis/avis';
 import { partRemboursee } from '../domaine/annulation';
+import { dansPeriode, periodeAvis } from '../domaine/avis';
 import { litigePossible } from '../domaine/litige';
 import { cleMiniature } from '../stockage/images';
 import { StockageService } from '../stockage/stockage.service';
 import { PresentationService } from '../vehicules/presentation.service';
-import { dateRetour, type Reservation, STATUTS_CONFIRMES } from './reservation';
+import { dateRetour, locationNotee, type Reservation, STATUTS_CONFIRMES } from './reservation';
 
 /** Met les réservations au format de l'API, selon la partie qui les regarde. */
 @Injectable()
@@ -55,7 +58,11 @@ export class PresentationReservationService {
     return loueur.loueurProfil?.raisonSociale ?? `${loueur.prenom} ${loueur.nom}`;
   }
 
-  resumer(reservation: Reservation, vuePar: 'client' | 'loueur'): ReponseResumeReservation {
+  resumer(
+    reservation: Reservation,
+    vuePar: 'client' | 'loueur',
+    regles: Parametres,
+  ): ReponseResumeReservation {
     const { client, loueur, statut, montantLoueur, montantTotal, montantRembourse } = reservation;
     const confirmee = STATUTS_CONFIRMES.includes(statut);
     const autre = vuePar === 'client' ? loueur : client;
@@ -71,6 +78,34 @@ export class PresentationReservationService {
       remboursementPct: partRemboursee(montantTotal, montantRembourse),
       partLoueurAnnulation: vuePar === 'loueur' ? reservation.partLoueurAnnulation : null,
       litigeOuvert: this.litigeOuvert(reservation),
+      avisPossible: this.avisPossible(reservation, vuePar, regles),
+      noteClient:
+        vuePar === 'loueur' && client.noteClient && !client.deletedAt
+          ? { note: client.noteClient.toNumber(), nbAvis: client.nbAvisClient }
+          : null,
+    };
+  }
+
+  /** Mêmes contrôles que AvisService.donner. */
+  private avisPossible(r: Reservation, vuePar: 'client' | 'loueur', regles: Parametres): boolean {
+    const auteurId = vuePar === 'client' ? r.clientId : r.loueurId;
+    return (
+      dansPeriode(periodeAvis(locationNotee(r), regles), new Date()) &&
+      !r.avis.some((avis) => avis.auteurId === auteurId || avis.visibleLe)
+    );
+  }
+
+  private avis(r: Reservation, vuePar: 'client' | 'loueur', regles: Parametres) {
+    const auteurId = vuePar === 'client' ? r.clientId : r.loueurId;
+    const maintenant = new Date();
+    const donne = r.avis.find((avis) => avis.auteurId === auteurId);
+    const recu = r.avis.find((avis) => avis.auteurId !== auteurId);
+    const periode = periodeAvis(locationNotee(r), regles);
+    return {
+      jusquAu: periode && maintenant >= periode.debut ? periode.fin.toISOString() : null,
+      autreDonne: recu !== undefined,
+      donne: donne ? versAvisDonne(donne, regles, maintenant) : null,
+      recu: recu?.visibleLe ? versAvisRecu(recu) : null,
     };
   }
 
@@ -152,12 +187,13 @@ export class PresentationReservationService {
   async detailler(
     reservation: Reservation,
     vuePar: 'client' | 'loueur',
+    regles: Parametres,
   ): Promise<ReponseReservation> {
     const { vehicule, paiements, statut } = reservation;
     const devoile = vuePar === 'loueur' || STATUTS_CONFIRMES.includes(statut);
     const [paiement] = paiements;
     return {
-      ...this.resumer(reservation, vuePar),
+      ...this.resumer(reservation, vuePar, regles),
       lieuPrise: reservation.lieuPrise,
       lieuRetour: reservation.lieuRetour,
       montantLocation: reservation.montantLocation,
@@ -185,6 +221,7 @@ export class PresentationReservationService {
         vidange: vehicule.carburant !== Carburant.ELECTRIQUE,
       },
       paiement: paiement ? { id: paiement.id, statut: paiement.statut } : null,
+      avis: this.avis(reservation, vuePar, regles),
     };
   }
 }

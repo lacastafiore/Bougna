@@ -46,10 +46,11 @@ function formateur(options: Intl.DateTimeFormatOptions) {
 /** « 31 juil. » */
 export const formaterJour = formateur({ day: 'numeric', month: 'short' });
 const jourAbrege = formateur({ weekday: 'short', day: 'numeric', month: 'short' });
-const heureMinutes = formateur({ hour: '2-digit', minute: '2-digit' });
+/** « 09:05 » */
+export const formaterMoment = formateur({ hour: '2-digit', minute: '2-digit' });
 /** « ven. 31 juil. à 09:00 » */
 export const formaterInstant = (instant: Date | string): string =>
-  `${jourAbrege(instant)} à ${heureMinutes(instant)}`;
+  `${jourAbrege(instant)} à ${formaterMoment(instant)}`;
 export const formaterPeriode = (debut: string, fin: string): string =>
   `${formaterJour(debut)} → ${formaterJour(fin)}`;
 const moisLong = formateur({ month: 'long', year: 'numeric' });

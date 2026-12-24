@@ -59,6 +59,10 @@ export const schemaParametres = z
     'etat_des_lieux.alerte_vidange_km': entier,
     'sanction.avertissements_avant_suspension': entierPositif,
     'sanction.locations_pour_retrait': entierPositif,
+    'avis.delai_jours': entierPositif,
+    'avis.modification_minutes': entier,
+    'avis.ouverture_sans_retour_heures': entier,
+    'avis.invitation_heures': entier,
     'document.taille_max_mo': z.int().min(1).max(20),
   })
   .refine((p) => p['annonce.photos_min'] <= p['annonce.photos_max'], {

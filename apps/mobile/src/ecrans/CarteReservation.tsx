@@ -4,6 +4,7 @@ import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Badge } from '@/composants/Badge';
+import { Moyenne } from '@/composants/Etoiles';
 import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { formaterInstant, formaterPeriode } from '@/outils/dates';
@@ -56,6 +57,7 @@ export function CarteReservation({
           <Texte variante="petit">
             {`${formaterPeriode(r.debut, r.fin)} · ${recue ? r.contact.nom : [r.zone, r.ville].filter(Boolean).join(', ')}`}
           </Texte>
+          {r.noteClient && <Moyenne {...r.noteClient} />}
           {aPayer && r.expireLe && (
             <Texte variante="petit" couleur="ambre700">
               {t('reservations.payerAvant', { heure: formaterInstant(r.expireLe) })}
@@ -83,7 +85,9 @@ export function CarteReservation({
                 : formaterMontant(r.montantTotal)}
             </Texte>
             <Texte variante="fort" couleur="bleu600">
-              {t(aPayer ? 'reservations.payer' : 'reservations.voir')}
+              {t(
+                aPayer ? 'reservations.payer' : r.avisPossible ? 'avis.noter' : 'reservations.voir',
+              )}
             </Texte>
           </View>
         </View>

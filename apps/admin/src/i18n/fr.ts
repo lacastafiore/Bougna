@@ -29,6 +29,7 @@ export const fr = {
     admin: 'admin',
     identites: 'Identités',
     annonces: 'Annonces',
+    avis: 'Avis',
     transactions: 'Transactions',
     versements: 'Versements',
     litiges: 'Litiges',
@@ -107,6 +108,7 @@ export const fr = {
   decision: {
     motif: 'Motif',
     motifAide: 'Le loueur recevra ce texte : dites-lui ce qu’il doit corriger.',
+    motifAuteur: 'L’auteur du texte recevra ce motif.',
     motifParties: 'Le client et le loueur recevront ce texte.',
     part: 'Part remboursée au client (%)',
     partAide:
@@ -559,6 +561,10 @@ export const fr = {
       ETAT_DES_LIEUX_PRET: 'État des lieux à contrôler (client)',
       ETAT_DES_LIEUX_A_CORRIGER: 'État des lieux à corriger (loueur)',
       RETOUR_CONFIRME: 'Retour du véhicule confirmé (client)',
+      AVIS_INVITATION: 'Invitation à donner son avis',
+      AVIS_RECU: 'Avis reçu',
+      AVIS_REPONSE: 'Réponse à un avis',
+      AVIS_REJETE: 'Commentaire ou réponse non publié',
       VERSEMENT_EFFECTUE: 'Versement effectué (loueur)',
       VERSEMENT_ECHOUE: 'Versement impossible (loueur)',
       MOYEN_ENCAISSEMENT_MODIFIE: 'Moyen d’encaissement modifié (loueur)',
@@ -614,6 +620,11 @@ export const fr = {
       kyc_alertes_expiration_jours: 'Alertes avant l’expiration d’un document (jours)',
       sanction_avertissements_avant_suspension: 'Avertissements avant la suspension du compte',
       sanction_locations_pour_retrait: 'Locations sans litige pour retirer un avertissement',
+      avis_delai_jours: 'Temps pour donner un avis après le retour (jours)',
+      avis_modification_minutes: 'Temps pour corriger un avis envoyé (minutes)',
+      avis_ouverture_sans_retour_heures:
+        'Avis possible sans retour confirmé, après la fin prévue (heures)',
+      avis_invitation_heures: 'Invitation à donner un avis après le retour (heures)',
       document_taille_max_mo: 'Taille maximale d’un fichier (Mo, 20 au plus)',
       contact_telephone: 'Téléphone de Bougna, affiché dans l’application',
       contact_email: 'Email de Bougna, affiché dans l’application',
@@ -645,6 +656,47 @@ export const fr = {
     retirerPalier: 'Retirer le palier {{numero}}',
     paliersInvalides:
       'Donnez des nombres entiers, des délais tous différents, des parts entre 0 et 100, et un palier à 0 heure.',
+  },
+  avis: {
+    titre: 'Avis',
+    sousTitre: 'Relisez les commentaires et les réponses avant leur publication.',
+    filtres: { EN_ATTENTE: 'À relire', PUBLIE: 'Publiés', REJETE: 'Non publiés' },
+    vides: {
+      EN_ATTENTE: 'Aucun texte à relire.',
+      PUBLIE: 'Aucun texte publié.',
+      REJETE: 'Aucun texte refusé.',
+    },
+    statuts: { EN_ATTENTE: 'À relire', PUBLIE: 'Accepté', REJETE: 'Non publié' },
+    commentaire: 'Commentaire',
+    reponse: 'Réponse',
+    regle:
+      'Vous ne jugez que le texte. Une mauvaise note n’est pas une raison de le refuser, et les notes comptent toujours.',
+    visible: 'Avis visible',
+    cache: 'Avis encore caché',
+    client: 'Client',
+    loueur: 'Loueur',
+    noteLoueur: 'Note du loueur',
+    noteClient: 'Note du client',
+    noteVehicule: 'Note du véhicule',
+    surCinq: '{{note}} sur 5',
+    reservation: 'Réservation',
+    creeLe: 'Envoyé le',
+    motif: 'Motif du refus : {{motif}}',
+    actions: { publier: 'Publier', rejeter: 'Ne pas publier', retirer: 'Retirer le texte' },
+    textes: {
+      commentaire: {
+        publier:
+          'Le commentaire sera lu avec l’avis, dès que celui-ci devient visible. Son auteur ne pourra plus le modifier.',
+        rejeter:
+          'Le commentaire restera caché et son auteur sera prévenu. Ses notes restent comptées.',
+      },
+      reponse: {
+        publier: 'La réponse sera affichée sous l’avis.',
+        rejeter: 'La réponse restera cachée et son auteur sera prévenu.',
+      },
+    },
+    publie: 'Texte accepté.',
+    nonPublie: 'Texte non publié. Son auteur est prévenu.',
   },
   annonce: {
     titre: 'Modération des annonces',

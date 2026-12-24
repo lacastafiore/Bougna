@@ -55,7 +55,7 @@ const POSITION_APPROXIMATIVE = geographie(
 const LISTE_BLOQUANTS = Prisma.raw(STATUTS_BLOQUANTS.map((statut) => `'${statut}'`).join(', '));
 
 /** Mêmes conditions dans la requête de `chercher`. */
-const visible = () =>
+export const vehiculeVisible = () =>
   ({
     deletedAt: null,
     statut: StatutAnnonce.PUBLIEE,
@@ -151,6 +151,8 @@ export class RechercheService {
     if (recherche.prixMin !== undefined) filtres.push(sql`t.prix_jour >= ${recherche.prixMin}`);
     if (recherche.prixMax !== undefined) filtres.push(sql`t.prix_jour <= ${recherche.prixMax}`);
 
+    if (recherche.noteMin) filtres.push(sql`v.note_moyenne >= ${recherche.noteMin}`);
+
     let distance = sql`NULL::float8`;
     if (recherche.lat !== undefined && recherche.lng !== undefined) {
       const centre = geographie(sql`${recherche.lng}::float8`, sql`${recherche.lat}::float8`);
@@ -208,7 +210,7 @@ export class RechercheService {
   /** Sans adresse, ni immatriculation, ni position exacte (arbitrage ÉTAPE 4). */
   async consulter(id: string): Promise<ReponseFiche> {
     const annonce = await this.prisma.vehicule.findFirst({
-      where: { id, ...visible() },
+      where: { id, ...vehiculeVisible() },
       include: { ...inclusAnnonce, loueur: { include: { loueurProfil: true } } },
     });
     if (!annonce) throw introuvable('Véhicule introuvable.');
@@ -228,6 +230,7 @@ export class RechercheService {
         nom: profil?.raisonSociale ?? `${prenom} ${nom}`,
         professionnel: profil?.type === TypeLoueur.PROFESSIONNEL,
         note: profil?.noteMoyenne?.toNumber() ?? null,
+        nbAvis: profil?.nbAvis ?? 0,
       },
     };
   }
@@ -304,7 +307,7 @@ export class RechercheService {
 
   private async trouver(id: string, tx: Prisma.TransactionClient = this.prisma): Promise<Annonce> {
     const annonce = await tx.vehicule.findFirst({
-      where: { id, ...visible() },
+      where: { id, ...vehiculeVisible() },
       include: inclusAnnonce,
     });
     if (!annonce) throw introuvable('Véhicule introuvable.');
