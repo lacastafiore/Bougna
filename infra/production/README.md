@@ -66,13 +66,19 @@ Après une modification du `.env`, lancer `./bougna.sh demarrer`.
 ## Sauvegardes
 
 Chaque nuit à 2 h UTC, la base et les fichiers sont copiés dans `infra/production/sauvegardes/`, gardés
-14 jours. Elles sont **sur le même serveur** : en copier régulièrement ailleurs, depuis l'ordinateur :
+14 jours. Elles sont **sur le même serveur** : en copier régulièrement ailleurs, par
+exemple chaque semaine. Sur l'ordinateur, à la racine du projet :
 
 ```bash
-scp -r root@<IP>:/opt/bougna/infra/production/sauvegardes/<nom> .
+node infra/production/copier-sauvegarde.mjs <dossier>
 ```
 
-Elles contiennent des données personnelles : les garder sur un disque chiffré.
+La commande copie la dernière sauvegarde, vérifie qu'elle est identique à celle du serveur et prévient
+si elle a plus de deux jours. Elle n'efface jamais les anciennes copies. Par défaut, elle se connecte à
+`root@api.bougna.co` avec la clé `~/.ssh/bougna_vps` (`--serveur` et `--cle` pour en changer).
+
+Les sauvegardes contiennent des données personnelles : les garder sur un disque chiffré, et supprimer
+les plus anciennes. Le `.env` du serveur n'y est pas : il se garde à part.
 
 ## Déménager
 
