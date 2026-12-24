@@ -1,0 +1,19 @@
+# Rien de local ni de secret n'entre dans les images.
+.git
+.gitignore
+.github
+.husky
+**/node_modules
+**/dist
+**/.next
+**/.expo
+**/coverage
+**/*.tsbuildinfo
+**/src/generated
+**/.env
+**/.env.*
+**/google-services.json
+**/GoogleService-Info.plist
+**/*firebase-adminsdk*.json
+infra/production/sauvegardes
+docs
