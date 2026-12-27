@@ -14,6 +14,8 @@ export interface Proposition extends Demande {
   ton: 'ok' | 'danger';
   /** Absent : aucun motif. Sinon, qui le lira : « interne », personne hors de Bougna. */
   motif?: 'loueur' | 'auteur' | 'parties' | 'interne';
+  /** Nom du motif attendu par l'API, s'il n'est pas « motif ». */
+  champMotif?: string;
   /** Demande la part rendue au client, en pourcentage. */
   remboursement?: boolean;
 }
@@ -38,7 +40,17 @@ export function Decision({ domaine, id, proposition, fermer }: Props) {
   const { t } = useTranslation();
   // Le dossier est relu après la décision : la fenêtre garde ce que l'agent a choisi.
   const [choix] = useState(proposition);
-  const { titre, texte, fait, ton, motif, remboursement, action, corps } = choix;
+  const {
+    titre,
+    texte,
+    fait,
+    ton,
+    motif,
+    champMotif = 'motif',
+    remboursement,
+    action,
+    corps,
+  } = choix;
   const [erreurs, setErreurs] = useState<{ motif?: string; part?: string }>({});
   const decision = useDecision(domaine, id);
 
@@ -53,7 +65,7 @@ export function Decision({ domaine, id, proposition, fermer }: Props) {
     setErreurs(invalides);
     if (invalides.motif || invalides.part) return;
     const ajouts = {
-      ...(lu ? { motif: lu.data } : {}),
+      ...(lu ? { [champMotif]: lu.data } : {}),
       ...(remboursement ? { remboursementPct: part } : {}),
     };
     decision.mutate(

@@ -131,6 +131,9 @@ function Contenu({ litige }: { litige: ReponseDetailLitige }) {
           ))}
         </ol>
         <Photos photos={litige.photos} />
+        <p>
+          <Link href={`/signalements?dossier=${reservation.id}`}>{t('litige.conversation')}</Link>
+        </p>
       </Section>
       {(['client', 'loueur'] as const).map((role) => (
         <Partie key={role} role={role} partie={litige[role]} lever={setALever} />

@@ -72,10 +72,11 @@ export function File<S extends string, T>(props: Props<S, T>) {
             <p className="etat">{props.vide}</p>
           ) : (
             <ul className="lignes">
-              {data.map((element) => {
+              {data.map((element, rang) => {
                 const id = identifier(element);
                 return (
-                  <li key={id}>
+                  // Deux messages signalés peuvent ouvrir la même conversation.
+                  <li key={`${id}-${rang}`}>
                     <button
                       type="button"
                       aria-current={id === filtre.dossier}

@@ -3,6 +3,7 @@ import { introuvable } from '../commun/erreurs';
 import { formaterInstant } from '../commun/format';
 import { verrouillerReservation } from '../commun/tracabilite';
 import type { LocationNotee } from '../domaine/avis';
+import type { LocationDiscutee } from '../domaine/messagerie';
 import { TRANSITIONS_RESERVATION, verifierTransition } from '../domaine/transitions';
 import type { EtatDesLieux, Prisma } from '../generated/prisma/client';
 import { changerStatutPaiement, PAIEMENT_EN_COURS } from '../paiements/paiement';
@@ -46,6 +47,8 @@ export const inclusReservation = {
     orderBy: { createdAt: 'desc' },
   },
   avis: true,
+  messages: { where: { luLe: null }, select: { auteurId: true } },
+  historique: { orderBy: { date: 'desc' }, take: 1, select: { date: true } },
 } satisfies Prisma.ReservationInclude;
 
 export type Reservation = Prisma.ReservationGetPayload<{ include: typeof inclusReservation }>;
@@ -67,6 +70,15 @@ export const locationNotee = (
   statut: reservation.statut,
   dateFin: reservation.dateFin,
   retourLe: dateRetour(reservation),
+});
+
+/** Ce dont dépend la durée des échanges. */
+export const locationDiscutee = (reservation: Reservation): LocationDiscutee => ({
+  statut: reservation.statut,
+  reponseLoueurAvant: reservation.reponseLoueurAvant,
+  dateFin: reservation.dateFin,
+  retourLe: dateRetour(reservation),
+  statutLe: reservation.historique[0]?.date ?? reservation.createdAt,
 });
 
 /** La réservation engage les deux parties : elles peuvent se contacter (US-CLI-07). */

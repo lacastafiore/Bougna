@@ -2,35 +2,64 @@ import type { ReponseConfig, ReponseReferentiels } from '@bougna/shared';
 import { espaces } from '@bougna/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useVehicules } from '@/api/location';
+import { useMoi } from '@/api/requetes';
 import { Bouton } from '@/composants/Bouton';
+import { Carte } from '@/composants/Carte';
 import { Ecran } from '@/composants/Ecran';
 import { EcranListe } from '@/composants/EcranListe';
 import { EtatErreur, EtatVide, Squelette } from '@/composants/Etats';
+import { Logo } from '@/composants/Logo';
 import { Puces } from '@/composants/Puces';
 import { Texte } from '@/composants/Texte';
 import { CarteVehicule } from '@/ecrans/CarteVehicule';
 import { ChampsRecherche } from '@/ecrans/ChampsRecherche';
 import { ChoixFiltres } from '@/ecrans/ChoixFiltres';
+import { Cloche } from '@/ecrans/Cloche';
+import { Sanctions } from '@/ecrans/Sanctions';
 import { type Criteres, elargir, nombreFiltres } from '@/outils/criteres';
-import { modifierRecherche, useRecherche } from '@/outils/recherche';
+import { useFormat } from '@/outils/ecran';
+import { modifierRecherche, nommerLieu, useRecherche } from '@/outils/recherche';
 
-/** CLI-02 : catalogue des véhicules disponibles. */
-export default function Catalogue() {
-  const { t } = useTranslation();
+/** CLI-01 et CLI-02 : page d'accueil du client, avec les véhicules disponibles. */
+export default function Recherche() {
   const { criteres, regles, referentiels, erreur, reessayer } = useRecherche();
   if (criteres && regles) {
     return <Resultats criteres={criteres} regles={regles} referentiels={referentiels} />;
   }
   return (
-    <Ecran titre={t('catalogue.titre')}>
+    <Ecran largeur={1120}>
+      <Accueil />
       {erreur ? (
         <EtatErreur erreur={erreur} reessayer={reessayer} />
       ) : (
         <Squelette hauteurs={[180, 44, 130, 130]} />
       )}
     </Ecran>
+  );
+}
+
+function Accueil() {
+  const { t } = useTranslation();
+  const mobile = useFormat() === 'mobile';
+  const { data: moi } = useMoi();
+  return (
+    <>
+      {mobile && (
+        <View style={styles.marque}>
+          <Logo />
+          <Cloche />
+        </View>
+      )}
+      <View>
+        <Texte>
+          {moi ? t('accueil.bonjourPrenom', { prenom: moi.prenom }) : t('accueil.bonjour')}
+        </Texte>
+        <Texte variante="titre">{t('accueil.question')}</Texte>
+      </View>
+      <Sanctions />
+    </>
   );
 }
 
@@ -58,12 +87,13 @@ function Resultats({
         rendre={(vehicule, vertical) => <CarteVehicule vehicule={vehicule} vertical={vertical} />}
         entete={
           <>
-            <Texte variante="titre">{t('catalogue.titre')}</Texte>
-            <ChampsRecherche criteres={criteres} regles={regles} villes={referentiels?.villes} />
+            <Accueil />
+            <Carte>
+              <ChampsRecherche criteres={criteres} regles={regles} villes={referentiels?.villes} />
+            </Carte>
             <Puces
               defilant
               titre={t('catalogue.categorie')}
-              titreVisible={false}
               options={[
                 { valeur: '', libelle: t('catalogue.toutes') },
                 ...categories.map(({ id, libelle }) => ({ valeur: id, libelle })),
@@ -76,11 +106,18 @@ function Resultats({
               }
             />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaces.m }}>
-              <Texte variante="fort" style={{ flex: 1 }} accessibilityLiveRegion="polite">
-                {total === undefined
-                  ? ''
-                  : t(total > 1 ? 'catalogue.resultats' : 'catalogue.resultat', { nombre: total })}
-              </Texte>
+              <View style={{ flex: 1 }}>
+                <Texte variante="sousTitre">
+                  {t('accueil.disponibles', { lieu: nommerLieu(lieu, referentiels?.villes) })}
+                </Texte>
+                <Texte variante="petit" accessibilityLiveRegion="polite">
+                  {total === undefined
+                    ? ''
+                    : t(total > 1 ? 'catalogue.resultats' : 'catalogue.resultat', {
+                        nombre: total,
+                      })}
+                </Texte>
+              </View>
               <Bouton
                 genre="secondaire"
                 icone="filtres"
@@ -128,3 +165,7 @@ function Resultats({
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  marque: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+});

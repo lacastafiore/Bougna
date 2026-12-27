@@ -5,6 +5,7 @@ import {
   grouper,
   iconeNotification,
   lireDonneesPush,
+  pageDuLien,
 } from './notifications';
 
 // 00:30 le 10 à Libreville.
@@ -64,6 +65,13 @@ describe('notifications', () => {
     expect(estPageLoueur('/reservations/1')).toBe(false);
     expect(estPageLoueur('/')).toBe(false);
   });
+});
+
+it('ouvre la conversation depuis le lien d’un message', () => {
+  expect(pageDuLien('/reservations/r1?vue=messages')).toBe('/messages/r1');
+  expect(pageDuLien('/reservations/r1')).toBe('/reservations/r1');
+  expect(pageDuLien('/reservations/r1/litige')).toBe('/reservations/r1/litige');
+  expect(iconeNotification('NOUVEAU_MESSAGE')).toBe('bulle');
 });
 
 it('distingue un avis d’un avertissement', () => {

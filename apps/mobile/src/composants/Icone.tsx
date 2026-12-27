@@ -8,7 +8,6 @@ export const ETOILE = 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3
 
 /** Tracés des maquettes, plus quelques-uns dans le même style. */
 const traces = {
-  accueil: <Path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10" />,
   voiture: (
     <>
       <Path d="M3 13l2-6h14l2 6" />
@@ -101,6 +100,12 @@ const traces = {
   ),
   cloche: <Path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0" />,
   message: <Path d="M3 5h18v14H3zM3 6l9 7 9-7" />,
+  bulle: (
+    <Path d="M4 4h16a1 1 0 011 1v11a1 1 0 01-1 1h-8l-5 4v-4H4a1 1 0 01-1-1V5a1 1 0 011-1zM8 9h8M8 12.5h5" />
+  ),
+  envoyer: <Path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />,
+  menu: <Path d="M4 6h16M4 12h16M4 18h16" />,
+  statistiques: <Path d="M4 20h16M7 16v-4M12 16V6M17 16v-7" />,
   plus: <Path d="M12 5v14M5 12h14" />,
   telecharger: <Path d="M12 3v12M7 10l5 5 5-5M4 20h16" />,
   revenus: (

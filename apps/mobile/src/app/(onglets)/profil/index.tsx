@@ -14,10 +14,11 @@ export default function Profil() {
   const { t } = useTranslation();
   const router = useRouter();
   const connecte = useSession((s) => s.statut === 'connecte');
+  const loueur = useSession((s) => s.espace === 'loueur');
   const mobile = useFormat() === 'mobile';
   if (connecte) {
     return mobile ? (
-      <Ecran titre={t('profil.titre')}>
+      <Ecran titre={t(loueur ? 'profil.menu' : 'profil.titre')}>
         <ListeProfil />
       </Ecran>
     ) : (

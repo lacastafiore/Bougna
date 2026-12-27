@@ -2,6 +2,7 @@ type Page =
   | 'reservation'
   | 'etat'
   | 'litige'
+  | 'messages'
   | 'annonce'
   | 'identite'
   | 'compte'
@@ -13,6 +14,7 @@ type Page =
 /** Valeurs d'essai de chaque variable, pour l'aperçu d'un modèle au back-office. */
 export const EXEMPLES = {
   prenom: 'Awa',
+  auteur: 'Paul Obiang',
   reference: 'BGN-2026-000123',
   vehicule: 'Toyota RAV4',
   date_debut: '12/01/2027 à 09:00',
@@ -44,6 +46,8 @@ interface Definition {
    * litiges et sanctions.
    */
   emailObligatoire: boolean;
+  /** Trop fréquent pour un email. */
+  pushSeul?: true;
   /** Variables fournies avec l'événement, en plus de {prenom}. */
   variables: readonly Variable[];
 }
@@ -277,6 +281,13 @@ export const EVENEMENTS = {
     emailObligatoire: false,
     variables: LOCATION,
   },
+  NOUVEAU_MESSAGE: {
+    groupe: 'reservation',
+    page: 'messages',
+    emailObligatoire: false,
+    pushSeul: true,
+    variables: [...LOCATION, 'auteur'],
+  },
   AVIS_INVITATION: {
     groupe: 'reservation',
     page: 'reservation',
@@ -380,6 +391,12 @@ export const EVENEMENTS = {
     page: 'aucune',
     emailObligatoire: true,
     variables: ['operation', 'identifiant'],
+  },
+  MESSAGE_SIGNALE: {
+    groupe: 'equipe',
+    page: 'aucune',
+    emailObligatoire: true,
+    variables: ['reference'],
   },
   LITIGE_A_TRAITER: {
     groupe: 'equipe',

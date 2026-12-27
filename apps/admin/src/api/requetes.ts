@@ -45,7 +45,7 @@ export function useListe<D extends Domaine>(domaine: D, statut: string, page: nu
 }
 
 /** Domaines dont la liste montre d'abord ce qui attend une décision. */
-export type DomaineAttente = Domaine | 'disputes';
+export type DomaineAttente = Domaine | 'disputes' | 'reports';
 
 /** Nombre de dossiers à traiter, affiché dans le menu. */
 export function useNombreEnAttente(domaine?: DomaineAttente) {
@@ -122,7 +122,7 @@ const LITIGES: readonly unknown[] = ['disputes', 'bookings'];
 function familleDe(domaine: DomaineDecision): readonly unknown[] {
   if (FINANCE.includes(domaine)) return FINANCE;
   if (domaine === 'disputes') return LITIGES;
-  return domaine === 'reviews' ? ['reviews'] : MODERATION;
+  return domaine === 'reviews' || domaine === 'reports' ? [domaine] : MODERATION;
 }
 
 /**

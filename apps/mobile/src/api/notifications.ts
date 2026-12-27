@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { type Href, useFocusEffect, type useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { estPageLoueur } from '@/outils/notifications';
+import { estPageLoueur, pageDuLien } from '@/outils/notifications';
 import { api } from './index';
 import { pageSuivante } from './location';
 import { choisirEspace, useSession } from './session';
@@ -49,7 +49,7 @@ export async function ouvrirLien(
   if (estPageLoueur(lien) && useSession.getState().espace !== 'loueur') {
     await choisirEspace('loueur');
   }
-  router.navigate(lien as Href, { withAnchor: true });
+  router.navigate(pageDuLien(lien) as Href, { withAnchor: true });
 }
 
 export function useNonLues(): number {

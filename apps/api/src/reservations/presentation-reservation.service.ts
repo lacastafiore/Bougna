@@ -15,10 +15,17 @@ import { versAvisDonne, versAvisRecu } from '../avis/avis';
 import { partRemboursee } from '../domaine/annulation';
 import { dansPeriode, periodeAvis } from '../domaine/avis';
 import { litigePossible } from '../domaine/litige';
+import { peutEcrire } from '../domaine/messagerie';
 import { cleMiniature } from '../stockage/images';
 import { StockageService } from '../stockage/stockage.service';
 import { PresentationService } from '../vehicules/presentation.service';
-import { dateRetour, locationNotee, type Reservation, STATUTS_CONFIRMES } from './reservation';
+import {
+  dateRetour,
+  locationDiscutee,
+  locationNotee,
+  type Reservation,
+  STATUTS_CONFIRMES,
+} from './reservation';
 
 /** Met les réservations au format de l'API, selon la partie qui les regarde. */
 @Injectable()
@@ -58,6 +65,18 @@ export class PresentationReservationService {
     return loueur.loueurProfil?.raisonSociale ?? `${loueur.prenom} ${loueur.nom}`;
   }
 
+  /** Nom complet de l'autre partie. */
+  nomContact(reservation: Reservation, vuePar: 'client' | 'loueur'): string {
+    const { client } = reservation;
+    return vuePar === 'client' ? this.nomLoueur(reservation) : `${client.prenom} ${client.nom}`;
+  }
+
+  /** Messages reçus et pas encore lus. */
+  nonLus({ messages, clientId, loueurId }: Reservation, vuePar: 'client' | 'loueur'): number {
+    const moi = vuePar === 'client' ? clientId : loueurId;
+    return messages.filter(({ auteurId }) => auteurId !== moi).length;
+  }
+
   resumer(
     reservation: Reservation,
     vuePar: 'client' | 'loueur',
@@ -70,7 +89,7 @@ export class PresentationReservationService {
       ...this.base(reservation),
       vuePar,
       contact: {
-        nom: vuePar === 'client' ? this.nomLoueur(reservation) : `${client.prenom} ${client.nom}`,
+        nom: this.nomContact(reservation, vuePar),
         telephone: confirmee && !autre.deletedAt ? autre.telephone : null,
       },
       montantLoueur: vuePar === 'loueur' ? montantLoueur : null,
@@ -221,6 +240,12 @@ export class PresentationReservationService {
         vidange: vehicule.carburant !== Carburant.ELECTRIQUE,
       },
       paiement: paiement ? { id: paiement.id, statut: paiement.statut } : null,
+      messagerie: {
+        accessible:
+          reservation.dernierMessageLe !== null ||
+          peutEcrire(locationDiscutee(reservation), regles, new Date()),
+        nonLus: this.nonLus(reservation, vuePar),
+      },
       avis: this.avis(reservation, vuePar, regles),
     };
   }

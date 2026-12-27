@@ -1,5 +1,5 @@
 import { CanalNotification } from '@bougna/shared';
-import type { Evenement } from './evenements';
+import { type Evenement, trouverEvenement } from './evenements';
 
 const { PUSH, EMAIL } = CanalNotification;
 
@@ -273,6 +273,11 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
       "Bonjour {prenom}, le loueur a confirmé le retour de {vehicule} ({reference}). Un problème ? Vous pouvez le signaler jusqu'à ce soir depuis votre réservation.",
   },
   {
+    evenement: 'NOUVEAU_MESSAGE',
+    titre: 'Nouveau message',
+    contenu: '{auteur} vous a écrit au sujet de la location {reference} ({vehicule}).',
+  },
+  {
     evenement: 'AVIS_INVITATION',
     titre: 'Donnez votre avis',
     contenu:
@@ -326,6 +331,12 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
     contenu: 'Un litige est ouvert sur la location {reference}. Ouvrez le back-office.',
   },
   {
+    evenement: 'MESSAGE_SIGNALE',
+    titre: 'Un message est signalé',
+    contenu:
+      'Un message de la location {reference} est signalé. Ouvrez « Signalements » dans le back-office.',
+  },
+  {
     evenement: 'SANCTION_AVERTISSEMENT',
     titre: 'Avertissement de Bougna',
     contenu:
@@ -363,5 +374,9 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
 ];
 
 export const modelesNotification = messages.flatMap((message) =>
-  [PUSH, EMAIL].map((canal) => ({ ...message, canal, langue: 'fr' })),
+  (trouverEvenement(message.evenement)?.pushSeul ? [PUSH] : [PUSH, EMAIL]).map((canal) => ({
+    ...message,
+    canal,
+    langue: 'fr',
+  })),
 );
