@@ -54,6 +54,7 @@ const vehicule = z.object({
   zone: z.string().nullable(),
   prixJour: z.number(),
   note: z.number().nullable(),
+  nbAvis: z.number(),
 });
 
 const details = z.object({
@@ -81,7 +82,12 @@ export const schemaReponseFiche = vehicule.extend(details.shape).extend({
   ageMin: z.number(),
   anciennetePermisAns: z.number(),
   positionApproximative: schemaCoordonnees,
-  loueur: z.object({ nom: z.string(), professionnel: z.boolean(), note: z.number().nullable() }),
+  loueur: z.object({
+    nom: z.string(),
+    professionnel: z.boolean(),
+    note: z.number().nullable(),
+    nbAvis: z.number(),
+  }),
 });
 
 export const schemaReponseDevis = z.object({

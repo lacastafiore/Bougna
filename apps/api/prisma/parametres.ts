@@ -201,9 +201,33 @@ export const parametres: {
   },
   {
     cle: 'sanction.locations_pour_retrait',
-    valeur: '3',
+    valeur: '1',
     type: TypeParametre.ENTIER,
     description: 'Locations terminées sans litige qui retirent un avertissement',
+  },
+  {
+    cle: 'avis.delai_jours',
+    valeur: '14',
+    type: TypeParametre.ENTIER,
+    description: 'Jours pour donner un avis après la restitution (10.6)',
+  },
+  {
+    cle: 'avis.modification_minutes',
+    valeur: '5',
+    type: TypeParametre.ENTIER,
+    description: "Minutes pendant lesquelles l'auteur peut modifier son avis",
+  },
+  {
+    cle: 'avis.ouverture_sans_retour_heures',
+    valeur: '24',
+    type: TypeParametre.ENTIER,
+    description: "Heures après la fin prévue pour donner un avis si le retour n'est pas confirmé",
+  },
+  {
+    cle: 'avis.invitation_heures',
+    valeur: '24',
+    type: TypeParametre.ENTIER,
+    description: "Heures entre la restitution et l'invitation à donner un avis (section 16)",
   },
   {
     cle: 'document.taille_max_mo',

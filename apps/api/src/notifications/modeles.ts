@@ -273,6 +273,30 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
       "Bonjour {prenom}, le loueur a confirmé le retour de {vehicule} ({reference}). Un problème ? Vous pouvez le signaler jusqu'à ce soir depuis votre réservation.",
   },
   {
+    evenement: 'AVIS_INVITATION',
+    titre: 'Donnez votre avis',
+    contenu:
+      "Bonjour {prenom}, comment s'est passée la location {reference} ({vehicule}) ? Donnez votre avis avant le {echeance}. L'autre personne ne le lira qu'après avoir donné le sien, ou à la fin du délai.",
+  },
+  {
+    evenement: 'AVIS_RECU',
+    titre: 'Vous avez reçu un avis',
+    contenu:
+      'Bonjour {prenom}, vous avez reçu la note de {note} sur 5 pour la location {reference} ({vehicule}). Ouvrez la réservation pour lire cet avis et y répondre.',
+  },
+  {
+    evenement: 'AVIS_REPONSE',
+    titre: 'Une réponse à votre avis',
+    contenu:
+      'Bonjour {prenom}, votre avis sur la location {reference} ({vehicule}) a reçu une réponse.',
+  },
+  {
+    evenement: 'AVIS_REJETE',
+    titre: "Votre texte n'est pas publié",
+    contenu:
+      "Bonjour {prenom}, Bougna n'a pas publié votre texte sur la location {reference} ({vehicule}). Motif : {motif}. Les notes, elles, sont prises en compte.",
+  },
+  {
     evenement: 'LITIGE_OUVERT',
     titre: 'Un problème est signalé',
     contenu:

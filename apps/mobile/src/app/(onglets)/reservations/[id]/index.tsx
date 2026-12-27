@@ -14,6 +14,7 @@ import { EtatErreur, Squelette } from '@/composants/Etats';
 import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
 import { AnnulerReservation } from '@/ecrans/AnnulerReservation';
+import { CarteAvis } from '@/ecrans/Avis';
 import { CarteEtats } from '@/ecrans/Etat';
 import { CarteLitige } from '@/ecrans/Litige';
 import { Politique, Prix } from '@/ecrans/Prix';
@@ -75,6 +76,7 @@ function Detail({ reservation: r }: { reservation: ReponseReservation }) {
       principale={
         <>
           <Suivi reservation={r} />
+          <CarteAvis reservation={r} />
           <Carte titre={`${vehicule.marque} ${vehicule.modele} ${vehicule.annee}`}>
             <Photo
               adresse={vehicule.miniature}

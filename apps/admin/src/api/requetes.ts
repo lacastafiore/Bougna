@@ -2,6 +2,7 @@ import type {
   CreationMarque,
   ModificationMarque,
   ReponseAnnonceModeration,
+  ReponseAvisAdmin,
   ReponseDetailKyc,
   ReponseDetailModeration,
   ReponseDossierKyc,
@@ -14,15 +15,17 @@ import { useCleIdempotence } from '@/outils/idempotence';
 import { estPerimee } from './client';
 import { api, clientRequetes } from './index';
 
-/** Les deux files à traiter, rangées par domaine de l'API. */
-export type Domaine = 'kyc' | 'vehicles';
+/** Les files à traiter, rangées par domaine de l'API. */
+export type Domaine = 'kyc' | 'vehicles' | 'reviews';
 interface Listes {
   kyc: ReponseDossierKyc;
   vehicles: ReponseAnnonceModeration;
+  reviews: ReponseAvisAdmin;
 }
 interface Details {
   kyc: ReponseDetailKyc;
   vehicles: ReponseDetailModeration;
+  reviews: ReponseAvisAdmin;
 }
 
 const PAR_PAGE = 20;
@@ -116,6 +119,12 @@ const FINANCE: readonly unknown[] = ['bookings', 'payouts', 'refunds'];
 /** Le dossier d'une réservation montre aussi ses litiges. */
 const LITIGES: readonly unknown[] = ['disputes', 'bookings'];
 
+function familleDe(domaine: DomaineDecision): readonly unknown[] {
+  if (FINANCE.includes(domaine)) return FINANCE;
+  if (domaine === 'disputes') return LITIGES;
+  return domaine === 'reviews' ? ['reviews'] : MODERATION;
+}
+
 /**
  * Décision sur un dossier. Un conflit (409) veut dire qu'il a changé pendant
  * l'examen : il est relu aussi, pour montrer son état actuel. Renvoyée après une
@@ -137,7 +146,7 @@ export function useDecision(domaine: DomaineDecision, id?: string) {
     onSettled: (_, erreur) => {
       // Sans réponse, un versement a pu partir : la liste est relue dans tous les cas.
       if (erreur && !estPerimee(erreur) && !finance) return;
-      const famille = finance ? FINANCE : domaine === 'disputes' ? LITIGES : MODERATION;
+      const famille = familleDe(domaine);
       return clientRequetes.invalidateQueries({
         predicate: ({ queryKey }) => famille.includes(queryKey[0]),
       });

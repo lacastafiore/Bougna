@@ -9,8 +9,10 @@ import { Feuille } from '@/composants/Feuille';
 import { Puces } from '@/composants/Puces';
 import { Texte } from '@/composants/Texte';
 import type { Filtres, Tri } from '@/outils/criteres';
+import { formaterNote } from '@/outils/note';
 
 const PLACES = [2, 4, 5, 7, 9];
+const NOTES = [4, 4.5];
 const lirePrix = (saisie: string) => (saisie === '' ? undefined : Number(saisie));
 const garderChiffres = (saisie: string) => saisie.replace(/\D/g, '').slice(0, 7);
 
@@ -119,6 +121,16 @@ export function ChoixFiltres({
         }))}
         valeur={choix.places}
         onChange={(places) => modifier({ places })}
+      />
+      <Puces
+        effacable
+        titre={t('catalogue.note')}
+        options={NOTES.map((valeur) => ({
+          valeur,
+          libelle: t('catalogue.noteMin', { note: formaterNote(valeur) }),
+        }))}
+        valeur={choix.noteMin}
+        onChange={(noteMin) => modifier({ noteMin })}
       />
     </Feuille>
   );

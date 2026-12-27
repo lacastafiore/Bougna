@@ -32,6 +32,9 @@ export const schemaReponseConfig = z.object({
   /** État des lieux : photos par personne, et alerte avant la prochaine vidange. */
   etatPhotosMax: z.number(),
   alerteVidangeKm: z.number(),
+  /** Avis : jours pour le donner après le retour, minutes pour le corriger. */
+  avisDelaiJours: z.number(),
+  avisModificationMinutes: z.number(),
   /** Contact de Bougna, null s'il n'est pas renseigné. */
   contactTelephone: z.string().nullable(),
   contactEmail: z.string().nullable(),

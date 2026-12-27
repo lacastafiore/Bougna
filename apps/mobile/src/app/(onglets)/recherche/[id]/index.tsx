@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
+import { useAvisVehicule } from '@/api/avis';
 import { useDevis, useFiche } from '@/api/location';
 import { useMoi } from '@/api/requetes';
 import { choisirEspace, useSession } from '@/api/session';
@@ -13,8 +14,10 @@ import { Bouton } from '@/composants/Bouton';
 import { Carte, DeuxColonnes, Ligne } from '@/composants/Carte';
 import { Ecran } from '@/composants/Ecran';
 import { EtatErreur, Squelette } from '@/composants/Etats';
+import { Moyenne } from '@/composants/Etoiles';
 import { Icone } from '@/composants/Icone';
 import { Texte } from '@/composants/Texte';
+import { AvisPublic, ListeAvis } from '@/ecrans/Avis';
 import { Galerie } from '@/ecrans/Galerie';
 import { PeriodeVehicule } from '@/ecrans/PeriodeVehicule';
 import { Politique, Prix } from '@/ecrans/Prix';
@@ -147,9 +150,7 @@ function Details({ fiche: f }: { fiche: ReponseFiche }) {
         <View style={styles.ligne}>
           <Icone nom="lieu" taille={18} />
           <Texte style={{ flex: 1 }}>{[f.zone, f.ville].filter(Boolean).join(', ')}</Texte>
-          {f.note !== null && (
-            <Texte variante="petit">{t('vehicule.note', { note: f.note })}</Texte>
-          )}
+          {f.note !== null && <Moyenne note={f.note} nbAvis={f.nbAvis} />}
         </View>
         <Badge
           ton={f.modeReservation === 'INSTANTANEE' ? 'succes' : 'attente'}
@@ -226,8 +227,24 @@ function Details({ fiche: f }: { fiche: ReponseFiche }) {
           libelle={t(f.loueur.professionnel ? 'vehicule.loueurPro' : 'vehicule.loueurParticulier')}
           valeur={f.loueur.nom}
         />
+        {f.loueur.note !== null && <Moyenne note={f.loueur.note} nbAvis={f.loueur.nbAvis} />}
       </Carte>
+      <AvisVehicule id={f.id} />
     </>
+  );
+}
+
+function AvisVehicule({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const requete = useAvisVehicule(id);
+  return (
+    <Carte titre={t('avis.duVehicule')}>
+      <ListeAvis
+        requete={requete}
+        vide={<Texte>{t('avis.aucunVehicule')}</Texte>}
+        rendre={(avis) => <AvisPublic avis={avis} />}
+      />
+    </Carte>
   );
 }
 

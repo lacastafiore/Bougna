@@ -14,6 +14,7 @@ export interface Filtres {
   places?: number;
   prixMin?: number;
   prixMax?: number;
+  noteMin?: number;
 }
 
 export interface Criteres {

@@ -9,6 +9,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, StyleSheet, View } from 'react-native';
+import { useAvisClient } from '@/api/avis';
 import { useAgirReservation } from '@/api/loueur';
 import { useConfig } from '@/api/requetes';
 import { Badge } from '@/composants/Badge';
@@ -16,6 +17,7 @@ import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
 import { Bouton } from '@/composants/Bouton';
 import { Carte, DeuxColonnes, Ligne } from '@/composants/Carte';
 import { Champ } from '@/composants/Champ';
+import { Moyenne } from '@/composants/Etoiles';
 import { Feuille } from '@/composants/Feuille';
 import { Photo } from '@/composants/Photo';
 import { Puces } from '@/composants/Puces';
@@ -34,11 +36,12 @@ import {
   tempsRestant,
   TONS_RESERVATION,
 } from '@/outils/reservation';
+import { AvisPublic, CarteAvis, ListeAvis } from './Avis';
 import { CarteEtats } from './Etat';
 import { CarteLitige } from './Litige';
 import { PhotosEtat } from './PhotosEtat';
 
-type Fenetre = 'refuse' | 'cancel' | 'checkout';
+type Fenetre = 'refuse' | 'cancel' | 'checkout' | 'avis';
 
 /** LOU-04 : une demande ou une location, vue par le loueur. */
 export function ReservationLoueur({ reservation: r }: { reservation: ReponseReservation }) {
@@ -51,6 +54,7 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
       principale={
         <>
           <Suivi reservation={r} onOuvrir={setFenetre} />
+          <CarteAvis reservation={r} />
           <Carte titre={`${vehicule.marque} ${vehicule.modele} ${vehicule.annee}`}>
             <Photo
               adresse={vehicule.miniature}
@@ -87,6 +91,16 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
         <>
           <Carte titre={t('recues.client')}>
             <Texte variante="fort">{contact.nom}</Texte>
+            {r.noteClient && (
+              <>
+                <Moyenne {...r.noteClient} />
+                <Bouton
+                  genre="lien"
+                  titre={t('avis.lireClient')}
+                  onPress={() => setFenetre('avis')}
+                />
+              </>
+            )}
             {telephone ? (
               <Bouton
                 genre="secondaire"
@@ -112,10 +126,26 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
           {(fenetre === 'refuse' || fenetre === 'cancel') && (
             <Motiver id={r.id} action={fenetre} onFermer={() => setFenetre(null)} />
           )}
+          {fenetre === 'avis' && <AvisClient id={r.id} onFermer={() => setFenetre(null)} />}
           {fenetre === 'checkout' && <Retour reservation={r} onFermer={() => setFenetre(null)} />}
         </>
       }
     />
+  );
+}
+
+/** Ce que d'autres loueurs disent du client, avant d'accepter. */
+function AvisClient({ id, onFermer }: { id: string; onFermer: () => void }) {
+  const { t } = useTranslation();
+  const requete = useAvisClient(id);
+  return (
+    <Feuille titre={t('avis.duClient')} onFermer={onFermer}>
+      <ListeAvis
+        requete={requete}
+        vide={<Texte>{t('avis.aucunClient')}</Texte>}
+        rendre={(avis) => <AvisPublic avis={avis} />}
+      />
+    </Feuille>
   );
 }
 

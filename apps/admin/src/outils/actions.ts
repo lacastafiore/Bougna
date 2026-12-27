@@ -5,6 +5,7 @@ import {
   type ReponseDetailModeration,
   Role,
   StatutAnnonce,
+  type StatutAvis,
   StatutDocument,
   StatutKyc,
   StatutReservation,
@@ -65,6 +66,16 @@ export function actionsDocument(
     statutAnnonce === StatutAnnonce.PUBLIEE || statutAnnonce === StatutAnnonce.SUSPENDUE;
   return enLigne ? ['rejeter', 'valider'] : [];
 }
+
+export type ActionAvis = 'publier' | 'rejeter' | 'retirer';
+
+/** Commentaire ou réponse. Une erreur se corrige dans les deux sens. */
+export const actionsAvis = (statut: StatutAvis): ActionAvis[] =>
+  statut === 'EN_ATTENTE'
+    ? ['rejeter', 'publier']
+    : statut === 'PUBLIE'
+      ? ['retirer']
+      : ['publier'];
 
 /**
  * Annulation exceptionnelle, réservée à l'administrateur. « libre » : il choisit la

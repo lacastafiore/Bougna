@@ -40,6 +40,7 @@ export class PresentationService {
       zone: annonce.zone?.nom ?? null,
       prixJour: tarif.prixJour,
       note: annonce.noteMoyenne?.toNumber() ?? null,
+      nbAvis: annonce.nbAvis,
     };
   }
 

@@ -111,6 +111,7 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
 const FILES: Partial<Record<EcranAdmin['cle'], DomaineAttente>> = {
   identites: 'kyc',
   annonces: 'vehicles',
+  avis: 'reviews',
   litiges: 'disputes',
 };
 

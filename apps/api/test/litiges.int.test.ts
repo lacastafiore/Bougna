@@ -308,7 +308,7 @@ describe('sanctions', () => {
     await p.reserver(client, autre.id).expect(201);
   });
 
-  it('retire un avertissement après 3 locations sans litige, le lendemain du retour', async () => {
+  it('retire un avertissement après une location sans litige, le lendemain du retour', async () => {
     const { client, litigeId } = await preparerLitige();
     await avertir(litigeId).expect(204);
     await c.prisma.sanction.updateMany({
@@ -331,12 +331,9 @@ describe('sanctions', () => {
 
     await rendre(dans(-20)); // avant l'avertissement
     await rendre(new Date()); // un problème peut encore être signalé aujourd'hui
-    expect(await restantes()).toBe(3);
-    await rendre(dans(-5));
-    await rendre(dans(-4));
-    const troisieme = await rendre(dans(-3));
+    const avecLitige = await rendre(dans(-3));
     await c.prisma.litige.create({
-      data: { reservationId: troisieme, auteurId: client.id, motif: 'PANNE' },
+      data: { reservationId: avecLitige, auteurId: client.id, motif: 'PANNE' },
     });
     await retirer();
     expect(await restantes()).toBe(1);

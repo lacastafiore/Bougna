@@ -265,6 +265,8 @@ describe('erreurs et documentation', () => {
       avertissementsAvantSuspension: 3,
       etatPhotosMax: 12,
       alerteVidangeKm: 1000,
+      avisDelaiJours: 14,
+      avisModificationMinutes: 5,
       contactTelephone: null,
       contactEmail: null,
     });

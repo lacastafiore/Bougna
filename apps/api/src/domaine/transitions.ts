@@ -1,5 +1,6 @@
 import {
   StatutAnnonce,
+  StatutAvis,
   StatutKyc,
   StatutLitige,
   StatutPaiement,
@@ -73,6 +74,13 @@ export const TRANSITIONS_PAIEMENT: Transitions<StatutPaiement> = {
 export const TRANSITIONS_LITIGE: Transitions<StatutLitige> = {
   OUVERT: ['CLOS'],
   CLOS: [],
+};
+
+/** Un texte publié peut être retiré, et un rejet corrigé. */
+export const TRANSITIONS_AVIS: Transitions<StatutAvis> = {
+  EN_ATTENTE: ['PUBLIE', 'REJETE'],
+  PUBLIE: ['REJETE'],
+  REJETE: ['PUBLIE'],
 };
 
 /** Même logique que les versements ; ECHOUE → EN_COURS est une relance. */

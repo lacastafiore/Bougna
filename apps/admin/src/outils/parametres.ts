@@ -9,7 +9,7 @@ import {
 /** Regroupement des réglages, d'après le début de leur clé. */
 export const GROUPES = {
   argent: ['commission', 'paiement', 'versement'],
-  reservation: ['reservation', 'annulation', 'recherche'],
+  reservation: ['reservation', 'annulation', 'recherche', 'avis'],
   comptes: ['loueur', 'conducteur', 'annonce', 'kyc', 'document', 'sanction'],
   contact: ['contact', 'cgu'],
   sms: ['otp'],

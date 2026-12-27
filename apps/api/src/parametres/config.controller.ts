@@ -38,6 +38,8 @@ export class ConfigController {
       avertissementsAvantSuspension: parametres['sanction.avertissements_avant_suspension'],
       etatPhotosMax: parametres['etat_des_lieux.photos_max'],
       alerteVidangeKm: parametres['etat_des_lieux.alerte_vidange_km'],
+      avisDelaiJours: parametres['avis.delai_jours'],
+      avisModificationMinutes: parametres['avis.modification_minutes'],
       contactTelephone: parametres['contact.telephone'] || null,
       contactEmail: parametres['contact.email'] || null,
     };

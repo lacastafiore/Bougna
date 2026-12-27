@@ -2,8 +2,9 @@ import { StatutReservation, TypeEtatDesLieux } from '@bougna/shared';
 import { introuvable } from '../commun/erreurs';
 import { formaterInstant } from '../commun/format';
 import { verrouillerReservation } from '../commun/tracabilite';
+import type { LocationNotee } from '../domaine/avis';
 import { TRANSITIONS_RESERVATION, verifierTransition } from '../domaine/transitions';
-import type { Prisma } from '../generated/prisma/client';
+import type { EtatDesLieux, Prisma } from '../generated/prisma/client';
 import { changerStatutPaiement, PAIEMENT_EN_COURS } from '../paiements/paiement';
 import { nomVehicule } from '../vehicules/annonce';
 
@@ -24,7 +25,7 @@ export const inclusReservation = {
       equipements: { include: { equipement: true } },
     },
   },
-  client: { select: selectionPartie },
+  client: { select: { ...selectionPartie, noteClient: true, nbAvisClient: true } },
   loueur: {
     select: { ...selectionPartie, loueurProfil: { select: { raisonSociale: true } } },
   },
@@ -44,13 +45,29 @@ export const inclusReservation = {
     },
     orderBy: { createdAt: 'desc' },
   },
+  avis: true,
 } satisfies Prisma.ReservationInclude;
 
 export type Reservation = Prisma.ReservationGetPayload<{ include: typeof inclusReservation }>;
 
 /** Retour confirmé par le loueur ; null tant que le véhicule n'est pas rendu. */
-export const dateRetour = ({ etatsDesLieux }: Pick<Reservation, 'etatsDesLieux'>): Date | null =>
+export const dateRetour = ({
+  etatsDesLieux,
+}: {
+  etatsDesLieux: Pick<EtatDesLieux, 'type' | 'confirmeLoueurLe'>[];
+}): Date | null =>
   etatsDesLieux.find(({ type }) => type === TypeEtatDesLieux.RETOUR)?.confirmeLoueurLe ?? null;
+
+/** Ce dont dépend la période des avis. */
+export const locationNotee = (
+  reservation: Pick<Reservation, 'statut' | 'dateFin'> & {
+    etatsDesLieux: Pick<EtatDesLieux, 'type' | 'confirmeLoueurLe'>[];
+  },
+): LocationNotee => ({
+  statut: reservation.statut,
+  dateFin: reservation.dateFin,
+  retourLe: dateRetour(reservation),
+});
 
 /** La réservation engage les deux parties : elles peuvent se contacter (US-CLI-07). */
 export const STATUTS_CONFIRMES: readonly StatutReservation[] = [

@@ -4,6 +4,7 @@ export interface EcranAdmin {
   cle:
     | 'identites'
     | 'annonces'
+    | 'avis'
     | 'transactions'
     | 'versements'
     | 'litiges'
@@ -22,6 +23,7 @@ export interface EcranAdmin {
 export const ECRANS: readonly EcranAdmin[] = [
   { cle: 'identites', chemin: '/identites', roles: [Role.MODERATEUR, Role.ADMIN] },
   { cle: 'annonces', chemin: '/annonces', roles: [Role.MODERATEUR, Role.ADMIN] },
+  { cle: 'avis', chemin: '/avis', roles: [Role.MODERATEUR, Role.ADMIN] },
   { cle: 'transactions', chemin: '/transactions', roles: [Role.FINANCE, Role.ADMIN] },
   { cle: 'versements', chemin: '/versements', roles: [Role.FINANCE, Role.ADMIN] },
   // Seul l'administrateur décide des sanctions.

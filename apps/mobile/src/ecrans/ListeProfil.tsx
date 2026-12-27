@@ -88,6 +88,7 @@ export function ListeProfil() {
           aide={nonLues > 0 ? t('notifications.nonLues', { count: nonLues }) : undefined}
           {...ouvrir('/notifications')}
         />
+        <LigneReglage icone="etoile" titre={t('avis.recus')} {...ouvrir('/profil/avis')} />
         <LigneReglage
           icone="filtres"
           titre={t('preferences.titre')}
