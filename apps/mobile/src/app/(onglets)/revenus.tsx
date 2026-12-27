@@ -30,7 +30,6 @@ const TONS: Record<StatutVersement, TonStatut> = {
 export default function PageRevenus() {
   const { t } = useTranslation();
   const router = useRouter();
-  const mobile = useFormat() === 'mobile';
   const { statut, espace } = useSession();
   const actif = statut === 'connecte' && espace === 'loueur';
   useLoueurAJour();
@@ -48,13 +47,11 @@ export default function PageRevenus() {
       entete={
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaces.m }}>
-            {mobile && (
-              <BoutonIcone
-                icone="retour"
-                libelle={t('commun.retour')}
-                onPress={() => router.navigate('/profil')}
-              />
-            )}
+            <BoutonIcone
+              icone="retour"
+              libelle={t('commun.retour')}
+              onPress={() => router.navigate('/profil')}
+            />
             <Texte variante="titre">{t('revenus.titre')}</Texte>
           </View>
           {revenus.data ? (
