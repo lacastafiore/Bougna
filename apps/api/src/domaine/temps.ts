@@ -30,6 +30,11 @@ export function debutDuJour(instant: Date): Date {
   return new Date(`${jourLocal(instant)}T00:00:00+01:00`);
 }
 
+/** Minuit à Libreville, à la fin d'un jour AAAA-MM-JJ. */
+export function finDuJour(jour: string): Date {
+  return new Date(Date.parse(`${jour}T00:00:00+01:00`) + JOUR_MS);
+}
+
 /** Samedi ou dimanche, pour un jour AAAA-MM-JJ. */
 export function estWeekend(jour: string): boolean {
   const jourSemaine = new Date(`${jour}T00:00:00Z`).getUTCDay();

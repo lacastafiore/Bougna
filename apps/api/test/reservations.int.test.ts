@@ -117,6 +117,35 @@ describe('création', () => {
     expect(await c.prisma.reservation.count({ where: { clientId: client.id } })).toBe(1);
   });
 
+  it("refuse un retour après l'expiration d'un papier du véhicule", async () => {
+    const vehicule = await p.creerVehicule((await p.creerLoueur()).id);
+    const client = await p.creerClient();
+    await c.prisma.documentKyc.updateMany({
+      where: { vehiculeId: vehicule.id, type: 'ASSURANCE' },
+      data: { dateExpiration: dans(12) },
+    });
+    const refus = await p.reserver(client, vehicule.id, [10, 13.1]).expect(409);
+    expect(refus.body.code).toBe('PAPIERS_EXPIRENT');
+    const trouver = async (fin: number) => {
+      const periode = `debut=${dans(10).toISOString()}&fin=${dans(fin).toISOString()}`;
+      const { body } = await c
+        .appeler('get', `/vehicles/search?${periode}&villeId=${vehicule.villeId}&limit=50`)
+        .expect(200);
+      return body.data.some(({ id }: { id: string }) => id === vehicule.id);
+    };
+    expect(await trouver(13.1)).toBe(false);
+    expect(await trouver(12)).toBe(true);
+    const calendrier = await c
+      .appeler(
+        'get',
+        `/vehicles/${vehicule.id}/availability?debut=${dans(9).toISOString()}&fin=${dans(20).toISOString()}`,
+      )
+      .expect(200);
+    expect(calendrier.body).toHaveLength(1);
+    // Le jour même de l'expiration, le retour reste possible.
+    await p.reserver(client, vehicule.id, [10, 12]).expect(201);
+  });
+
   it('contrôle le conducteur, les dates et le véhicule', async () => {
     const loueur = await p.creerLoueur();
     const vehicule = await p.creerVehicule(loueur.id);

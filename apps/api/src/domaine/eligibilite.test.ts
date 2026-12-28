@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { StatutDocument, TypeDocument } from '@bougna/shared';
 import {
   controlerAnnonce,
   controlerConducteur,
@@ -6,6 +7,7 @@ import {
   documentsEnRegle,
   type DocumentVehicule,
   estVisible,
+  finDesPapiers,
 } from './eligibilite';
 import { anneesRevolues } from './temps';
 
@@ -90,6 +92,36 @@ describe("soumission d'une annonce (US-LOU-02)", () => {
     expect(avecAssurance({ statut: 'REJETE' })).toEqual(['ASSURANCE']);
     expect(avecAssurance({ statut: 'EXPIRE' })).toEqual(['ASSURANCE']);
     expect(avecAssurance({ dateExpiration: null })).toEqual(['ASSURANCE']);
+  });
+});
+
+describe('finDesPapiers', () => {
+  const papier = (
+    type: TypeDocument,
+    dateExpiration: string,
+    statut: StatutDocument = 'VALIDE',
+  ) => ({
+    type,
+    statut,
+    dateExpiration,
+  });
+  const assurance = papier('ASSURANCE', '2027-03-01');
+  const autres = [
+    papier('VISITE_TECHNIQUE', '2027-06-01'),
+    papier('CARTE_EXTINCTEUR', '2027-09-01'),
+  ];
+  it('retient le premier papier qui expire', () => {
+    expect(finDesPapiers([assurance, ...autres])).toBe('2027-03-01');
+  });
+  it('compte un renouvellement une fois validé', () => {
+    const nouvelle = '2028-03-01';
+    expect(finDesPapiers([assurance, papier('ASSURANCE', nouvelle), ...autres])).toBe('2027-06-01');
+    expect(finDesPapiers([assurance, papier('ASSURANCE', nouvelle, 'EN_ATTENTE'), ...autres])).toBe(
+      '2027-03-01',
+    );
+  });
+  it('est nul quand un papier manque', () => {
+    expect(finDesPapiers(autres)).toBeNull();
   });
 });
 

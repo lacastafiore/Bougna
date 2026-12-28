@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   type Devis,
+  DOCUMENTS_A_EXPIRATION,
   type Parametres,
   type PeriodeCalendrier,
   type Recherche,
@@ -11,11 +12,13 @@ import {
   type ReponseReferentiels,
   type ReponseResultat,
   StatutAnnonce,
+  StatutDocument,
   StatutKyc,
   TypeLoueur,
 } from '@bougna/shared';
-import { versJour } from '../commun/dates';
+import { depuisJour, versJour } from '../commun/dates';
 import { conflit, introuvable, invalide } from '../commun/erreurs';
+import { formaterDate } from '../commun/format';
 import {
   calculerFinBloquee,
   controlerPeriode,
@@ -23,9 +26,10 @@ import {
   fusionnerPeriodes,
   STATUTS_BLOQUANTS,
 } from '../domaine/disponibilite';
+import { finDesPapiers } from '../domaine/eligibilite';
 import { positionApproximative } from '../domaine/position';
 import { calculerPrix, type Prix } from '../domaine/prix';
-import type { Periode } from '../domaine/temps';
+import { finDuJour, jourLocal, type Periode } from '../domaine/temps';
 import { Prisma } from '../generated/prisma/client';
 import { sanctionsActives } from '../litiges/sanctions';
 import { ParametresService } from '../parametres/parametres.service';
@@ -53,6 +57,8 @@ const POSITION_APPROXIMATIVE = geographie(
  * utiliser l'index partiel de reservation_sans_chevauchement.
  */
 const LISTE_BLOQUANTS = Prisma.raw(STATUTS_BLOQUANTS.map((statut) => `'${statut}'`).join(', '));
+
+const LISTE_PAPIERS = Prisma.raw(DOCUMENTS_A_EXPIRATION.map((type) => `'${type}'`).join(', '));
 
 /** Mêmes conditions dans la requête de `chercher`. */
 export const vehiculeVisible = () =>
@@ -137,6 +143,12 @@ export class RechercheService {
         SELECT 1 FROM indisponibilite i
         WHERE i.vehicule_id = v.id AND i.deleted_at IS NULL
           AND i.date_debut < ${fin} AND i.date_fin > ${debut})`,
+      // Mêmes conditions que finDesPapiers.
+      sql`(
+        SELECT count(DISTINCT d.type) FROM document_kyc d
+        WHERE d.vehicule_id = v.id AND d.deleted_at IS NULL AND d.statut = 'VALIDE'
+          AND d.type IN (${LISTE_PAPIERS}) AND d.date_expiration >= ${jourLocal(fin)}::date
+      ) = ${DOCUMENTS_A_EXPIRATION.length}`,
     ];
     const egal = (colonne: Prisma.Sql, valeur: Prisma.Sql | undefined) => {
       if (valeur) filtres.push(sql`${colonne} = ${valeur}`);
@@ -235,13 +247,16 @@ export class RechercheService {
     };
   }
 
-  /** Périodes occupées, préparation du véhicule comprise. */
+  /** Périodes occupées, préparation du véhicule comprise, et jours sans papiers valables. */
   async disponibilites(id: string, { debut, fin }: PeriodeCalendrier): Promise<ReponsePeriodes> {
     await this.trouver(id);
     const occupees = await this.occupations(id, { debut, fin }, new Date());
+    const papiers = await this.lireFinPapiers(id);
+    const sansPapiers = papiers ? finDuJour(papiers) : debut;
     const periodes = [
       ...occupees.reservations.map((r) => ({ debut: r.dateDebut, fin: r.finBloquee })),
       ...occupees.blocages.map((b) => ({ debut: b.dateDebut, fin: b.dateFin })),
+      ...(sansPapiers < fin ? [{ debut: sansPapiers, fin }] : []),
     ];
     return fusionnerPeriodes(periodes).map((periode) => ({
       debut: periode.debut.toISOString(),
@@ -302,7 +317,31 @@ export class RechercheService {
     if (!disponible) {
       throw conflit('VEHICULE_INDISPONIBLE', "Ce véhicule n'est plus disponible à ces dates.");
     }
+    const papiers = await this.lireFinPapiers(id, tx);
+    if (!papiers || jourLocal(periode.fin) > papiers) {
+      throw conflit(
+        'PAPIERS_EXPIRENT',
+        papiers
+          ? `Les papiers de ce véhicule expirent le ${formaterDate(depuisJour(papiers))}. Choisissez un retour au plus tard ce jour-là.`
+          : 'Les papiers de ce véhicule ne sont pas à jour.',
+        { dernierJour: papiers },
+      );
+    }
     return { annonce, prix: this.calculer(annonce, periode) };
+  }
+
+  /** Aucune location ne se termine après l'expiration d'un papier du véhicule. */
+  private async lireFinPapiers(
+    vehiculeId: string,
+    tx: Prisma.TransactionClient = this.prisma,
+  ): Promise<string | null> {
+    const documents = await tx.documentKyc.findMany({
+      where: { vehiculeId, deletedAt: null, statut: StatutDocument.VALIDE },
+      select: { type: true, statut: true, dateExpiration: true },
+    });
+    return finDesPapiers(
+      documents.map((d) => ({ ...d, dateExpiration: versJour(d.dateExpiration) })),
+    );
   }
 
   private async trouver(id: string, tx: Prisma.TransactionClient = this.prisma): Promise<Annonce> {

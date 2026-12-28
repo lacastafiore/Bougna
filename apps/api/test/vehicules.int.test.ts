@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { EcheancesVehiculesService } from '../src/vehicules/echeances-vehicules.service';
 import { type Contexte, demarrer, PNG } from './outils';
+import { papiers } from './parcours';
 
 type Compte = Awaited<ReturnType<Contexte['creerCompte']>>;
 
@@ -127,6 +128,7 @@ async function publier(villeId: string, modif: object = {}) {
       loueurId: loueur,
       noteMoyenne,
       tarifs: { create: { type: 'BASE', prixJour } },
+      documents: { create: papiers(loueur) },
     },
   });
   return { id, loueurId: loueur };

@@ -18,6 +18,16 @@ const DEPART = Date.now();
 export const dans = (jours: number) => new Date(DEPART + jours * JOUR_MS);
 export const ilYA = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
+/** Papiers du véhicule, validés et valables longtemps. */
+export const papiers = (utilisateurId: string) =>
+  DOCUMENTS_VEHICULE.map((type) => ({
+    utilisateurId,
+    type,
+    fichierCle: 'papier.png',
+    statut: 'VALIDE' as const,
+    dateExpiration: type === 'CARTE_GRISE' ? null : new Date('2035-01-01'),
+  }));
+
 /** État des lieux complet, sans rien à signaler. */
 export const ETAT_DEPART = {
   papiers: [...DOCUMENTS_VEHICULE],
@@ -76,6 +86,7 @@ export async function preparerParcours(c: Contexte) {
         latitude: 0.41234,
         longitude: 9.44321,
         tarifs: { create: { type: 'BASE', prixJour } },
+        documents: { create: papiers(loueurId) },
       },
     });
 

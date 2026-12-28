@@ -145,18 +145,18 @@ describe('tableau de bord', () => {
     });
     const { vehicule } = await p.louer({ loueur, mode: 'SUR_DEMANDE' });
     const dans = (jours: number) => new Date(Date.now() + jours * JOUR_MS);
-    const document = { utilisateurId: loueur.id, fichierCle: 'x.png', statut: 'VALIDE' as const };
-    await c.prisma.documentKyc.createMany({
-      data: [
-        { ...document, type: 'PIECE_IDENTITE', dateExpiration: dans(20) },
-        { ...document, vehiculeId: vehicule.id, type: 'ASSURANCE', dateExpiration: dans(5) },
-        {
-          ...document,
-          vehiculeId: vehicule.id,
-          type: 'VISITE_TECHNIQUE',
-          dateExpiration: dans(90),
-        },
-      ],
+    await c.prisma.documentKyc.create({
+      data: {
+        utilisateurId: loueur.id,
+        fichierCle: 'x.png',
+        statut: 'VALIDE',
+        type: 'PIECE_IDENTITE',
+        dateExpiration: dans(20),
+      },
+    });
+    await c.prisma.documentKyc.updateMany({
+      where: { vehiculeId: vehicule.id, type: 'ASSURANCE' },
+      data: { dateExpiration: dans(5) },
     });
     const { aFaire } = await lire(loueur);
     expect(aFaire.demandes).toBe(1);
