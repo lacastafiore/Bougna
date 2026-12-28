@@ -47,11 +47,17 @@ export function useListe<D extends Domaine>(domaine: D, statut: string, page: nu
 /** Domaines dont la liste montre d'abord ce qui attend une décision. */
 export type DomaineAttente = Domaine | 'disputes' | 'reports';
 
+/** Les réservations sont toutes dans une liste : seules les absences à décider comptent. */
+const ATTENTE_RESERVATIONS = '?absence=A_DECIDER&limit=1';
+
 /** Nombre de dossiers à traiter, affiché dans le menu. */
-export function useNombreEnAttente(domaine?: DomaineAttente) {
+export function useNombreEnAttente(domaine?: DomaineAttente | 'bookings') {
   const { data } = useQuery({
     queryKey: [domaine, 'attente'],
-    queryFn: () => api.appeler<ReponsePaginee<unknown>>(`/admin/${domaine}?limit=1`),
+    queryFn: () =>
+      api.appeler<ReponsePaginee<unknown>>(
+        `/admin/${domaine}${domaine === 'bookings' ? ATTENTE_RESERVATIONS : '?limit=1'}`,
+      ),
     enabled: domaine !== undefined,
     select: ({ meta }) => meta.total,
     refetchInterval: ACTUALISATION_MS,

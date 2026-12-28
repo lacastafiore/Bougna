@@ -130,6 +130,14 @@ small {
   border-radius: 12px;
   font-size: 13px;
 }
+.alerte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
 .bleu {
   background: var(--bleu50);
   color: var(--bleu700);

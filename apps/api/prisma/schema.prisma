@@ -610,7 +610,7 @@ model Reservation {
   dernierMessageLe     DateTime?         @map("dernier_message_le") @db.Timestamptz
   /// Paliers de remboursement acceptés par le client (10.4)
   politiqueAnnulation  Json              @map("politique_annulation")
-  /// Somme retenue au plus sur une annulation du client ou une absence ; vide : pas de plafond
+  /// Somme retenue au plus sur une annulation du client ou une absence ; vide : terminée avant cette règle
   plafondRetenue       Int?              @map("plafond_retenue")
   motifAnnulation      String?           @map("motif_annulation")
   /// Décompte d'annulation ; la part de Bougna est le reste du montant total

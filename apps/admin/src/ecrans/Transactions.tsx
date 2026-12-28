@@ -2,6 +2,7 @@
 
 import {
   type ReponseDetailReservationAdmin,
+  type ReponseReservationAdmin,
   Role,
   type StatutPaiement,
   type StatutRemboursement,
@@ -19,6 +20,7 @@ import {
   useTransaction,
   useTransactions,
 } from '@/api/finance';
+import { useNombreEnAttente } from '@/api/requetes';
 import { useSession } from '@/api/session';
 import { annoncer } from '@/composants/Annonces';
 import { Decision, type Proposition } from '@/composants/Decision';
@@ -32,7 +34,7 @@ import {
   type Ton,
 } from '@/composants/Elements';
 import { File } from '@/composants/File';
-import { absenceDecidable, annulationPossible } from '@/outils/actions';
+import { absenceDecidable, annulationPossible, etatAbsence } from '@/outils/actions';
 import type { Filtre } from '@/outils/filtre';
 import {
   debutDuJour,
@@ -48,12 +50,13 @@ import { useFiltre } from '@/outils/useFiltre';
 import { EtatDesLieux } from './EtatDesLieux';
 
 /**
- * Sans EN_LITIGE : un litige ne change pas le statut de la réservation. ABSENCE :
- * un client signalé absent attend la décision d'un administrateur.
+ * Sans EN_LITIGE : un litige ne change pas le statut de la réservation. Les deux
+ * premiers sont les clients signalés absents, dont la réservation reste CONFIRMEE.
  */
+const ABSENCES = ['A_DECIDER', 'EN_ATTENTE'] as const;
 const STATUTS = [
   'TOUS',
-  'ABSENCE',
+  ...ABSENCES,
   'EN_ATTENTE_PAIEMENT',
   'EN_ATTENTE_LOUEUR',
   'CONFIRMEE',
@@ -66,6 +69,8 @@ const STATUTS = [
   'EXPIREE',
 ] as const;
 type Statut = (typeof STATUTS)[number];
+const estAbsence = (statut: Statut): statut is (typeof ABSENCES)[number] =>
+  (ABSENCES as readonly string[]).includes(statut);
 
 const TONS: Record<StatutReservation, Ton> = {
   EN_ATTENTE_PAIEMENT: 'ambre',
@@ -81,8 +86,17 @@ const TONS: Record<StatutReservation, Ton> = {
   EN_LITIGE: 'rouge',
 };
 
-function BadgeReservation({ statut }: { statut: StatutReservation }) {
+function BadgeReservation({
+  statut,
+  absence,
+}: Pick<ReponseReservationAdmin, 'statut' | 'absence'>) {
   const { t } = useTranslation();
+  const etat = absence && etatAbsence(absence);
+  if (etat === 'A_DECIDER' || etat === 'EN_ATTENTE') {
+    return (
+      <Badge ton={etat === 'A_DECIDER' ? 'rouge' : 'ambre'}>{t(`absence.filtres.${etat}`)}</Badge>
+    );
+  }
   return <Badge ton={TONS[statut]}>{t(`transaction.statuts.${statut}`)}</Badge>;
 }
 
@@ -93,8 +107,8 @@ export function Transactions() {
   const [recherche, setRecherche] = useState('');
   const { statut, du, au, page } = filtre;
   const criteres: Criteres = {
-    statut: statut === 'TOUS' || statut === 'ABSENCE' ? undefined : statut,
-    absence: statut === 'ABSENCE' ? 'DECLAREE' : undefined,
+    statut: statut === 'TOUS' || estAbsence(statut) ? undefined : statut,
+    absence: estAbsence(statut) ? statut : undefined,
     du: du && debutDuJour(du),
     au: au && finDuJour(au),
     recherche,
@@ -104,7 +118,25 @@ export function Transactions() {
     <File
       titre={t('transaction.titre')}
       sousTitre={t('transaction.sousTitre')}
-      resume={<Totaux criteres={criteres} />}
+      resume={
+        <>
+          {statut !== 'A_DECIDER' && (
+            <AlerteAbsences
+              voir={() => {
+                setRecherche('');
+                modifier({
+                  statut: 'A_DECIDER',
+                  du: undefined,
+                  au: undefined,
+                  page: 1,
+                  dossier: null,
+                });
+              }}
+            />
+          )}
+          <Totaux criteres={criteres} />
+        </>
+      }
       outils={
         <Filtres
           filtre={filtre}
@@ -136,16 +168,28 @@ export function Transactions() {
           </span>
           <span className="ligne-montant">
             <span className="montant">{formaterMontant(montantTotal)}</span>
-            {etat.absence?.statut === 'DECLAREE' ? (
-              <Badge ton="ambre">{t('absence.badge')}</Badge>
-            ) : (
-              <BadgeReservation statut={etat.statut} />
-            )}
+            <BadgeReservation {...etat} />
           </span>
         </>
       )}
       detail={(id) => <Dossier key={id} id={id} />}
     />
+  );
+}
+
+/** Une absence à décider ne doit pas se perdre parmi les autres réservations. */
+function AlerteAbsences({ voir }: { voir: () => void }) {
+  const { t } = useTranslation();
+  const admin = useSession((etat) => etat.moi)?.roles.includes(Role.ADMIN);
+  const nombre = useNombreEnAttente(admin ? 'bookings' : undefined);
+  if (!nombre) return null;
+  return (
+    <div className="bandeau rouge alerte" role="alert">
+      <b>{t('absence.alerte', { count: nombre })}</b>
+      <button type="button" className="bouton" onClick={voir}>
+        {t('absence.voir')}
+      </button>
+    </div>
   );
 }
 
@@ -218,6 +262,9 @@ function Filtres({
         <div className="champ">
           <label htmlFor="recherche">{t('transaction.recherche')}</label>
           <input
+            // « Voir », dans l'alerte, efface aussi la recherche.
+            key={criteres.recherche}
+            defaultValue={criteres.recherche}
             id="recherche"
             name="recherche"
             type="search"
@@ -243,8 +290,8 @@ function Filtres({
             <option key={statut} value={statut}>
               {statut === 'TOUS'
                 ? t('transaction.tous')
-                : statut === 'ABSENCE'
-                  ? t('absence.filtre')
+                : estAbsence(statut)
+                  ? t(`absence.filtres.${statut}`)
                   : t(`transaction.statuts.${statut}`)}
             </option>
           ))}
@@ -273,7 +320,7 @@ function Dossier({ id }: { id: string }) {
 
 /** Client signalé absent : ce que disent le loueur et le client, avant de décider. */
 function Absence({
-  transaction: { absence, decompteAbsence },
+  transaction: { absence, decompteAbsence, nbJours },
 }: {
   transaction: ReponseDetailReservationAdmin;
 }) {
@@ -284,7 +331,7 @@ function Absence({
     <Section titre={t('absence.titre')}>
       <Informations
         lignes={[
-          [t('absence.etat'), t(`absence.statuts.${absence.statut}`)],
+          [t('absence.etat'), t(`absence.statuts.${etatAbsence(absence)}`)],
           [t('absence.signaleeLe'), formaterInstant(absence.signaleeLe)],
           [
             t('absence.reponse'),
@@ -300,6 +347,29 @@ function Absence({
         <Bandeau ton="ambre">
           {t('absence.patienter', { date: formaterInstant(absence.repondreAvant) })}
         </Bandeau>
+      )}
+      {decompteAbsence && (
+        <>
+          <p>
+            <b>{t('absence.calcul')}</b>
+          </p>
+          <Informations
+            lignes={[
+              [
+                t('absence.retenu'),
+                t('absence.retenuJours', {
+                  count: decompteAbsence.joursRetenus,
+                  montant: formaterMontant(decompteAbsence.montantRetenu),
+                  jours: formaterNombre(decompteAbsence.joursRetenus),
+                  total: nbJours,
+                }),
+              ],
+              [t('absence.rembourse'), formaterMontant(decompteAbsence.montantRembourse)],
+              [t('absence.loueur'), formaterMontant(decompteAbsence.montantLoueur)],
+              [t('absence.bougna'), formaterMontant(decompteAbsence.montantCommission)],
+            ]}
+          />
+        </>
       )}
     </Section>
   );
@@ -356,7 +426,7 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
         <h2>
           {vehicule.marque} {vehicule.modele}
         </h2>
-        <BadgeReservation statut={statut} />
+        <BadgeReservation statut={statut} absence={transaction.absence} />
       </header>
       {transaction.motifAnnulation && (
         <Bandeau ton="ambre">{t('annonce.motif', { motif: transaction.motifAnnulation })}</Bandeau>

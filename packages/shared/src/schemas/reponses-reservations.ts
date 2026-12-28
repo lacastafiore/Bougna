@@ -227,8 +227,12 @@ export const schemaReponseDetailReservationAdmin = schemaReponseReservationAdmin
   decompteAbsence: z
     .object({
       decidable: z.boolean(),
+      /** Équivalent en jours de la somme retenue, à une décimale. */
+      joursRetenus: z.number(),
+      montantRetenu: z.number(),
       montantRembourse: z.number(),
       montantLoueur: z.number(),
+      montantCommission: z.number(),
     })
     .nullable(),
   etatsDesLieux: z.array(schemaReponseEtatDesLieux),

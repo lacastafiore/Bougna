@@ -18,7 +18,7 @@ export interface Criteres {
   du?: string;
   au?: string;
   recherche?: string;
-  absence?: 'DECLAREE';
+  absence?: 'A_DECIDER' | 'EN_ATTENTE';
 }
 
 /** Adresse avec ses paramètres, sans ceux qui sont vides. */
@@ -28,6 +28,7 @@ function adresse(chemin: string, parametres: object): string {
 }
 
 const PAR_PAGE = 20;
+const ATTENTE_MS = 30_000;
 
 export function useTransactions(criteres: Criteres, page: number) {
   return useQuery({
@@ -51,6 +52,9 @@ export function useTransaction(id: string) {
   return useQuery({
     queryKey: ['bookings', 'detail', id],
     queryFn: () => api.appeler<ReponseDetailReservationAdmin>(`/admin/bookings/${id}`),
+    // La décision s'ouvre dès que le client répond, ou que son temps est écoulé.
+    refetchInterval: ({ state }) =>
+      state.data?.decompteAbsence?.decidable === false ? ATTENTE_MS : false,
   });
 }
 

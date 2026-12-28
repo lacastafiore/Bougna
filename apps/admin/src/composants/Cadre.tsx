@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReponseMoi } from '@bougna/shared';
+import { type ReponseMoi, Role } from '@bougna/shared';
 import { QueryClientProvider, useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -108,17 +108,21 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
 }
 
 /** Écrans où des dossiers attendent une décision. */
-const FILES: Partial<Record<EcranAdmin['cle'], DomaineAttente>> = {
+const FILES: Partial<Record<EcranAdmin['cle'], DomaineAttente | 'bookings'>> = {
   identites: 'kyc',
   annonces: 'vehicles',
   avis: 'reviews',
   litiges: 'disputes',
   signalements: 'reports',
+  transactions: 'bookings',
 };
 
 function LienMenu({ ecran, actif }: { ecran: EcranAdmin; actif: boolean }) {
   const { t } = useTranslation();
-  const nombre = useNombreEnAttente(FILES[ecran.cle]);
+  const roles = useSession((etat) => etat.moi)?.roles ?? [];
+  // La finance voit les transactions, mais ne décide pas des absences.
+  const decide = ecran.cle !== 'transactions' || roles.includes(Role.ADMIN);
+  const nombre = useNombreEnAttente(decide ? FILES[ecran.cle] : undefined);
   return (
     <Link href={ecran.chemin} aria-current={actif ? 'page' : undefined}>
       <Icone nom={ecran.cle} />

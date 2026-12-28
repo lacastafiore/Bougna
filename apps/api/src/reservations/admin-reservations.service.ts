@@ -11,7 +11,7 @@ import {
   StatutReservation,
   StatutVersement,
 } from '@bougna/shared';
-import { interdit, introuvable, invalide } from '../commun/erreurs';
+import { conflit, interdit, introuvable, invalide } from '../commun/erreurs';
 import { dateTableur, EXPORT_MAX, versCsv } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { journaliser } from '../commun/tracabilite';
@@ -90,6 +90,17 @@ function motsCherches(recherche = ''): Prisma.ReservationWhereInput[] {
     };
   });
 }
+
+/** La même règle que `absenceDecidable`, pour la base. */
+const filtrerAbsence = (
+  absence: NonNullable<CriteresReservations['absence']>,
+  maintenant: Date,
+): Prisma.AbsenceWhereInput => ({
+  statut: StatutAbsence.DECLAREE,
+  ...(absence === 'A_DECIDER'
+    ? { OR: [{ repondueLe: { not: null } }, { repondreAvant: { lte: maintenant } }] }
+    : { repondueLe: null, repondreAvant: { gt: maintenant } }),
+});
 
 /** US-ADM-03 : suivi, export et annulation exceptionnelle. */
 @Injectable()
@@ -258,12 +269,21 @@ export class AdminReservationsService {
     return versCsv([entetes, ...lignes]);
   }
 
-  /** L'absence signalée par le loueur se décide dans AbsencesService. */
+  /**
+   * L'absence signalée par le loueur se décide dans AbsencesService, où la somme
+   * retenue est calculée : ici, l'administrateur choisit le pourcentage.
+   */
   async annuler(id: string, { motif, remboursementPct }: AnnulationAdmin, agent: Agent) {
     await this.reservations.agir(id, {}, async (tx, reservation) => {
       const { statut, montantTotal, tauxCommission, clientId, loueurId } = reservation;
       if (agent.id === clientId || agent.id === loueurId) {
         throw interdit('PROPRE_DOSSIER', 'Un agent ne peut pas traiter sa propre réservation.');
+      }
+      if (reservation.absences[0]?.statut === StatutAbsence.DECLAREE) {
+        throw conflit(
+          'ABSENCE_A_DECIDER',
+          "Le client est signalé absent : décidez d'abord de cette absence.",
+        );
       }
       if (statut === StatutReservation.EN_ATTENTE_LOUEUR && remboursementPct < 100) {
         throw invalide(
@@ -314,11 +334,17 @@ export class AdminReservationsService {
   private decompterAbsence(reservation: Reservation) {
     const [absence] = reservation.absences;
     if (absence?.statut !== StatutAbsence.DECLAREE) return null;
-    const { montantRembourse, montantLoueur } = this.reservations.decompterClient(reservation);
+    const { montantRembourse, montantLoueur, montantCommission } =
+      this.reservations.decompterClient(reservation);
+    const montantRetenu = montantLoueur + montantCommission;
+    const { montantTotal, nbJours } = reservation;
     return {
       decidable: absenceDecidable(absence, new Date()),
+      joursRetenus: Math.round((montantRetenu * nbJours * 10) / montantTotal) / 10,
+      montantRetenu,
       montantRembourse,
       montantLoueur,
+      montantCommission,
     };
   }
 
@@ -332,7 +358,7 @@ export class AdminReservationsService {
       clientId,
       ...(reference ? { reference: { contains: reference, mode: 'insensitive' } } : {}),
       dateDebut: { gte: du, lte: au },
-      ...(absence ? { absences: { some: { statut: absence } } } : {}),
+      ...(absence ? { absences: { some: filtrerAbsence(absence, new Date()) } } : {}),
     };
   }
 

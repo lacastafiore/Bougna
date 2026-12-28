@@ -751,9 +751,30 @@ describe('client absent au départ', () => {
 
     const tropTot = await decider(id, 'confirm', { reponseVueLe: null }).expect(409);
     expect(tropTot.body.code).toBe('ABSENCE_EN_ATTENTE');
+    // Ni pourcentage libre, ni alerte, tant que le client peut répondre.
+    const libre = await p.envoyer(admin.jeton, `/admin/bookings/${id}/cancel`, {
+      motif: 'Client absent',
+      remboursementPct: 50,
+    });
+    expect(libre).toMatchObject({ status: 409, body: { code: 'ABSENCE_A_DECIDER' } });
+    const filtrer = async (absence: string) =>
+      (
+        await c
+          .appeler('get', `/admin/bookings?absence=${absence}&loueurId=${loueur.id}`, admin.jeton)
+          .expect(200)
+      ).body.meta.total;
+    expect([await filtrer('A_DECIDER'), await filtrer('EN_ATTENTE')]).toEqual([0, 1]);
     await echoir(id);
+    expect([await filtrer('A_DECIDER'), await filtrer('EN_ATTENTE')]).toEqual([1, 0]);
     expect(await dossier(id)).toMatchObject({
-      decompteAbsence: { decidable: true, montantRembourse: 200_000, montantLoueur: 68_000 },
+      decompteAbsence: {
+        decidable: true,
+        joursRetenus: 2,
+        montantRetenu: 80_000,
+        montantRembourse: 200_000,
+        montantLoueur: 68_000,
+        montantCommission: 12_000,
+      },
     });
     const finance = await c.creerCompte('FINANCE');
     await decider(id, 'confirm', { reponseVueLe: null }, finance).expect(403);

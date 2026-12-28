@@ -92,8 +92,8 @@ export const schemaCriteresReservations = z.object({
   loueurId: schemaId.optional(),
   clientId: schemaId.optional(),
   reference: z.string().trim().max(30).optional(),
-  /** Seulement celles où un client signalé absent attend une décision. */
-  absence: z.literal('DECLAREE').optional(),
+  /** Client signalé absent : à décider maintenant, ou à qui il reste du temps pour répondre. */
+  absence: z.enum(['A_DECIDER', 'EN_ATTENTE']).optional(),
   /** Référence, nom ou téléphone du client ou du loueur. */
   recherche: z.string().trim().max(100).optional(),
 });
