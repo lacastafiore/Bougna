@@ -570,6 +570,7 @@ export const fr = {
       VERSEMENT_EFFECTUE: 'Versement effectué (loueur)',
       VERSEMENT_ECHOUE: 'Versement impossible (loueur)',
       MOYEN_ENCAISSEMENT_MODIFIE: 'Moyen d’encaissement modifié (loueur)',
+      RELEVE_PRET: 'Relevé mensuel disponible (loueur)',
       LITIGE_OUVERT: 'Problème signalé par l’autre partie',
       LITIGE_MESSAGE: 'Message de l’autre partie',
       LITIGE_MESSAGE_BOUGNA: 'Message de Bougna',

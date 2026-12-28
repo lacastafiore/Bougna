@@ -60,7 +60,7 @@ export class NotificationsService {
   private async enregistrer(
     utilisateurId: string,
     evenement: Evenement,
-    variables: { reservation_id?: string; vehicule_id?: string },
+    variables: { reservation_id?: string; vehicule_id?: string; mois_releve?: string },
     adresse?: string,
   ): Promise<void> {
     try {

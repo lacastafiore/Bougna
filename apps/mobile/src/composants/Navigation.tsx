@@ -41,7 +41,12 @@ const ONGLETS: Record<Espace, Onglet[]> = {
     { href: '/calendrier', titre: 'navigation.calendrier', icone: 'calendrier' },
     { href: '/reservations', titre: 'navigation.reservations', icone: 'demandes' },
     MESSAGES,
-    { href: '/profil', titre: 'navigation.menu', icone: 'menu', aussi: ['/revenus'] },
+    {
+      href: '/profil',
+      titre: 'navigation.menu',
+      icone: 'menu',
+      aussi: ['/statistiques', '/revenus'],
+    },
   ],
 };
 

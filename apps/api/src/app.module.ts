@@ -62,6 +62,9 @@ import {
 import { EtatsDesLieuxService } from './reservations/etats-des-lieux.service';
 import { ReservationsService } from './reservations/reservations.service';
 import { TraitementsService } from './reservations/traitements.service';
+import { RelevesService } from './statistiques/releves.service';
+import { StatistiquesController } from './statistiques/statistiques.controller';
+import { TableauDeBordService } from './statistiques/tableau-de-bord.service';
 import { StockageService } from './stockage/stockage.service';
 import { DocumentsService } from './utilisateurs/documents.service';
 import { AgentsController } from './utilisateurs/agents.controller';
@@ -227,6 +230,12 @@ class AvisModule {}
 })
 class MessagerieModule {}
 
+@Module({
+  controllers: [StatistiquesController],
+  providers: [TableauDeBordService, RelevesService],
+})
+class StatistiquesModule {}
+
 @Module({ controllers: [ModelesController], providers: [ModelesService] })
 class ModelesModule {}
 
@@ -251,6 +260,7 @@ class SuppressionModule {}
     LitigesModule,
     AvisModule,
     MessagerieModule,
+    StatistiquesModule,
     ModelesModule,
     SuppressionModule,
   ],

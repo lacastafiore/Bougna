@@ -38,6 +38,7 @@ export function iconeNotification(evenement: ReponseNotification['evenement']): 
     [/^LITIGE/, 'message'],
     [/^AVIS/, 'etoile'],
     [/^(SANCTION|AVERTISSEMENT|ALERTE)/, 'alerte'],
+    [/^RELEVE/, 'document'],
     [/^(PAIEMENT|VERSEMENT|MOYEN)/, 'revenus'],
     [/^(ETAT_DES_LIEUX|RETOUR)/, 'valide'],
   ];
@@ -53,10 +54,12 @@ export function lireDonneesPush(donnees: unknown): { id: string | null; lien: st
   };
 }
 
-/** L'API garde un lien que les anciennes versions savent ouvrir : la réservation. */
+/** L'API garde des liens que les anciennes versions savent ouvrir. */
 export const pageDuLien = (lien: string): string =>
-  lien.replace(/^\/reservations\/([^/?]+)\?vue=messages$/, '/messages/$1');
+  lien
+    .replace(/^\/reservations\/([^/?]+)\?vue=messages$/, '/messages/$1')
+    .replace(/^\/revenus\/\?mois=/, '/statistiques?mois=');
 
 /** Pages du loueur : l'application change d'espace avant de les ouvrir. */
 export const estPageLoueur = (lien: string): boolean =>
-  /^\/(annonces|revenus|profil\/identite)(\/|$)/.test(lien);
+  /^\/(annonces|revenus|statistiques|profil\/identite)(\/|$)/.test(lien);

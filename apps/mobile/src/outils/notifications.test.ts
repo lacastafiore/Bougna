@@ -74,6 +74,13 @@ it('ouvre la conversation depuis le lien d’un message', () => {
   expect(iconeNotification('NOUVEAU_MESSAGE')).toBe('bulle');
 });
 
+it('ouvre le mois du relevé dans les statistiques, côté loueur', () => {
+  expect(pageDuLien('/revenus/?mois=2026-11')).toBe('/statistiques?mois=2026-11');
+  expect(pageDuLien('/revenus')).toBe('/revenus');
+  expect(estPageLoueur('/revenus/?mois=2026-11')).toBe(true);
+  expect(iconeNotification('RELEVE_PRET')).toBe('document');
+});
+
 it('distingue un avis d’un avertissement', () => {
   expect(iconeNotification('AVIS_RECU')).toBe('etoile');
   expect(iconeNotification('AVERTISSEMENT_LEVE')).toBe('alerte');

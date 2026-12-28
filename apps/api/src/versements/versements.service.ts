@@ -55,7 +55,7 @@ const LIBELLES_STATUT: Record<StatutVersement, string> = {
 };
 
 /** Un montant partiel doit se reconnaître : une annulation n'est pas une location. */
-const nature = (statut: StatutReservation) =>
+export const nature = (statut: StatutReservation) =>
   statut === StatutReservation.ANNULEE_CLIENT
     ? 'Annulation par le client'
     : statut === StatutReservation.ANNULEE_ADMIN
@@ -79,13 +79,14 @@ const inclusVersement = {
 type VersementComplet = Prisma.VersementGetPayload<{ include: typeof inclusVersement }>;
 type VersementALancer = Versement & { moyenEncaissement: MoyenEncaissement };
 
-const du = (r: {
+export const du = (r: {
   statut: StatutReservation;
   montantLoueur: number;
   partLoueurAnnulation: number | null;
 }) => montantAVerser({ ...r, partLoueurAnnulation: r.partLoueurAnnulation ?? undefined });
 
-const somme = (montants: number[]) => montants.reduce((total, montant) => total + montant, 0);
+export const somme = (montants: number[]) =>
+  montants.reduce((total, montant) => total + montant, 0);
 
 /** Vrai si de l'argent doit encore être versé à ce loueur. */
 export async function attendVersement(

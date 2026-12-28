@@ -255,6 +255,12 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
       "Bonjour {prenom}, le versement de {montant} sur votre compte {numero} a échoué. Vérifiez votre moyen d'encaissement.",
   },
   {
+    evenement: 'RELEVE_PRET',
+    titre: 'Relevé mensuel disponible',
+    contenu:
+      'Bonjour {prenom}, votre relevé du mois ({mois}) est prêt. Vous pouvez le télécharger dans vos statistiques.',
+  },
+  {
     evenement: 'MOYEN_ENCAISSEMENT_MODIFIE',
     titre: "Moyen d'encaissement modifié",
     contenu:

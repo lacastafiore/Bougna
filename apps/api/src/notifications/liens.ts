@@ -6,7 +6,8 @@ export function lienNotification(
   {
     reservation_id: reservation,
     vehicule_id: vehicule,
-  }: { reservation_id?: string; vehicule_id?: string },
+    mois_releve: mois,
+  }: { reservation_id?: string; vehicule_id?: string; mois_releve?: string },
 ): string | null {
   switch (EVENEMENTS[evenement].page) {
     case 'reservation':
@@ -26,6 +27,9 @@ export function lienNotification(
       return '/profil/informations';
     case 'revenus':
       return '/revenus';
+    // Avec « / » avant « ? », une application plus ancienne reconnaît la page des revenus.
+    case 'releve':
+      return mois ? `/revenus/?mois=${mois}` : null;
     case 'accueil':
       return '/';
     case 'aucune':

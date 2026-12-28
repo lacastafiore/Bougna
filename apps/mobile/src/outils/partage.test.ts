@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { exporterCsv } from './partage.android';
+import { exporterFichier } from './partage.android';
 
 const { ecrits, choisir, lancer, pannes } = vi.hoisted(() => ({
-  ecrits: new Map<string, string>(),
+  ecrits: new Map<string, unknown>(),
   choisir: vi.fn(),
   lancer: vi.fn(),
   pannes: { ecriture: false },
@@ -15,7 +15,7 @@ vi.mock('expo-file-system', () => {
       this.uri = parties.join('/');
       this.contentUri = `content://${this.uri}`;
     }
-    write(contenu: string) {
+    write(contenu: unknown) {
       if (pannes.ecriture) throw new Error('écriture');
       ecrits.set(this.uri, contenu);
     }
@@ -43,6 +43,8 @@ vi.mock('expo-file-system', () => {
 vi.mock('expo-intent-launcher', () => ({ startActivityAsync: lancer }));
 vi.mock('expo-sharing', () => ({ shareAsync: vi.fn() }));
 
+const CSV = { nom: 'v.csv', type: 'text/csv', contenu: 'a;b' } as const;
+
 describe('export sur Android', () => {
   beforeEach(() => {
     ecrits.clear();
@@ -52,33 +54,40 @@ describe('export sur Android', () => {
   });
 
   it('écrit le relevé dans le dossier choisi', async () => {
-    expect(await exporterCsv('enregistrer', 'v.csv', 'a;b')).toBe('fait');
+    expect(await exporterFichier('enregistrer', CSV)).toBe('fait');
     expect([...ecrits]).toEqual([['dossier/v.csv', 'a;b']]);
+  });
+
+  it('écrit un PDF sans le changer en texte', async () => {
+    const contenu = new Uint8Array([37, 80, 68, 70, 255]);
+    const pdf = { nom: 'r.pdf', type: 'application/pdf', contenu } as const;
+    expect(await exporterFichier('enregistrer', pdf)).toBe('fait');
+    expect(ecrits.get('dossier/r.pdf')).toBe(contenu);
   });
 
   it('n’écrit rien si l’utilisateur renonce', async () => {
     choisir.mockRejectedValue(new Error('The file picker was cancelled by the user'));
-    expect(await exporterCsv('enregistrer', 'v.csv', 'a;b')).toBe('annule');
+    expect(await exporterFichier('enregistrer', CSV)).toBe('annule');
     expect(ecrits.size).toBe(0);
   });
 
   it('ne laisse pas de fichier vide après un échec', async () => {
     const alerte = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     pannes.ecriture = true;
-    await expect(exporterCsv('enregistrer', 'v.csv', 'a;b')).rejects.toThrow('écriture');
+    await expect(exporterFichier('enregistrer', CSV)).rejects.toThrow('écriture');
     expect(ecrits.size).toBe(0);
     expect(alerte).toHaveBeenCalledOnce();
   });
 
   it('ouvre le fichier, ou signale qu’aucune application ne le peut', async () => {
     lancer.mockResolvedValueOnce({ resultCode: 0 });
-    expect(await exporterCsv('ouvrir', 'v.csv', 'a;b')).toBe('fait');
+    expect(await exporterFichier('ouvrir', CSV)).toBe('fait');
     expect(lancer).toHaveBeenCalledWith('android.intent.action.VIEW', {
       data: 'content://cache/v.csv',
       type: 'text/csv',
       flags: 1,
     });
     lancer.mockRejectedValue(new Error('No Activity found'));
-    expect(await exporterCsv('ouvrir', 'v.csv', 'a;b')).toBe('sans_application');
+    expect(await exporterFichier('ouvrir', CSV)).toBe('sans_application');
   });
 });

@@ -1,14 +1,13 @@
-import type { ActionExport, ResultatExport } from './partage.types';
+import type { ActionExport, FichierExporte, ResultatExport } from './partage.types';
 
 export const ACTIONS_EXPORT: readonly ActionExport[] = ['enregistrer'];
 
 /** Navigateur : téléchargement habituel. */
-export async function exporterCsv(
+export async function exporterFichier(
   _action: ActionExport,
-  nom: string,
-  contenu: string,
+  { nom, type, contenu }: FichierExporte,
 ): Promise<ResultatExport> {
-  const adresse = URL.createObjectURL(new Blob([contenu], { type: 'text/csv;charset=utf-8' }));
+  const adresse = URL.createObjectURL(new Blob([contenu], { type: `${type};charset=utf-8` }));
   const lien = document.createElement('a');
   lien.href = adresse;
   lien.download = nom;

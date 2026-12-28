@@ -7,6 +7,7 @@ type Page =
   | 'identite'
   | 'compte'
   | 'revenus'
+  | 'releve'
   | 'accueil'
   /** Alertes des agents : elles se traitent dans le back-office. */
   | 'aucune';
@@ -33,6 +34,7 @@ export const EXEMPLES = {
   conclusion: 'accord trouvé entre les parties.',
   adresse: 'a•••@exemple.com',
   note: '5',
+  mois: 'novembre 2026',
 } as const;
 export type Variable = keyof typeof EXEMPLES;
 
@@ -330,6 +332,13 @@ export const EVENEMENTS = {
     emailObligatoire: true,
     variables: ['numero', 'operation'],
   },
+  RELEVE_PRET: {
+    groupe: 'argent',
+    page: 'releve',
+    emailObligatoire: false,
+    pushSeul: true,
+    variables: ['mois'],
+  },
   LITIGE_OUVERT: {
     groupe: 'litige',
     page: 'litige',
@@ -408,11 +417,11 @@ export const EVENEMENTS = {
 
 export type Evenement = keyof typeof EVENEMENTS;
 
-/** Ce qu'il faut fournir avec un événement ; les identifiants servent au lien. */
+/** Ce qu'il faut fournir avec un événement ; les identifiants et le mois AAAA-MM servent au lien. */
 export type VariablesDe<E extends Evenement> = Record<
   (typeof EVENEMENTS)[E]['variables'][number],
   string
-> & { reservation_id?: string; vehicule_id?: string };
+> & { reservation_id?: string; vehicule_id?: string; mois_releve?: string };
 
 /** Définition d'un événement lu en base : absent s'il n'existe plus dans le code. */
 export const trouverEvenement = (code: string): Definition | undefined =>
