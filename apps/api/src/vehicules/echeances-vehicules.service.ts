@@ -9,6 +9,7 @@ import {
   type TypeDocument,
 } from '@bougna/shared';
 import { depuisJour, versJour } from '../commun/dates';
+import { formaterJours } from '../commun/format';
 import { historiserStatut, tracerAlerte, verrouillerVehicule } from '../commun/tracabilite';
 import { controlerEcheance } from '../domaine/eligibilite';
 import { jourLocal } from '../domaine/temps';
@@ -30,7 +31,7 @@ interface DocumentSuivi {
 }
 
 /**
- * US-SYS-04, chaque jour : alertes à J-30 et J-15, puis suspension de l'annonce à
+ * US-SYS-04, chaque jour : alertes à J-30, J-15, J-7 et J-1, puis suspension de l'annonce à
  * l'expiration de l'assurance, de la visite technique ou de la carte d'extincteur.
  */
 @Injectable()
@@ -135,6 +136,7 @@ export class EcheancesVehiculesService {
       await this.notifications.notifier(vehicule.loueurId, 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE', {
         ...variablesDocument(document),
         jours: String(jours),
+        delai: formaterJours(jours),
       });
     }
   }

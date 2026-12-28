@@ -117,7 +117,7 @@ export type EcheanceDocument =
   { etat: 'VALIDE' } | { etat: 'ALERTE'; joursRestants: number } | { etat: 'EXPIRE' };
 
 /**
- * US-SYS-04, pour un traitement quotidien : alerte le jour J-30 et J-15, puis
+ * US-SYS-04, pour un traitement quotidien : une alerte chaque jour réglé, puis
  * expiration le lendemain du dernier jour de validité (l'annonce est suspendue).
  */
 export function controlerEcheance(

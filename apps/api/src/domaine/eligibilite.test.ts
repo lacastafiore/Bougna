@@ -98,9 +98,11 @@ describe('échéance des documents (US-SYS-04)', () => {
     ['2027-02-09', { etat: 'ALERTE', joursRestants: 30 }],
     ['2027-02-08', { etat: 'VALIDE' }],
     ['2027-01-25', { etat: 'ALERTE', joursRestants: 15 }],
+    ['2027-01-17', { etat: 'ALERTE', joursRestants: 7 }],
+    ['2027-01-11', { etat: 'ALERTE', joursRestants: 1 }],
     ['2027-01-10', { etat: 'VALIDE' }],
     ['2027-01-09', { etat: 'EXPIRE' }],
   ])('expiration le %s', (date, attendu) =>
-    expect(controlerEcheance(date, MAINTENANT, [30, 15])).toEqual(attendu),
+    expect(controlerEcheance(date, MAINTENANT, [30, 15, 7, 1])).toEqual(attendu),
   );
 });

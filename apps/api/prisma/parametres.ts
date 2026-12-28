@@ -106,9 +106,9 @@ export const parametres: {
   },
   {
     cle: 'kyc.alertes_expiration_jours',
-    valeur: '[30,15]',
+    valeur: '[30,15,7,1]',
     type: TypeParametre.JSON,
-    description: 'Alertes avant expiration des documents du véhicule, J-30 et J-15 (10.6)',
+    description: 'Alertes avant expiration des documents : J-30, J-15, J-7 et J-1 (10.6)',
   },
   {
     cle: 'loueur.annulations_avant_suspension',

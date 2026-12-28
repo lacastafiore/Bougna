@@ -58,3 +58,6 @@ const moisLong = new Intl.DateTimeFormat('fr-FR', {
 
 /** « novembre 2026 », pour un mois AAAA-MM. */
 export const formaterMois = (mois: string) => moisLong.format(new Date(`${mois}-01T00:00:00Z`));
+
+/** « 1 jour », « 15 jours ». */
+export const formaterJours = (jours: number) => `${jours} jour${jours > 1 ? 's' : ''}`;

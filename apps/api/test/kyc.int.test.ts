@@ -275,6 +275,9 @@ describe("renouvellement et expiration de la pièce d'identité", () => {
     await Promise.all([controler(), controler()]);
     expect(await c.recus(prevenu.email, 'expire dans 30 jours')).toHaveLength(1);
     expect(await c.recus(enRenouvellement.email, 'expire dans 30')).toHaveLength(0);
+    await prevenu.expirerDans(1);
+    await controler();
+    expect(await c.recus(prevenu.email, 'expire dans 1 jour.')).toHaveLength(1);
     expect((await moi(prevenu.jeton)).statutKyc).toBe('VALIDE');
   });
 });

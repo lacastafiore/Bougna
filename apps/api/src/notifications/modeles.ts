@@ -38,7 +38,7 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
     evenement: 'IDENTITE_BIENTOT_EXPIREE',
     titre: "Votre pièce d'identité expire bientôt",
     contenu:
-      "Bonjour {prenom}, votre pièce d'identité expire dans {jours} jours. Déposez la " +
+      "Bonjour {prenom}, votre pièce d'identité expire dans {delai}. Déposez la " +
       'nouvelle depuis votre profil pour que vos annonces restent visibles.',
   },
   {
@@ -95,7 +95,7 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
     evenement: 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE',
     titre: 'Un document expire bientôt',
     contenu:
-      'Bonjour {prenom}, {document} de votre {vehicule} expire dans {jours} jours. Déposez ' +
+      'Bonjour {prenom}, {document} de votre {vehicule} expire dans {delai}. Déposez ' +
       'le nouveau document pour que votre annonce reste visible.',
   },
   {

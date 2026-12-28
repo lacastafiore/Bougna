@@ -28,6 +28,7 @@ export const EXEMPLES = {
   identifiant: '0193f2a1',
   document: "l'assurance",
   jours: '15',
+  delai: '15 jours',
   nombre: '2',
   seuil: '3',
   date: '31/01/2027 à 18:00',
@@ -82,7 +83,7 @@ export const EVENEMENTS = {
     groupe: 'compte',
     page: 'identite',
     emailObligatoire: false,
-    variables: ['jours'],
+    variables: ['jours', 'delai'],
   },
   IDENTITE_EXPIREE: { groupe: 'compte', page: 'identite', emailObligatoire: false, variables: [] },
   EMAIL_MODIFIE: {
@@ -131,7 +132,7 @@ export const EVENEMENTS = {
     groupe: 'annonce',
     page: 'annonce',
     emailObligatoire: false,
-    variables: ['vehicule', 'document', 'jours'],
+    variables: ['vehicule', 'document', 'jours', 'delai'],
   },
   DOCUMENT_VEHICULE_EXPIRE: {
     groupe: 'annonce',
