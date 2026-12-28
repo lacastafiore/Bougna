@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { messageErreur } from '@/outils/messages';
 import { Icone, type NomIcone } from './Icone';
 import { Texte } from './Texte';
+import { TexteRepliable } from './TexteRepliable';
 
 type Couleur = keyof typeof couleurs;
 
@@ -21,10 +22,13 @@ export type Ton = keyof typeof TONS;
 export function Bandeau({
   ton,
   titre,
+  repliable = false,
   children,
 }: {
   ton: Ton;
   titre?: string;
+  /** Un long texte tient sur deux lignes, avec « Voir plus ». */
+  repliable?: boolean;
   children?: ReactNode;
 }) {
   const { fond, trait, icone } = TONS[ton];
@@ -45,7 +49,11 @@ export function Bandeau({
             {titre}
           </Texte>
         )}
-        {children !== undefined && <Texte couleur="encre900">{children}</Texte>}
+        {repliable && typeof children === 'string' ? (
+          <TexteRepliable>{children}</TexteRepliable>
+        ) : (
+          children !== undefined && <Texte couleur="encre900">{children}</Texte>
+        )}
       </View>
     </View>
   );

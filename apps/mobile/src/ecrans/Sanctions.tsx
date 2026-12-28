@@ -7,8 +7,9 @@ import { Contact } from './Contact';
 /**
  * Décisions de l'administrateur après un litige, à voir dès l'ouverture de
  * l'application, tant qu'elles sont en cours, avec de quoi contacter Bougna.
+ * « compact », pour l'accueil du loueur : texte replié, contact dans le Menu.
  */
-export function Sanctions() {
+export function Sanctions({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const { data: moi } = useMoi();
   const seuil = useConfig().data?.avertissementsAvantSuspension;
@@ -24,6 +25,7 @@ export function Sanctions() {
         <Bandeau
           key={sanction.id}
           ton="erreur"
+          repliable={compact}
           titre={t(`sanction.${cas(sanction)}.titre`, {
             date: sanction.finLe ? formaterInstant(sanction.finLe) : '',
           })}
@@ -34,6 +36,7 @@ export function Sanctions() {
       {avertissements.length > 0 && seuil !== undefined && (
         <Bandeau
           ton="attention"
+          repliable={compact}
           titre={t('sanction.AVERTISSEMENT.titre', { nombre: avertissements.length, seuil })}
         >
           {[
@@ -47,7 +50,7 @@ export function Sanctions() {
           ].join('\n')}
         </Bandeau>
       )}
-      <Contact />
+      {!compact && <Contact />}
     </>
   );
 }

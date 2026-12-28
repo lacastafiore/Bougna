@@ -1,6 +1,7 @@
 import type { ReponseTableauDeBord } from '@bougna/shared';
 import { couleurs, espaces, rayons } from '@bougna/ui';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Carte } from '@/composants/Carte';
@@ -9,12 +10,16 @@ import { GroupeReglages, LigneReglage } from '@/composants/Reglages';
 import { Texte } from '@/composants/Texte';
 import type { TypeDocumentVehicule } from '@/outils/annonce';
 import { depuisIso, formaterMois, formaterMoisCourt } from '@/outils/dates';
+import { useFormat } from '@/outils/ecran';
 import { formaterMontant, formaterMontantCourt } from '@/outils/montants';
-import { hauteurBarre } from '@/outils/statistiques';
+import { formaterNote } from '@/outils/note';
+import { formaterEvolution, hauteurBarre } from '@/outils/statistiques';
 
 const HAUTEUR = 140;
+/** Au-delà, la liste des papiers repousserait les annonces trop bas. */
+const PAPIERS_VISIBLES = 1;
 
-/** Ce qui attend le loueur aujourd'hui. Rien à faire : rien à l'écran. */
+/** Sur l'accueil : ce qui attend le loueur aujourd'hui. Rien à faire : rien à l'écran. */
 export function AFaire({
   demandes,
   papiers,
@@ -22,6 +27,8 @@ export function AFaire({
 }: ReponseTableauDeBord['aFaire']) {
   const { t } = useTranslation();
   const router = useRouter();
+  const [tout, setTout] = useState(false);
+  const caches = tout ? 0 : Math.max(0, papiers.length - PAPIERS_VISIBLES);
   if (demandes + papiers.length === 0 && !moyenEncaissementManquant) return null;
   return (
     <GroupeReglages titre={t('statistiques.aFaire')}>
@@ -32,31 +39,6 @@ export function AFaire({
           onPress={() => router.navigate('/reservations')}
         />
       )}
-      {papiers.map(({ type, vehicule, dateExpiration, expire }) => {
-        const papier =
-          type === 'PIECE_IDENTITE'
-            ? t('profil.identite')
-            : t(`annonce.typesDocuments.${type as TypeDocumentVehicule}`);
-        return (
-          <LigneReglage
-            key={`${vehicule?.id} ${type}`}
-            danger={expire}
-            icone={vehicule ? 'document' : 'identite'}
-            titre={vehicule ? t('statistiques.papier', { papier, vehicule: vehicule.nom }) : papier}
-            aide={t(expire ? 'statistiques.papierExpire' : 'statistiques.papierBientot', {
-              date: depuisIso(dateExpiration),
-            })}
-            onPress={() =>
-              vehicule
-                ? router.navigate(
-                    { pathname: '/annonces/[id]', params: { id: vehicule.id } },
-                    { withAnchor: true },
-                  )
-                : router.navigate('/profil/identite')
-            }
-          />
-        );
-      })}
       {moyenEncaissementManquant && (
         <LigneReglage
           icone="revenus"
@@ -65,7 +47,125 @@ export function AFaire({
           onPress={() => router.navigate('/revenus')}
         />
       )}
+      {papiers
+        .slice(0, papiers.length - caches)
+        .map(({ type, vehicule, dateExpiration, expire }) => {
+          const papier =
+            type === 'PIECE_IDENTITE'
+              ? t('profil.identite')
+              : t(`annonce.typesDocuments.${type as TypeDocumentVehicule}`);
+          return (
+            <LigneReglage
+              key={`${vehicule?.id} ${type}`}
+              danger={expire}
+              icone={vehicule ? 'document' : 'identite'}
+              titre={
+                vehicule ? t('statistiques.papier', { papier, vehicule: vehicule.nom }) : papier
+              }
+              aide={t(expire ? 'statistiques.papierExpire' : 'statistiques.papierBientot', {
+                date: depuisIso(dateExpiration),
+              })}
+              onPress={() =>
+                vehicule
+                  ? router.navigate(
+                      { pathname: '/annonces/[id]', params: { id: vehicule.id } },
+                      { withAnchor: true },
+                    )
+                  : router.navigate('/profil/identite')
+              }
+            />
+          );
+        })}
+      {caches > 0 && (
+        <LigneReglage
+          icone="document"
+          titre={t('statistiques.papiersCaches', { count: caches })}
+          onPress={() => setTout(true)}
+        />
+      )}
     </GroupeReglages>
+  );
+}
+
+/** Revenus, occupation et annonces ; la note moyenne reste sur la page des statistiques. */
+export function Chiffres({
+  tableau,
+  accueil = false,
+}: {
+  tableau: ReponseTableauDeBord;
+  accueil?: boolean;
+}) {
+  const { t } = useTranslation();
+  const mobile = useFormat() === 'mobile';
+  const { revenus, occupation, actuel } = tableau;
+  const vide = t('statistiques.aucuneValeur');
+  const chiffres = [
+    {
+      titre: accueil
+        ? t('statistiques.revenusMois', { mois: formaterMois(tableau.mois) })
+        : t('statistiques.revenus'),
+      valeur: formaterMontant(revenus.montant),
+      aide:
+        revenus.evolution === null
+          ? t('statistiques.moisPrecedent', { montant: formaterMontant(revenus.moisPrecedent) })
+          : t('statistiques.evolution', { pct: formaterEvolution(revenus.evolution) }),
+    },
+    {
+      titre: t('statistiques.occupation'),
+      valeur: occupation.taux === null ? vide : `${occupation.taux}\u00a0%`,
+      aide:
+        occupation.taux === null
+          ? t('statistiques.rienALouer')
+          : t('statistiques.joursLoues', {
+              count: occupation.joursLoues,
+              total: occupation.joursLouables,
+            }),
+    },
+    {
+      titre: t('statistiques.vehiculesPublies'),
+      valeur: String(actuel.vehiculesPublies),
+      aide: t('statistiques.enLocation', { nombre: actuel.vehiculesEnLocation }),
+    },
+    {
+      titre: t('statistiques.note'),
+      valeur: actuel.note === null ? vide : formaterNote(actuel.note),
+      aide:
+        actuel.nbAvis === 0
+          ? t('statistiques.aucunAvis')
+          : t('statistiques.nbAvis', { count: actuel.nbAvis }),
+    },
+  ];
+  return (
+    <View style={styles.chiffres}>
+      {(accueil ? chiffres.slice(0, 3) : chiffres).map(({ titre, valeur, aide }, i) => {
+        const principal = i === 0;
+        return (
+          <View
+            key={titre}
+            accessible
+            style={[
+              styles.chiffre,
+              { flexBasis: mobile ? (principal ? '100%' : '40%') : '20%' },
+              principal && styles.principal,
+            ]}
+          >
+            <Texte variante="petit" couleur={principal ? 'bleu100' : 'encre500'}>
+              {titre}
+            </Texte>
+            <Texte
+              variante="titre"
+              accessibilityRole="none"
+              couleur={principal ? 'carte' : 'encre900'}
+            >
+              {valeur}
+            </Texte>
+            <Texte variante="petit" couleur={principal ? 'bleu100' : 'encre500'}>
+              {aide}
+            </Texte>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -160,6 +260,17 @@ export function VehiculesRentables({ vehicules }: Pick<ReponseTableauDeBord, 've
 }
 
 const styles = StyleSheet.create({
+  chiffres: { flexDirection: 'row', flexWrap: 'wrap', gap: espaces.m },
+  chiffre: {
+    flexGrow: 1,
+    gap: espaces.xs,
+    padding: espaces.l,
+    borderWidth: 1,
+    borderColor: couleurs.trait,
+    borderRadius: rayons.carte,
+    backgroundColor: couleurs.carte,
+  },
+  principal: { backgroundColor: couleurs.bleu700, borderColor: couleurs.bleu700 },
   graphique: {
     flexDirection: 'row',
     alignItems: 'flex-end',
