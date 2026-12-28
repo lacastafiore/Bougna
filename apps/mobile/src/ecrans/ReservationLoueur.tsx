@@ -37,6 +37,7 @@ import {
   TONS_RESERVATION,
 } from '@/outils/reservation';
 import { AvisPublic, CarteAvis, ListeAvis } from './Avis';
+import { BoutonMessages } from './BoutonMessages';
 import { CarteEtats } from './Etat';
 import { CarteLitige } from './Litige';
 import { PhotosEtat } from './PhotosEtat';
@@ -101,6 +102,7 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
                 />
               </>
             )}
+            <BoutonMessages reservation={r} />
             {telephone ? (
               <Bouton
                 genre="secondaire"

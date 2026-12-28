@@ -15,6 +15,9 @@ export function lienNotification(
       return reservation ? `/reservations/${reservation}/etat` : null;
     case 'litige':
       return reservation ? `/reservations/${reservation}/litige` : null;
+    // Une application plus ancienne ignore « vue » et ouvre la réservation.
+    case 'messages':
+      return reservation ? `/reservations/${reservation}?vue=messages` : null;
     case 'annonce':
       return vehicule ? `/annonces/${vehicule}` : null;
     case 'identite':

@@ -63,6 +63,7 @@ export const schemaParametres = z
     'avis.modification_minutes': entier,
     'avis.ouverture_sans_retour_heures': entier,
     'avis.invitation_heures': entier,
+    'messagerie.fermeture_heures': entier,
     'document.taille_max_mo': z.int().min(1).max(20),
   })
   .refine((p) => p['annonce.photos_min'] <= p['annonce.photos_max'], {

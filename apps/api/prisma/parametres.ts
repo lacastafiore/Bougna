@@ -230,6 +230,12 @@ export const parametres: {
     description: "Heures entre la restitution et l'invitation à donner un avis (section 16)",
   },
   {
+    cle: 'messagerie.fermeture_heures',
+    valeur: '48',
+    type: TypeParametre.ENTIER,
+    description: "Heures pour écrire après le retour ou l'annulation",
+  },
+  {
     cle: 'document.taille_max_mo',
     valeur: '10',
     type: TypeParametre.ENTIER,

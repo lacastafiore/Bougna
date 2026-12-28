@@ -10,6 +10,7 @@ describe('lienNotification', () => {
     ['RAPPEL_DEPART', '/reservations/r1'],
     ['ETAT_DES_LIEUX_PRET', '/reservations/r1/etat'],
     ['LITIGE_MESSAGE', '/reservations/r1/litige'],
+    ['NOUVEAU_MESSAGE', '/reservations/r1?vue=messages'],
     ['ANNONCE_REFUSEE', '/annonces/v1'],
     ['KYC_REJETE', '/profil/identite'],
     ['VERSEMENT_EFFECTUE', '/revenus'],

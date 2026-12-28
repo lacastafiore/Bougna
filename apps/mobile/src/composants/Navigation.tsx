@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Espace } from '@/api/espace';
 import { useNombreDemandes } from '@/api/loueur';
+import { useMessagesNonLus } from '@/api/messagerie';
 import { useNonLues } from '@/api/notifications';
 import { useSession } from '@/api/session';
 import { useFormat } from '@/outils/ecran';
@@ -15,12 +16,14 @@ import { familles, Texte } from './Texte';
 
 interface Onglet {
   href: Href & string;
-  titre: `navigation.${'accueil' | 'recherche' | 'reservations' | 'annonces' | 'calendrier' | 'revenus' | 'notifications' | 'profil'}`;
+  titre: `navigation.${'recherche' | 'reservations' | 'annonces' | 'calendrier' | 'messages' | 'notifications' | 'profil' | 'menu'}`;
   icone: NomIcone;
+  /** Pages ouvertes depuis cet onglet, sans en porter l'adresse. */
+  aussi?: readonly string[];
 }
 
-const PROFIL: Onglet = { href: '/profil', titre: 'navigation.profil', icone: 'profil' };
-/** Sur mobile, la barre est pleine : la cloche est en haut de l'accueil. */
+const MESSAGES: Onglet = { href: '/messages', titre: 'navigation.messages', icone: 'bulle' };
+/** Sur mobile, la barre est pleine : la cloche est en haut de la première page. */
 const NOTIFICATIONS: Onglet = {
   href: '/notifications',
   titre: 'navigation.notifications',
@@ -28,25 +31,24 @@ const NOTIFICATIONS: Onglet = {
 };
 const ONGLETS: Record<Espace, Onglet[]> = {
   client: [
-    { href: '/', titre: 'navigation.accueil', icone: 'accueil' },
     { href: '/recherche', titre: 'navigation.recherche', icone: 'recherche' },
     { href: '/reservations', titre: 'navigation.reservations', icone: 'calendrier' },
-    PROFIL,
+    MESSAGES,
+    { href: '/profil', titre: 'navigation.profil', icone: 'profil' },
   ],
   loueur: [
     { href: '/annonces', titre: 'navigation.annonces', icone: 'voiture' },
     { href: '/calendrier', titre: 'navigation.calendrier', icone: 'calendrier' },
     { href: '/reservations', titre: 'navigation.reservations', icone: 'demandes' },
-    { href: '/revenus', titre: 'navigation.revenus', icone: 'revenus' },
-    PROFIL,
+    MESSAGES,
+    { href: '/profil', titre: 'navigation.menu', icone: 'menu', aussi: ['/revenus'] },
   ],
 };
 
-const estActif = (href: string, chemin: string) =>
-  href === '/' ? chemin === '/' : chemin === href || chemin.startsWith(`${href}/`);
+const estActif = (href: string, chemin: string) => chemin === href || chemin.startsWith(`${href}/`);
 
-/** Sur mobile, la barre du prix remplace la navigation (maquettes de la fiche et du tunnel). */
-const PLEIN_ECRAN = /^\/recherche\/.|\/paiement$/;
+/** Sur mobile, la barre du prix ou la saisie d'un message remplace la navigation. */
+const PLEIN_ECRAN = /^\/(recherche|messages)\/.|\/paiement$/;
 
 /** Barre basse sur mobile, rail sur tablette, menu complet sur ordinateur. */
 export function Navigation() {
@@ -57,6 +59,7 @@ export function Navigation() {
   const demandes = useNombreDemandes(statut === 'connecte' && espace === 'loueur');
   const { top, bottom, left } = useSafeAreaInsets();
   const nonLues = useNonLues();
+  const messages = useMessagesNonLus();
   const bas = format === 'mobile';
   const onglets = [...ONGLETS[espace]];
   if (!bas && statut === 'connecte') onglets.splice(-1, 0, NOTIFICATIONS);
@@ -75,18 +78,22 @@ export function Navigation() {
           <Logo clair sansNom={format === 'tablette'} />
         </View>
       )}
-      {onglets.map(({ href, titre, icone }) => {
-        const actif = estActif(href, chemin);
+      {onglets.map(({ href, titre, icone, aussi = [] }) => {
+        const actif = [href, ...aussi].some((page) => estActif(page, chemin));
         const nombre =
           href === NOTIFICATIONS.href
             ? nonLues
-            : espace === 'loueur' && href === '/reservations'
-              ? demandes
-              : 0;
+            : href === MESSAGES.href
+              ? messages
+              : espace === 'loueur' && href === '/reservations'
+                ? demandes
+                : 0;
         const annonce =
           href === NOTIFICATIONS.href
             ? t('notifications.nonLues', { count: nombre })
-            : t('recues.nombre', { nombre });
+            : href === MESSAGES.href
+              ? t('messagerie.nonLus', { count: nombre })
+              : t('recues.nombre', { nombre });
         const couleur = bas
           ? couleurs[actif ? 'bleu600' : 'encre500']
           : actif

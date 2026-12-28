@@ -113,6 +113,7 @@ const FILES: Partial<Record<EcranAdmin['cle'], DomaineAttente>> = {
   annonces: 'vehicles',
   avis: 'reviews',
   litiges: 'disputes',
+  signalements: 'reports',
 };
 
 function LienMenu({ ecran, actif }: { ecran: EcranAdmin; actif: boolean }) {

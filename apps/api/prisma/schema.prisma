@@ -8,7 +8,7 @@
 // - index géographique PostGIS sur vehicule (RG-04) ;
 // - contraintes CHECK sur les dates et montants.
 //
-// Absents pour l'instant : agence, option, conversation/message, facture. Ils
+// Absents pour l'instant : agence, option, facture. Ils
 // arriveront avec leurs lots.
 
 generator client {
@@ -311,6 +311,8 @@ model Utilisateur {
   sanctionsLevees        Sanction[]                @relation("SanctionLevee")
   avisDonnes             Avis[]                    @relation("AvisAuteur")
   avisRecus              Avis[]                    @relation("AvisCible")
+  messages               MessageReservation[]      @relation("MessageAuteur")
+  messagesTraites        MessageReservation[]      @relation("MessageTraite")
 
   @@index([empreinteTelephone])
   @@index([empreinteEmail])
@@ -588,6 +590,8 @@ model Reservation {
   rappelRetourLe       DateTime?         @map("rappel_retour_le") @db.Timestamptz
   /// Invitation à donner son avis, envoyée une fois aux deux parties
   invitationAvisLe     DateTime?         @map("invitation_avis_le") @db.Timestamptz
+  /// Range les conversations ; vide tant que personne n'a écrit
+  dernierMessageLe     DateTime?         @map("dernier_message_le") @db.Timestamptz
   /// Paliers de remboursement acceptés par le client (10.4)
   politiqueAnnulation  Json              @map("politique_annulation")
   motifAnnulation      String?           @map("motif_annulation")
@@ -607,6 +611,7 @@ model Reservation {
   versement     VersementReservation?
   litiges       Litige[]
   avis          Avis[]
+  messages      MessageReservation[]
 
   @@index([clientId, statut])
   @@index([loueurId, statut])
@@ -817,6 +822,37 @@ model Avis {
   @@index([statut])
   @@index([reponseStatut])
   @@map("avis")
+}
+
+// ─────────────────────────────── Messagerie ───────────────────────────────
+
+/// Message entre le client et le loueur d'une réservation payée. Rien ne se
+/// modifie, ni ne s'efface.
+model MessageReservation {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  reservationId    String    @map("reservation_id") @db.Uuid
+  auteurId         String    @map("auteur_id") @db.Uuid
+  /// Texte déjà filtré : ce qui a été masqué n'est gardé nulle part
+  texte            String
+  masque           Boolean   @default(false)
+  /// Lu par l'autre partie
+  luLe             DateTime? @map("lu_le") @db.Timestamptz
+  /// Signalé à Bougna par l'autre partie, une seule fois (CHECK)
+  motifSignalement String?   @map("motif_signalement")
+  signaleLe        DateTime? @map("signale_le") @db.Timestamptz
+  /// Ce que l'administrateur a fait du signalement
+  suite            String?
+  traiteLe         DateTime? @map("traite_le") @db.Timestamptz
+  traiteParId      String?   @map("traite_par_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  reservation Reservation  @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  auteur      Utilisateur  @relation("MessageAuteur", fields: [auteurId], references: [id])
+  traitePar   Utilisateur? @relation("MessageTraite", fields: [traiteParId], references: [id])
+
+  @@index([reservationId, createdAt])
+  @@index([signaleLe])
+  @@map("message")
 }
 
 // ─────────────────────────────── Paiements ───────────────────────────────

@@ -30,6 +30,9 @@ import { AdminLitigesService } from './litiges/admin-litiges.service';
 import { AdminLitigesController, LitigesController } from './litiges/litiges.controller';
 import { AvertissementsService } from './litiges/avertissements.service';
 import { LitigesService } from './litiges/litiges.service';
+import { MessagerieController, SignalementsController } from './messagerie/messagerie.controller';
+import { MessagerieService } from './messagerie/messagerie.service';
+import { SignalementsService } from './messagerie/signalements.service';
 import { EnvoisService } from './notifications/envois.service';
 import { Messager, MessagerSimule } from './notifications/messager';
 import { ModelesController } from './notifications/modeles.controller';
@@ -217,6 +220,13 @@ class LitigesModule {}
 })
 class AvisModule {}
 
+@Module({
+  imports: [ReservationsModule],
+  controllers: [MessagerieController, SignalementsController],
+  providers: [MessagerieService, SignalementsService],
+})
+class MessagerieModule {}
+
 @Module({ controllers: [ModelesController], providers: [ModelesService] })
 class ModelesModule {}
 
@@ -240,6 +250,7 @@ class SuppressionModule {}
     ReservationsModule,
     LitigesModule,
     AvisModule,
+    MessagerieModule,
     ModelesModule,
     SuppressionModule,
   ],

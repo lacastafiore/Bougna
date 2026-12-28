@@ -1,11 +1,12 @@
 import type { ReponseVersement, StatutVersement } from '@bougna/shared';
 import { couleurs, espaces, rayons } from '@bougna/ui';
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useLoueurAJour, useRevenus, useVersements } from '@/api/loueur';
 import { useSession } from '@/api/session';
 import { Badge } from '@/composants/Badge';
+import { BoutonIcone } from '@/composants/BoutonIcone';
 import { Carte } from '@/composants/Carte';
 import { EcranListe } from '@/composants/EcranListe';
 import { EtatErreur, EtatVide, Squelette } from '@/composants/Etats';
@@ -28,6 +29,7 @@ const TONS: Record<StatutVersement, TonStatut> = {
 /** LOU-05 : revenus nets, versements et moyen d'encaissement. */
 export default function PageRevenus() {
   const { t } = useTranslation();
+  const router = useRouter();
   const { statut, espace } = useSession();
   const actif = statut === 'connecte' && espace === 'loueur';
   useLoueurAJour();
@@ -44,7 +46,14 @@ export default function PageRevenus() {
       rendre={(versement) => <CarteVersement versement={versement} />}
       entete={
         <>
-          <Texte variante="titre">{t('revenus.titre')}</Texte>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espaces.m }}>
+            <BoutonIcone
+              icone="retour"
+              libelle={t('commun.retour')}
+              onPress={() => router.navigate('/profil')}
+            />
+            <Texte variante="titre">{t('revenus.titre')}</Texte>
+          </View>
           {revenus.data ? (
             <Montants {...revenus.data} />
           ) : revenus.error ? (

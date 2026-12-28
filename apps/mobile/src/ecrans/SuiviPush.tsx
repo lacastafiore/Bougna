@@ -48,10 +48,10 @@ export function SuiviPush() {
 
   useEffect(() => {
     if (!lien) return;
-    // Dans l'espace loueur, l'accueil renvoie vers « Annonces » : ouvrir la page avant
-    // la fin de ce renvoi la ferait aussitôt remplacer.
-    if (page === '/' && (espace === 'loueur' || estPageLoueur(lien))) {
-      if (espace !== 'loueur') void choisirEspace('loueur');
+    // L'accueil renvoie vers « Recherche » ou « Annonces » : ouvrir la page avant la fin
+    // de ce renvoi la ferait aussitôt remplacer.
+    if (page === '/') {
+      if (espace !== 'loueur' && estPageLoueur(lien)) void choisirEspace('loueur');
       return;
     }
     setLien(null);

@@ -8,6 +8,7 @@ export interface EcranAdmin {
     | 'transactions'
     | 'versements'
     | 'litiges'
+    | 'signalements'
     | 'marques'
     | 'agents'
     | 'messages'
@@ -28,6 +29,7 @@ export const ECRANS: readonly EcranAdmin[] = [
   { cle: 'versements', chemin: '/versements', roles: [Role.FINANCE, Role.ADMIN] },
   // Seul l'administrateur décide des sanctions.
   { cle: 'litiges', chemin: '/litiges', roles: [Role.ADMIN] },
+  { cle: 'signalements', chemin: '/signalements', roles: [Role.ADMIN] },
   // Les référentiels relèvent de l'administrateur seul (section 13).
   { cle: 'marques', chemin: '/marques', roles: [Role.ADMIN] },
   { cle: 'agents', chemin: '/agents', roles: [Role.ADMIN] },

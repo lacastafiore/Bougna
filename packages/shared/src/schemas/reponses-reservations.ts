@@ -118,6 +118,11 @@ export const schemaReponseReservation = schemaReponseResumeReservation.extend({
     vidange: z.boolean(),
   }),
   paiement: z.object({ id: schemaId, statut: z.enum(StatutPaiement) }).nullable(),
+  messagerie: z.object({
+    /** Le client et le loueur peuvent s'écrire, ou se sont écrit. */
+    accessible: z.boolean(),
+    nonLus: z.number(),
+  }),
   avis: z.object({
     /** Dernier moment pour donner un avis ; null tant que ce n'est pas ouvert. */
     jusquAu: instant.nullable(),

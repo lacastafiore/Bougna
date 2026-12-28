@@ -33,6 +33,7 @@ export const fr = {
     transactions: 'Transactions',
     versements: 'Versements',
     litiges: 'Litiges',
+    signalements: 'Signalements',
     marques: 'Marques',
     agents: 'Agents',
     messages: 'Messages',
@@ -222,6 +223,7 @@ export const fr = {
     affichee: '{{nom}} est de nouveau proposée.',
   },
   litige: {
+    conversation: 'Lire leur conversation dans l’application',
     titre: 'Litiges',
     sousTitre: 'Désaccords signalés par un client ou un loueur, du départ au retour.',
     role: 'Bougna garde la trace du litige et aide à trouver un accord, sans aucun remboursement. Sans accord, les parties s’adressent à la justice.',
@@ -580,6 +582,8 @@ export const fr = {
       SANCTION_LEVEE: 'Sanction levée',
       ALERTE_FINANCE: 'Opération à reprendre (finance et administrateurs)',
       LITIGE_A_TRAITER: 'Nouveau litige (administrateurs)',
+      NOUVEAU_MESSAGE: 'Message du client ou du loueur',
+      MESSAGE_SIGNALE: 'Message signalé (administrateurs)',
     },
   },
   parametre: {
@@ -625,6 +629,7 @@ export const fr = {
       avis_ouverture_sans_retour_heures:
         'Avis possible sans retour confirmé, après la fin prévue (heures)',
       avis_invitation_heures: 'Invitation à donner un avis après le retour (heures)',
+      messagerie_fermeture_heures: 'Temps pour écrire après le retour ou l’annulation (heures)',
       document_taille_max_mo: 'Taille maximale d’un fichier (Mo, 20 au plus)',
       contact_telephone: 'Téléphone de Bougna, affiché dans l’application',
       contact_email: 'Email de Bougna, affiché dans l’application',
@@ -656,6 +661,24 @@ export const fr = {
     retirerPalier: 'Retirer le palier {{numero}}',
     paliersInvalides:
       'Donnez des nombres entiers, des délais tous différents, des parts entre 0 et 100, et un palier à 0 heure.',
+  },
+  signalement: {
+    titre: 'Signalements',
+    sousTitre: 'Messages signalés par un client ou un loueur.',
+    filtres: { A_TRAITER: 'À traiter', TRAITES: 'Traités' },
+    vides: { A_TRAITER: 'Aucun message à traiter.', TRAITES: 'Aucun signalement traité.' },
+    resume: '{{signalePar}} signale {{auteur}}',
+    regle:
+      'Conversation privée, ouverte par un signalement ou un litige. Chaque lecture est enregistrée. Les sanctions se décident dans un litige.',
+    conversation: 'Conversation',
+    aucunMessage: 'Aucun message échangé.',
+    lu: 'lu le {{date}}',
+    nonLu: 'pas encore lu',
+    motif: 'Signalé le {{date}} : {{motif}}',
+    suite: 'Traité le {{date}} : {{suite}}',
+    traiter: 'Marquer comme traité',
+    traiterTexte: 'Notez ce que vous avez constaté ou fait. Personne n’est prévenu.',
+    traite: 'Signalement traité.',
   },
   avis: {
     titre: 'Avis',

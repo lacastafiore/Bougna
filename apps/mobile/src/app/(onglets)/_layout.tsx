@@ -16,7 +16,7 @@ export default function MiseEnPageOnglets() {
       <View style={{ flex: 1 }}>
         <Tabs
           tabBar={() => null}
-          // Une fiche ouverte depuis l'accueil revient à l'accueil.
+          // Une fiche ouverte depuis la recherche revient à la recherche.
           backBehavior="history"
           screenOptions={{
             headerShown: false,
@@ -30,6 +30,7 @@ export default function MiseEnPageOnglets() {
           <Tabs.Screen name="annonces" />
           <Tabs.Screen name="calendrier" />
           <Tabs.Screen name="revenus" />
+          <Tabs.Screen name="messages" />
           <Tabs.Screen name="notifications" />
           <Tabs.Screen name="profil" />
         </Tabs>

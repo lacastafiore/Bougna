@@ -10,7 +10,10 @@ describe('événements et modèles', () => {
   it('donne à chaque événement ses deux textes, avec des variables connues', () => {
     for (const canal of [CanalNotification.PUSH, CanalNotification.EMAIL]) {
       const codes = modelesNotification.filter((m) => m.canal === canal).map((m) => m.evenement);
-      expect(codes.sort()).toEqual(Object.keys(EVENEMENTS).sort());
+      const attendus = Object.keys(EVENEMENTS).filter(
+        (code) => canal === 'PUSH' || !trouverEvenement(code)?.pushSeul,
+      );
+      expect(codes.sort()).toEqual(attendus.sort());
     }
     for (const { evenement, titre, contenu } of modelesNotification) {
       const variables = variablesModele(EVENEMENTS[evenement]);

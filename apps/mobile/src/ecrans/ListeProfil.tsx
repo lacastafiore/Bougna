@@ -15,7 +15,7 @@ import { Texte } from '@/composants/Texte';
 import { Contact } from './Contact';
 import { estConducteurPret } from './Conducteur';
 
-const ACCUEILS = { client: '/', loueur: '/annonces' } as const;
+const ACCUEILS = { client: '/recherche', loueur: '/annonces' } as const;
 
 /** CLI-06 : identité, réglages et changement d'espace. */
 export function ListeProfil() {
@@ -74,6 +74,16 @@ export function ListeProfil() {
             onPress={() => router.navigate('/profil/email')}
           />
         </View>
+      )}
+      {espace === 'loueur' && (
+        <GroupeReglages titre={t('profil.activite')}>
+          <LigneReglage
+            icone="statistiques"
+            titre={t('profil.statistiques')}
+            aide={t('profil.statistiquesAide')}
+            {...ouvrir('/revenus')}
+          />
+        </GroupeReglages>
       )}
       <GroupeReglages titre={t('profil.compte')}>
         <LigneReglage

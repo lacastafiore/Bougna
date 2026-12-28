@@ -34,6 +34,7 @@ export function iconeNotification(evenement: ReponseNotification['evenement']): 
     [/^(KYC|IDENTITE)/, 'identite'],
     [/^ANNONCE/, 'voiture'],
     [/^DOCUMENT/, 'document'],
+    [/MESSAGE$/, 'bulle'],
     [/^LITIGE/, 'message'],
     [/^AVIS/, 'etoile'],
     [/^(SANCTION|AVERTISSEMENT|ALERTE)/, 'alerte'],
@@ -51,6 +52,10 @@ export function lireDonneesPush(donnees: unknown): { id: string | null; lien: st
     lien: typeof lien === 'string' && /^\/(?!\/)/.test(lien) ? lien : null,
   };
 }
+
+/** L'API garde un lien que les anciennes versions savent ouvrir : la réservation. */
+export const pageDuLien = (lien: string): string =>
+  lien.replace(/^\/reservations\/([^/?]+)\?vue=messages$/, '/messages/$1');
 
 /** Pages du loueur : l'application change d'espace avant de les ouvrir. */
 export const estPageLoueur = (lien: string): boolean =>
