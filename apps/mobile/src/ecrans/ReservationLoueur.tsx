@@ -36,13 +36,14 @@ import {
   tempsRestant,
   TONS_RESERVATION,
 } from '@/outils/reservation';
+import { AbsenceLoueur, SignalerAbsence } from './Absence';
 import { AvisPublic, CarteAvis, ListeAvis } from './Avis';
 import { BoutonMessages } from './BoutonMessages';
 import { CarteEtats } from './Etat';
 import { CarteLitige } from './Litige';
 import { PhotosEtat } from './PhotosEtat';
 
-type Fenetre = 'refuse' | 'cancel' | 'checkout' | 'avis';
+type Fenetre = 'refuse' | 'cancel' | 'checkout' | 'avis' | 'absence' | 'absenceOuAnnuler';
 
 /** LOU-04 : une demande ou une location, vue par le loueur. */
 export function ReservationLoueur({ reservation: r }: { reservation: ReponseReservation }) {
@@ -50,6 +51,7 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
   const [fenetre, setFenetre] = useState<Fenetre | null>(null);
   const { vehicule, contact } = r;
   const { telephone } = contact;
+  const absenceSignalable = r.absenceDes !== null && new Date() >= new Date(r.absenceDes);
   return (
     <DeuxColonnes
       principale={
@@ -121,12 +123,20 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
               <Bouton
                 genre="secondaire"
                 titre={t('recues.annuler')}
-                onPress={() => setFenetre('cancel')}
+                // Client absent : le signaler évite au loueur la pénalité d'une annulation.
+                onPress={() => setFenetre(absenceSignalable ? 'absenceOuAnnuler' : 'cancel')}
               />
             </Carte>
           )}
           {(fenetre === 'refuse' || fenetre === 'cancel') && (
             <Motiver id={r.id} action={fenetre} onFermer={() => setFenetre(null)} />
+          )}
+          {(fenetre === 'absence' || fenetre === 'absenceOuAnnuler') && (
+            <SignalerAbsence
+              id={r.id}
+              onFermer={() => setFenetre(null)}
+              onAnnuler={fenetre === 'absenceOuAnnuler' ? () => setFenetre('cancel') : undefined}
+            />
           )}
           {fenetre === 'avis' && <AvisClient id={r.id} onFermer={() => setFenetre(null)} />}
           {fenetre === 'checkout' && <Retour reservation={r} onFermer={() => setFenetre(null)} />}
@@ -220,6 +230,7 @@ function Suivi({
           />
         </>
       )}
+      <AbsenceLoueur reservation={r} onSignaler={() => onOuvrir('absence')} />
       {etatRemise === 'confirmee' && <Bandeau ton="attention">{t('recues.departFait')}</Bandeau>}
       {r.statut === 'EN_COURS' && (
         <Bouton titre={t('recues.retour')} onPress={() => onOuvrir('checkout')} />

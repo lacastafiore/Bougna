@@ -13,6 +13,7 @@ import { Ecran } from '@/composants/Ecran';
 import { EtatErreur, Squelette } from '@/composants/Etats';
 import { Photo } from '@/composants/Photo';
 import { Texte } from '@/composants/Texte';
+import { AbsenceClient } from '@/ecrans/Absence';
 import { AnnulerReservation } from '@/ecrans/AnnulerReservation';
 import { CarteAvis } from '@/ecrans/Avis';
 import { CarteEtats } from '@/ecrans/Etat';
@@ -146,7 +147,7 @@ function Detail({ reservation: r }: { reservation: ReponseReservation }) {
           {estAnnulable(r.statut) && (
             <Carte titre={t('prix.annulation')}>
               {r.statut === 'CONFIRMEE' ? (
-                <Politique politique={r.politiqueAnnulation} />
+                <Politique montants={r} />
               ) : (
                 <Texte>
                   {t(
@@ -209,6 +210,7 @@ function Suivi({ reservation: r }: { reservation: ReponseReservation }) {
           })}
         </Bandeau>
       )}
+      <AbsenceClient reservation={r} />
       {r.statut === 'EN_ATTENTE_PAIEMENT' && (
         <Bouton
           titre={t('paiement.payer', { montant: formaterMontant(r.montantTotal) })}

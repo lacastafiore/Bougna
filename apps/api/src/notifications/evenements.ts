@@ -260,6 +260,48 @@ export const EVENEMENTS = {
     emailObligatoire: true,
     variables: [...LOCATION, 'motif'],
   },
+  ABSENCE_SIGNALEE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'echeance'],
+  },
+  ABSENCE_RETIREE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION],
+  },
+  ABSENCE_CLIENT_ARRIVE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION],
+  },
+  ABSENCE_CONTESTEE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION],
+  },
+  ABSENCE_CONFIRMEE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'montant'],
+  },
+  ABSENCE_CONFIRMEE_LOUEUR: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'montant'],
+  },
+  ABSENCE_REFUSEE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'motif'],
+  },
   AVERTISSEMENT_ANNULATION: {
     groupe: 'reservation',
     page: 'reservation',
@@ -403,6 +445,12 @@ export const EVENEMENTS = {
     variables: ['operation', 'identifiant'],
   },
   MESSAGE_SIGNALE: {
+    groupe: 'equipe',
+    page: 'aucune',
+    emailObligatoire: true,
+    variables: ['reference'],
+  },
+  ABSENCE_A_TRAITER: {
     groupe: 'equipe',
     page: 'aucune',
     emailObligatoire: true,

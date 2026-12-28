@@ -211,7 +211,7 @@ function Tunnel({
               </Carte>
               {prix && (
                 <Carte titre={t('prix.annulation')}>
-                  <Politique politique={prix.politiqueAnnulation} />
+                  <Politique montants={prix} />
                   <AMontrer demande={oublis}>
                     <Case
                       libelle={t('tunnel.accepter')}

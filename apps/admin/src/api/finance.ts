@@ -18,6 +18,7 @@ export interface Criteres {
   du?: string;
   au?: string;
   recherche?: string;
+  absence?: 'DECLAREE';
 }
 
 /** Adresse avec ses paramètres, sans ceux qui sont vides. */

@@ -10,6 +10,7 @@ import { RemboursementsService } from '../paiements/remboursements.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { VersementsService } from '../versements/versements.service';
+import { AbsencesService } from './absences.service';
 import { variablesReservation } from './reservation';
 import { ReservationsService } from './reservations.service';
 
@@ -34,6 +35,7 @@ export class TraitementsService {
     private readonly remboursements: RemboursementsService,
     private readonly versements: VersementsService,
     private readonly notifications: NotificationsService,
+    private readonly absences: AbsencesService,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE, { disabled })
@@ -48,6 +50,7 @@ export class TraitementsService {
       await this.tenter('rappels', () => this.rappelerLoueurs());
       await this.tenter('rappels de départ', () => this.rappelerDeparts());
       await this.tenter('rappels de retour', () => this.rappelerRetours());
+      await this.tenter('absences', () => this.absences.signalerEcheances());
       await this.tenter('remboursements', () => this.remboursements.reprendre());
       await this.tenter('versements', () => this.versements.reprendre());
     } finally {

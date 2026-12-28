@@ -26,6 +26,7 @@ import {
   fusionnerPeriodes,
   STATUTS_BLOQUANTS,
 } from '../domaine/disponibilite';
+import { chiffrerConditions, plafonnerRetenue } from '../domaine/annulation';
 import { finDesPapiers } from '../domaine/eligibilite';
 import { positionApproximative } from '../domaine/position';
 import { calculerPrix, type Prix } from '../domaine/prix';
@@ -278,6 +279,10 @@ export class RechercheService {
       montantTotal,
       caution: annonce.caution,
       politiqueAnnulation: regles['annulation.politique'],
+      conditionsAnnulation: chiffrerConditions(regles['annulation.politique'], {
+        montantTotal,
+        plafondRetenue: plafonnerRetenue(prix, regles),
+      }),
     };
   }
 

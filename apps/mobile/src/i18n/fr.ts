@@ -305,7 +305,8 @@ export const fr = {
       apres: 'Moins de {{heures}} h avant, ou en cas d’absence : {{rendu}}.',
       toujours: 'À tout moment : {{rendu}}.',
     },
-    rendu: 'remboursé à {{pct}} %',
+    rendu: 'remboursé à 100 %',
+    renduSauf: '{{montant}} retenus, le reste vous est remboursé',
     nonRendu: 'non remboursé',
   },
   tunnel: {
@@ -637,6 +638,42 @@ export const fr = {
     voir: 'Voir la réservation {{reference}}',
     jourReserve: 'Ce jour est réservé : il ne peut pas être bloqué.',
     jourPasse: 'Ce jour est passé.',
+  },
+  absence: {
+    signaler: 'Le client ne s’est pas présenté',
+    plusTard: 'Le client n’est pas venu ? Vous pourrez le signaler à partir du {{date}}.',
+    titre: 'Signaler l’absence du client ?',
+    appelez: 'Appelez d’abord le client : il est peut-être simplement en retard.',
+    explication:
+      'Le client a un délai pour répondre, puis Bougna décide. Si l’absence est confirmée, la location est annulée, vous recevez une partie du prix et votre véhicule est de nouveau disponible. Cela ne compte pas comme une annulation de votre part.',
+    confirmer: 'Signaler l’absence',
+    annulerQuandMeme: 'Annuler la location quand même',
+    envoyee: 'Absence signalée. Le client est prévenu.',
+    signalee: 'Absence signalée',
+    attenteClient: 'Le client a jusqu’au {{date}} pour répondre.',
+    reponses: {
+      ARRIVE: 'Le client dit qu’il arrive',
+      CONTESTE: 'Le client conteste son absence',
+    },
+    suite:
+      'Bougna vous donnera sa décision. Si le client arrive, remettez-lui le véhicule normalement.',
+    arrivee: 'Le client est arrivé',
+    retiree: 'Signalement retiré.',
+    refusee: 'Bougna n’a pas retenu l’absence',
+    alerte: 'Le loueur dit que vous n’êtes pas venu',
+    alerteTexte:
+      'Répondez avant le {{date}}. Sans réponse, Bougna peut annuler la location et retenir {{montant}}.',
+    jArrive: 'J’arrive',
+    contester: 'Ce n’est pas exact',
+    contesterTexte: 'Bougna et le loueur liront votre réponse avant toute décision.',
+    champ: 'Que s’est-il passé ?',
+    envoyer: 'Envoyer ma réponse',
+    reponseEnvoyee: 'Réponse envoyée.',
+    repondu: 'Votre réponse est envoyée',
+    reponduTexte: {
+      ARRIVE: 'Le loueur sait que vous arrivez. Prévenez-le aussi par téléphone.',
+      CONTESTE: 'Bougna l’examine et vous donnera sa décision.',
+    },
   },
   recues: {
     titre: 'Réservations reçues',

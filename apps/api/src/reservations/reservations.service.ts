@@ -30,6 +30,7 @@ import {
   annulationClient,
   type Decompte,
   penaliteLoueur,
+  plafonnerRetenue,
   remboursementIntegral,
 } from '../domaine/annulation';
 import { repartir, tauxApplicable } from '../domaine/commission';
@@ -164,6 +165,7 @@ export class ReservationsService {
             modeReservation: annonce.modeReservation,
             expireLe: ajouterMinutes(maintenant, regles['reservation.delai_paiement_minutes']),
             politiqueAnnulation: regles['annulation.politique'],
+            plafondRetenue: plafonnerRetenue(prix, regles),
             historique: { create: { nouveauStatut: S.EN_ATTENTE_PAIEMENT, auteurId: clientId } },
           },
         });
@@ -407,7 +409,7 @@ export class ReservationsService {
   }
 
   /** Arbitrage ÉTAPE 4 : tout est rendu tant que le loueur n'a pas accepté. */
-  private decompterClient(reservation: Reservation): Decompte {
+  decompterClient(reservation: Reservation): Decompte {
     const { statut, montantTotal, tauxCommission, dateDebut, politiqueAnnulation } = reservation;
     if (statut === S.EN_ATTENTE_LOUEUR) return remboursementIntegral(montantTotal);
     return annulationClient({
@@ -416,6 +418,7 @@ export class ReservationsService {
       debut: dateDebut,
       maintenant: new Date(),
       politique: schemaPolitiqueAnnulation.parse(politiqueAnnulation),
+      plafondRetenue: reservation.plafondRetenue,
     });
   }
 

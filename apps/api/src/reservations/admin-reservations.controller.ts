@@ -2,17 +2,21 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post, Query } from '@ne
 import { ApiBearerAuth, ApiNoContentResponse, ApiProduces, ApiTags } from '@nestjs/swagger';
 import {
   type AnnulationAdmin,
+  type ConfirmationAbsence,
   type CriteresReservations,
   type FiltreReservationsAdmin,
+  type RefusAbsence,
   type ReponseDetailReservationAdmin,
   type ReponsePaginee,
   type ReponseReservationAdmin,
   type ReponseTotaux,
   Role,
   schemaAnnulationAdmin,
+  schemaConfirmationAbsence,
   schemaCriteresReservations,
   schemaFiltreReservationsAdmin,
   schemaPage,
+  schemaRefusAbsence,
   schemaReponseDetailReservationAdmin,
   schemaReponseReservationAdmin,
   schemaReponseTotaux,
@@ -21,6 +25,7 @@ import { Roles } from '../auth/gardes';
 import { Idempotent } from '../commun/idempotence';
 import { Connecte, Ip, type UtilisateurConnecte } from '../commun/requete';
 import { ApiCorps, ApiErreurs, ApiFiltres, ApiReponse, IdPipe, ValidationZod } from '../commun/zod';
+import { AbsencesService } from './absences.service';
 import { AdminReservationsService } from './admin-reservations.service';
 
 /** US-ADM-03 */
@@ -30,7 +35,10 @@ import { AdminReservationsService } from './admin-reservations.service';
 @Roles(Role.ADMIN, Role.FINANCE)
 @Controller('admin/bookings')
 export class AdminReservationsController {
-  constructor(private readonly reservations: AdminReservationsService) {}
+  constructor(
+    private readonly reservations: AdminReservationsService,
+    private readonly absences: AbsencesService,
+  ) {}
 
   @Get()
   @ApiFiltres(schemaFiltreReservationsAdmin)
@@ -74,7 +82,41 @@ export class AdminReservationsController {
     return this.reservations.consulter(id);
   }
 
-  /** Annulation exceptionnelle. Client absent : remboursementPct = 0. */
+  /** Le client signalé absent n'est pas venu : le reste lui est remboursé (plafond compris). */
+  @Post(':id/no-show/confirm')
+  @HttpCode(204)
+  @Roles(Role.ADMIN)
+  @Idempotent()
+  @ApiCorps(schemaConfirmationAbsence)
+  @ApiNoContentResponse()
+  @ApiErreurs(404, 409, 422)
+  confirmerAbsence(
+    @Param('id', IdPipe) reservationId: string,
+    @Body(new ValidationZod(schemaConfirmationAbsence)) saisie: ConfirmationAbsence,
+    @Connecte() { id }: UtilisateurConnecte,
+    @Ip() ip: string,
+  ): Promise<void> {
+    return this.absences.confirmer(reservationId, saisie, { id, ip });
+  }
+
+  /** L'absence n'est pas retenue : la réservation continue. */
+  @Post(':id/no-show/reject')
+  @HttpCode(204)
+  @Roles(Role.ADMIN)
+  @Idempotent()
+  @ApiCorps(schemaRefusAbsence)
+  @ApiNoContentResponse()
+  @ApiErreurs(404, 409, 422)
+  refuserAbsence(
+    @Param('id', IdPipe) reservationId: string,
+    @Body(new ValidationZod(schemaRefusAbsence)) saisie: RefusAbsence,
+    @Connecte() { id }: UtilisateurConnecte,
+    @Ip() ip: string,
+  ): Promise<void> {
+    return this.absences.refuser(reservationId, saisie, { id, ip });
+  }
+
+  /** Annulation exceptionnelle. */
   @Post(':id/cancel')
   @HttpCode(204)
   @Roles(Role.ADMIN)

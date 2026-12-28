@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type AbsenceSignalee,
   Carburant,
   type Parametres,
   type ReponseEtatDesLieux,
@@ -9,10 +10,13 @@ import {
   type ReponseResumeReservation,
   schemaControle,
   schemaPolitiqueAnnulation,
+  StatutAbsence,
   StatutLitige,
+  StatutReservation,
 } from '@bougna/shared';
 import { versAvisDonne, versAvisRecu } from '../avis/avis';
-import { partRemboursee } from '../domaine/annulation';
+import { debutDeclaration } from '../domaine/absence';
+import { chiffrerConditions, partRemboursee } from '../domaine/annulation';
 import { dansPeriode, periodeAvis } from '../domaine/avis';
 import { litigePossible } from '../domaine/litige';
 import { peutEcrire } from '../domaine/messagerie';
@@ -202,6 +206,26 @@ export class PresentationReservationService {
     };
   }
 
+  absence({ absences: [derniere] }: Reservation): AbsenceSignalee | null {
+    if (!derniere) return null;
+    return {
+      statut: derniere.statut,
+      signaleeLe: derniere.createdAt.toISOString(),
+      repondreAvant: derniere.repondreAvant.toISOString(),
+      reponse: derniere.reponse,
+      texte: derniere.reponseTexte,
+      repondueLe: derniere.repondueLe?.toISOString() ?? null,
+      motif: derniere.motif,
+    };
+  }
+
+  /** Mêmes contrôles que AbsencesService.declarer. */
+  private absenceDes(r: Reservation, regles: Parametres): string | null {
+    const signalable =
+      r.statut === StatutReservation.CONFIRMEE && r.absences[0]?.statut !== StatutAbsence.DECLAREE;
+    return signalable ? debutDeclaration(r.dateDebut, regles).toISOString() : null;
+  }
+
   /** Adresse, immatriculation et position : le client ne les a qu'après confirmation. */
   async detailler(
     reservation: Reservation,
@@ -211,6 +235,7 @@ export class PresentationReservationService {
     const { vehicule, paiements, statut } = reservation;
     const devoile = vuePar === 'loueur' || STATUTS_CONFIRMES.includes(statut);
     const [paiement] = paiements;
+    const politique = schemaPolitiqueAnnulation.parse(reservation.politiqueAnnulation);
     return {
       ...this.resumer(reservation, vuePar, regles),
       lieuPrise: reservation.lieuPrise,
@@ -221,7 +246,10 @@ export class PresentationReservationService {
       immatriculation: devoile ? vehicule.immatriculation : null,
       adresse: devoile ? vehicule.adresse : null,
       position: devoile ? { latitude: vehicule.latitude, longitude: vehicule.longitude } : null,
-      politiqueAnnulation: schemaPolitiqueAnnulation.parse(reservation.politiqueAnnulation),
+      politiqueAnnulation: politique,
+      conditionsAnnulation: chiffrerConditions(politique, reservation),
+      absence: this.absence(reservation),
+      absenceDes: vuePar === 'loueur' ? this.absenceDes(reservation, regles) : null,
       motifAnnulation: reservation.motifAnnulation,
       montantCommission: vuePar === 'loueur' ? this.commission(reservation) : null,
       etatsDesLieux: await this.etatsDesLieux(reservation),

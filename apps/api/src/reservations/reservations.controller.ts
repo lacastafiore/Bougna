@@ -23,6 +23,7 @@ import {
   type PeriodeCalendrier,
   type PhotoEtatSaisie,
   type RefusReservation,
+  type ReponseAbsenceSaisie,
   type ReponseDecompte,
   type ReponsePaginee,
   type ReponseReservation,
@@ -40,6 +41,7 @@ import {
   schemaPeriodeCalendrier,
   schemaPhotoEtat,
   schemaRefusReservation,
+  schemaReponseAbsence,
   schemaReponseDecompte,
   schemaReponseReservation,
   schemaReponseResumeReservation,
@@ -51,6 +53,7 @@ import { LimiteParIp } from '../commun/limiteur';
 import { Connecte, type UtilisateurConnecte } from '../commun/requete';
 import { ApiCorps, ApiErreurs, ApiFiltres, ApiReponse, IdPipe, ValidationZod } from '../commun/zod';
 import { DepotFichier, exigerFichier } from '../stockage/depot';
+import { AbsencesService } from './absences.service';
 import { EtatsDesLieuxService } from './etats-des-lieux.service';
 import { ReservationsService } from './reservations.service';
 
@@ -63,6 +66,7 @@ export class ReservationsController {
   constructor(
     private readonly reservations: ReservationsService,
     private readonly etats: EtatsDesLieuxService,
+    private readonly absences: AbsencesService,
   ) {}
 
   /** US-CLI-05 : bloque le véhicule le temps de payer (15 min par défaut). */
@@ -134,6 +138,20 @@ export class ReservationsController {
     @Body(new ValidationZod(schemaAnnulation)) saisie: Annulation,
   ): Promise<void> {
     return this.reservations.annulerParClient(id, reservationId, saisie);
+  }
+
+  /** Signalé absent, le client dit qu'il arrive ou conteste. */
+  @Post(':id/no-show/answer')
+  @HttpCode(200)
+  @ApiCorps(schemaReponseAbsence)
+  @ApiReponse(200, schemaReponseReservation)
+  @ApiErreurs(404, 409, 422)
+  repondreAbsence(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+    @Body(new ValidationZod(schemaReponseAbsence)) saisie: ReponseAbsenceSaisie,
+  ): Promise<ReponseReservation> {
+    return this.absences.repondre(id, reservationId, saisie);
   }
 
   /** Le client accepte l'état des lieux rempli par le loueur : la location commence (US-LOU-05). */
@@ -221,6 +239,7 @@ export class ReservationsLoueurController {
   constructor(
     private readonly reservations: ReservationsService,
     private readonly etats: EtatsDesLieuxService,
+    private readonly absences: AbsencesService,
   ) {}
 
   /** Une réservation n'apparaît qu'une fois payée. */
@@ -271,6 +290,28 @@ export class ReservationsLoueurController {
     @Body(new ValidationZod(schemaEtatDepart)) saisie: EtatDepartSaisi,
   ): Promise<ReponseReservation> {
     return this.etats.etablirDepart(id, reservationId, saisie);
+  }
+
+  /** Le client ne s'est pas présenté : il a un délai pour répondre, puis Bougna décide. */
+  @Post(':id/no-show')
+  @HttpCode(200)
+  @ApiReponse(200, schemaReponseReservation)
+  @ApiErreurs(404, 409, 429)
+  signalerAbsence(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+  ): Promise<ReponseReservation> {
+    return this.absences.declarer(id, reservationId);
+  }
+
+  @Delete(':id/no-show')
+  @ApiReponse(200, schemaReponseReservation)
+  @ApiErreurs(404, 409)
+  retirerAbsence(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+  ): Promise<ReponseReservation> {
+    return this.absences.retirer(id, reservationId);
   }
 
   /** Remboursement intégral du client et pénalité pour le loueur (10.4). */

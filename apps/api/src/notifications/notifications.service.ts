@@ -105,6 +105,11 @@ export class NotificationsService {
     return this.alerter([Role.ADMIN], 'LITIGE_A_TRAITER', variables);
   }
 
+  /** Un client signalé absent a répondu, ou son temps est écoulé. */
+  alerterAbsence(variables: { reference: string }): Promise<void> {
+    return this.alerter([Role.ADMIN], 'ABSENCE_A_TRAITER', variables);
+  }
+
   /** Un message entre deux personnes est signalé. */
   alerterSignalement(variables: { reference: string }): Promise<void> {
     return this.alerter([Role.ADMIN], 'MESSAGE_SIGNALE', variables);

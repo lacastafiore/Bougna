@@ -219,7 +219,25 @@ export const EntiteHistorisee = {
   LITIGE: 'LITIGE',
   AVIS: 'AVIS',
   REPONSE_AVIS: 'REPONSE_AVIS',
+  ABSENCE: 'ABSENCE',
 } as const;
+
+export const StatutAbsence = {
+  DECLAREE: 'DECLAREE',
+  CONFIRMEE: 'CONFIRMEE',
+  REFUSEE: 'REFUSEE',
+  RETIREE: 'RETIREE',
+  SANS_SUITE: 'SANS_SUITE',
+} as const;
+
+export type StatutAbsence = (typeof StatutAbsence)[keyof typeof StatutAbsence];
+
+export const ReponseAbsence = {
+  ARRIVE: 'ARRIVE',
+  CONTESTE: 'CONTESTE',
+} as const;
+
+export type ReponseAbsence = (typeof ReponseAbsence)[keyof typeof ReponseAbsence];
 
 export type EntiteHistorisee = (typeof EntiteHistorisee)[keyof typeof EntiteHistorisee];
 

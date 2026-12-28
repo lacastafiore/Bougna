@@ -32,7 +32,7 @@ import {
   type Ton,
 } from '@/composants/Elements';
 import { File } from '@/composants/File';
-import { annulationPossible } from '@/outils/actions';
+import { absenceDecidable, annulationPossible } from '@/outils/actions';
 import type { Filtre } from '@/outils/filtre';
 import {
   debutDuJour,
@@ -47,9 +47,13 @@ import { telecharger } from '@/outils/telecharger';
 import { useFiltre } from '@/outils/useFiltre';
 import { EtatDesLieux } from './EtatDesLieux';
 
-/** Sans EN_LITIGE : un litige ne change pas le statut de la réservation. */
+/**
+ * Sans EN_LITIGE : un litige ne change pas le statut de la réservation. ABSENCE :
+ * un client signalé absent attend la décision d'un administrateur.
+ */
 const STATUTS = [
   'TOUS',
+  'ABSENCE',
   'EN_ATTENTE_PAIEMENT',
   'EN_ATTENTE_LOUEUR',
   'CONFIRMEE',
@@ -89,7 +93,8 @@ export function Transactions() {
   const [recherche, setRecherche] = useState('');
   const { statut, du, au, page } = filtre;
   const criteres: Criteres = {
-    statut: statut === 'TOUS' ? undefined : statut,
+    statut: statut === 'TOUS' || statut === 'ABSENCE' ? undefined : statut,
+    absence: statut === 'ABSENCE' ? 'DECLAREE' : undefined,
     du: du && debutDuJour(du),
     au: au && finDuJour(au),
     recherche,
@@ -131,7 +136,11 @@ export function Transactions() {
           </span>
           <span className="ligne-montant">
             <span className="montant">{formaterMontant(montantTotal)}</span>
-            <BadgeReservation statut={etat.statut} />
+            {etat.absence?.statut === 'DECLAREE' ? (
+              <Badge ton="ambre">{t('absence.badge')}</Badge>
+            ) : (
+              <BadgeReservation statut={etat.statut} />
+            )}
           </span>
         </>
       )}
@@ -232,7 +241,11 @@ function Filtres({
         >
           {STATUTS.map((statut) => (
             <option key={statut} value={statut}>
-              {statut === 'TOUS' ? t('transaction.tous') : t(`transaction.statuts.${statut}`)}
+              {statut === 'TOUS'
+                ? t('transaction.tous')
+                : statut === 'ABSENCE'
+                  ? t('absence.filtre')
+                  : t(`transaction.statuts.${statut}`)}
             </option>
           ))}
         </select>
@@ -258,10 +271,44 @@ function Dossier({ id }: { id: string }) {
   return <Contenu transaction={data} />;
 }
 
+/** Client signalé absent : ce que disent le loueur et le client, avant de décider. */
+function Absence({
+  transaction: { absence, decompteAbsence },
+}: {
+  transaction: ReponseDetailReservationAdmin;
+}) {
+  const { t } = useTranslation();
+  if (!absence) return null;
+  const { reponse, repondueLe } = absence;
+  return (
+    <Section titre={t('absence.titre')}>
+      <Informations
+        lignes={[
+          [t('absence.etat'), t(`absence.statuts.${absence.statut}`)],
+          [t('absence.signaleeLe'), formaterInstant(absence.signaleeLe)],
+          [
+            t('absence.reponse'),
+            reponse && repondueLe
+              ? `${t(`absence.reponses.${reponse}`)} · ${formaterInstant(repondueLe)}`
+              : t('absence.sansReponse', { date: formaterInstant(absence.repondreAvant) }),
+          ],
+        ]}
+      />
+      {absence.texte && <p>{absence.texte}</p>}
+      {absence.motif && <p>{t('annonce.motif', { motif: absence.motif })}</p>}
+      {decompteAbsence && !decompteAbsence.decidable && (
+        <Bandeau ton="ambre">
+          {t('absence.patienter', { date: formaterInstant(absence.repondreAvant) })}
+        </Bandeau>
+      )}
+    </Section>
+  );
+}
+
 function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }) {
   const { t } = useTranslation();
   const roles = useSession((etat) => etat.moi)?.roles ?? [];
-  const [ouverte, setOuverte] = useState(false);
+  const [ouverte, setOuverte] = useState<Proposition | null>(null);
   const { id, reference, statut, vehicule, client, loueur, montantRembourse, versement } =
     transaction;
   const annulation = annulationPossible(transaction, roles);
@@ -276,6 +323,33 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
     motif: 'parties',
     remboursement: annulation === 'libre',
   };
+  const { absence, decompteAbsence } = transaction;
+  const corps = { reponseVueLe: absence?.repondueLe ?? null };
+  const absences: Proposition[] =
+    decompteAbsence && absenceDecidable(transaction, roles)
+      ? [
+          {
+            titre: t('absence.refuser'),
+            texte: t('absence.refuserTexte'),
+            fait: t('absence.refusee'),
+            ton: 'danger',
+            action: 'no-show/reject',
+            motif: 'parties',
+            corps,
+          },
+          {
+            titre: t('absence.confirmer'),
+            texte: t('absence.confirmerTexte', {
+              rembourse: formaterMontant(decompteAbsence.montantRembourse),
+              loueur: formaterMontant(decompteAbsence.montantLoueur),
+            }),
+            fait: t('absence.confirmee'),
+            ton: 'ok',
+            action: 'no-show/confirm',
+            corps,
+          },
+        ]
+      : [];
   return (
     <article className="carte dossier">
       <header>
@@ -287,6 +361,7 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
       {transaction.motifAnnulation && (
         <Bandeau ton="ambre">{t('annonce.motif', { motif: transaction.motifAnnulation })}</Bandeau>
       )}
+      <Absence transaction={transaction} />
       <Informations
         lignes={[
           [t('transaction.reference'), reference],
@@ -395,19 +470,35 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
           ))}
         </ol>
       </Section>
-      {annulation && (
+      {/* Une absence signalée se décide d'abord : elle applique le plafond du client. */}
+      {absences.length > 0 ? (
         <div className="actions collees">
-          <button type="button" className="bouton danger" onClick={() => setOuverte(true)}>
-            {t('transaction.annuler')}
-          </button>
+          {absences.map((decision) => (
+            <button
+              key={decision.action}
+              type="button"
+              className={`bouton ${decision.ton}`}
+              onClick={() => setOuverte(decision)}
+            >
+              {decision.titre}
+            </button>
+          ))}
         </div>
+      ) : (
+        annulation && (
+          <div className="actions collees">
+            <button type="button" className="bouton danger" onClick={() => setOuverte(proposition)}>
+              {t('transaction.annuler')}
+            </button>
+          </div>
+        )
       )}
       {ouverte && (
         <Decision
           domaine="bookings"
           id={id}
-          proposition={proposition}
-          fermer={() => setOuverte(false)}
+          proposition={ouverte}
+          fermer={() => setOuverte(null)}
         />
       )}
     </article>

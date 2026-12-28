@@ -7,6 +7,7 @@ import {
   type ReponsePaginee,
   type ReponseReservationAdmin,
   type ReponseTotaux,
+  StatutAbsence,
   StatutReservation,
   StatutVersement,
 } from '@bougna/shared';
@@ -14,6 +15,7 @@ import { interdit, introuvable, invalide } from '../commun/erreurs';
 import { dateTableur, EXPORT_MAX, versCsv } from '../commun/format';
 import type { Agent } from '../commun/requete';
 import { journaliser } from '../commun/tracabilite';
+import { absenceDecidable } from '../domaine/absence';
 import { annulationAdmin, commissionReelle } from '../domaine/annulation';
 import type { Prisma } from '../generated/prisma/client';
 import { presenterRemboursement } from '../paiements/remboursements.service';
@@ -164,6 +166,7 @@ export class AdminReservationsService {
       lieuRetour: reservation.lieuRetour,
       caution: reservation.caution,
       motifAnnulation: reservation.motifAnnulation,
+      decompteAbsence: this.decompterAbsence(reservation),
       etatsDesLieux: await this.presentation.etatsDesLieux(reservation),
       litiges: reservation.litiges.map((litige) => ({
         id: litige.id,
@@ -255,7 +258,7 @@ export class AdminReservationsService {
     return versCsv([entetes, ...lignes]);
   }
 
-  /** Sert aussi à constater l'absence du client, avec 0 % remboursé (arbitrage ÉTAPE 4). */
+  /** L'absence signalée par le loueur se décide dans AbsencesService. */
   async annuler(id: string, { motif, remboursementPct }: AnnulationAdmin, agent: Agent) {
     await this.reservations.agir(id, {}, async (tx, reservation) => {
       const { statut, montantTotal, tauxCommission, clientId, loueurId } = reservation;
@@ -308,8 +311,19 @@ export class AdminReservationsService {
     });
   }
 
+  private decompterAbsence(reservation: Reservation) {
+    const [absence] = reservation.absences;
+    if (absence?.statut !== StatutAbsence.DECLAREE) return null;
+    const { montantRembourse, montantLoueur } = this.reservations.decompterClient(reservation);
+    return {
+      decidable: absenceDecidable(absence, new Date()),
+      montantRembourse,
+      montantLoueur,
+    };
+  }
+
   private filtrer(criteres: CriteresReservations): Prisma.ReservationWhereInput {
-    const { statut, du, au, loueurId, clientId, reference, recherche } = criteres;
+    const { statut, du, au, loueurId, clientId, reference, recherche, absence } = criteres;
     return {
       AND: motsCherches(recherche),
       deletedAt: null,
@@ -318,6 +332,7 @@ export class AdminReservationsService {
       clientId,
       ...(reference ? { reference: { contains: reference, mode: 'insensitive' } } : {}),
       dateDebut: { gte: du, lte: au },
+      ...(absence ? { absences: { some: { statut: absence } } } : {}),
     };
   }
 
@@ -325,6 +340,7 @@ export class AdminReservationsService {
     const { client, loueur } = reservation;
     return {
       ...this.presentation.base(reservation),
+      absence: this.presentation.absence(reservation),
       client: {
         id: client.id,
         nom: `${client.prenom} ${client.nom}`,

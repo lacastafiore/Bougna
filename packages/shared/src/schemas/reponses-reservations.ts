@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   MotifLitige,
   MoyenPaiement,
+  ReponseAbsence,
+  StatutAbsence,
   StatutLitige,
   StatutPaiement,
   StatutRemboursement,
@@ -93,6 +95,20 @@ export const schemaReponseEtatDesLieux = z.object({
 
 const palier = z.object({ delaiMinHeures: z.number(), remboursementPct: z.number() });
 
+/** Conditions d'annulation chiffrées, plafond compris : c'est ce que le client doit lire. */
+export const schemaConditionAnnulation = palier.extend({ montantRetenu: z.number() });
+
+const absence = z.object({
+  statut: z.enum(StatutAbsence),
+  signaleeLe: instant,
+  repondreAvant: instant,
+  reponse: z.enum(ReponseAbsence).nullable(),
+  texte: z.string().nullable(),
+  repondueLe: instant.nullable(),
+  /** Raison d'un refus de Bougna, lue par les deux parties. */
+  motif: z.string().nullable(),
+});
+
 export const schemaReponseReservation = schemaReponseResumeReservation.extend({
   lieuPrise: z.string(),
   lieuRetour: z.string(),
@@ -105,6 +121,11 @@ export const schemaReponseReservation = schemaReponseResumeReservation.extend({
   adresse: z.string().nullable(),
   position: schemaCoordonnees.nullable(),
   politiqueAnnulation: z.array(palier),
+  conditionsAnnulation: z.array(schemaConditionAnnulation),
+  /** Dernier signalement d'un client absent. */
+  absence: absence.nullable(),
+  /** Moment où le loueur peut signaler une absence ; null si ce n'est pas possible. */
+  absenceDes: instant.nullable(),
   motifAnnulation: z.string().nullable(),
   /** Donnée au loueur seulement. Après une annulation, elle porte sur la part non remboursée. */
   montantCommission: z.number().nullable(),
@@ -180,6 +201,7 @@ export const schemaReponseReservationAdmin = resume.extend({
   montantLoueur: z.number(),
   montantRembourse: z.number().nullable(),
   partLoueurAnnulation: z.number().nullable(),
+  absence: absence.nullable(),
   /** Ce que Bougna garde, annulation comprise ; null tant que rien n'est acquis. */
   commissionReelle: z.number().nullable(),
 });
@@ -201,6 +223,14 @@ export const schemaReponseDetailReservationAdmin = schemaReponseReservationAdmin
   lieuRetour: z.string(),
   caution: z.number(),
   motifAnnulation: z.string().nullable(),
+  /** Ce que donnerait la confirmation de l'absence ; null s'il n'y a rien à décider. */
+  decompteAbsence: z
+    .object({
+      decidable: z.boolean(),
+      montantRembourse: z.number(),
+      montantLoueur: z.number(),
+    })
+    .nullable(),
   etatsDesLieux: z.array(schemaReponseEtatDesLieux),
   litiges: z.array(
     z.object({
@@ -311,6 +341,8 @@ export const schemaReponseParametre = z.object({
 export const schemaModificationParametre = z.strictObject({ valeur: z.string().max(2000) });
 
 export type ReponseResumeReservation = z.output<typeof schemaReponseResumeReservation>;
+export type ConditionAnnulation = z.output<typeof schemaConditionAnnulation>;
+export type AbsenceSignalee = z.output<typeof absence>;
 export type ReponseEtatDesLieux = z.output<typeof schemaReponseEtatDesLieux>;
 export type ReponsePhotoEtat = z.output<typeof photoEtat>;
 export type ReponseReservation = z.output<typeof schemaReponseReservation>;

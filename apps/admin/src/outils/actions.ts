@@ -77,6 +77,12 @@ export const actionsAvis = (statut: StatutAvis): ActionAvis[] =>
       ? ['retirer']
       : ['publier'];
 
+/** Client signalé absent : il a répondu, ou son temps est écoulé. */
+export const absenceDecidable = (
+  { decompteAbsence }: Pick<ReponseDetailReservationAdmin, 'decompteAbsence'>,
+  roles: readonly Role[],
+): boolean => roles.includes(Role.ADMIN) && decompteAbsence?.decidable === true;
+
 /**
  * Annulation exceptionnelle, réservée à l'administrateur. « libre » : il choisit la
  * part remboursée. Tant que le loueur n'a pas accepté, elle est de 100 %.

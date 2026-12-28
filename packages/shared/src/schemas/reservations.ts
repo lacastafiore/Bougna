@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   MoyenPaiement,
+  ReponseAbsence,
   StatutRemboursement,
   StatutReservation,
   StatutVersement,
@@ -56,6 +57,21 @@ export const schemaAnnulationAdmin = z.object({
   remboursementPct: z.int().min(0).max(100).default(100),
 });
 
+/** Réponse du client signalé absent. */
+export const schemaReponseAbsence = z
+  .strictObject({
+    reponse: z.enum(ReponseAbsence),
+    texte: schemaMotif.optional(),
+  })
+  .refine(({ reponse, texte }) => reponse !== ReponseAbsence.CONTESTE || texte !== undefined, {
+    error: 'Expliquez ce qui s’est passé',
+    path: ['texte'],
+  });
+
+/** Date de la réponse lue par l'agent : la décision est refusée si elle a changé. */
+export const schemaConfirmationAbsence = z.strictObject({ reponseVueLe: schemaInstant.nullable() });
+export const schemaRefusAbsence = schemaConfirmationAbsence.extend({ motif: schemaMotif });
+
 /** Onglets des écrans CLI-05 et LOU-04. */
 export const ETATS_RESERVATION = [
   'a_traiter',
@@ -76,6 +92,8 @@ export const schemaCriteresReservations = z.object({
   loueurId: schemaId.optional(),
   clientId: schemaId.optional(),
   reference: z.string().trim().max(30).optional(),
+  /** Seulement celles où un client signalé absent attend une décision. */
+  absence: z.literal('DECLAREE').optional(),
   /** Référence, nom ou téléphone du client ou du loueur. */
   recherche: z.string().trim().max(100).optional(),
 });
@@ -130,6 +148,9 @@ export type CreationReservation = z.output<typeof schemaCreationReservation>;
 export type Annulation = z.output<typeof schemaAnnulation>;
 export type AnnulationLoueur = z.output<typeof schemaAnnulationLoueur>;
 export type AnnulationAdmin = z.output<typeof schemaAnnulationAdmin>;
+export type ReponseAbsenceSaisie = z.output<typeof schemaReponseAbsence>;
+export type ConfirmationAbsence = z.output<typeof schemaConfirmationAbsence>;
+export type RefusAbsence = z.output<typeof schemaRefusAbsence>;
 export type EtatReservation = (typeof ETATS_RESERVATION)[number];
 export type FiltreReservations = z.output<typeof schemaFiltreReservations>;
 export type CriteresReservations = z.output<typeof schemaCriteresReservations>;

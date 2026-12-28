@@ -53,6 +53,7 @@ import { ParametresService } from './parametres/parametres.service';
 import { ReglagesController } from './parametres/reglages.controller';
 import { PrismaService } from './prisma/prisma.service';
 import { AdminReservationsController } from './reservations/admin-reservations.controller';
+import { AbsencesService } from './reservations/absences.service';
 import { AdminReservationsService } from './reservations/admin-reservations.service';
 import { PresentationReservationService } from './reservations/presentation-reservation.service';
 import {
@@ -201,6 +202,7 @@ class VersementsModule {}
   providers: [
     ReservationsService,
     EtatsDesLieuxService,
+    AbsencesService,
     AdminReservationsService,
     PresentationReservationService,
     TraitementsService,

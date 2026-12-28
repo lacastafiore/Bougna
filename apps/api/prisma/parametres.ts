@@ -128,6 +128,36 @@ export const parametres: {
       'Remboursement client selon le délai avant le début ; la part non remboursée est répartie selon la commission (10.4)',
   },
   {
+    cle: 'annulation.jours_retenus_max',
+    valeur: '2',
+    type: TypeParametre.ENTIER,
+    description: 'Jours de location retenus au plus quand le client annule tard ou ne vient pas',
+  },
+  {
+    cle: 'annulation.courte_location_jours',
+    valeur: '2',
+    type: TypeParametre.ENTIER,
+    description: "Une location est courte jusqu'à ce nombre de jours",
+  },
+  {
+    cle: 'annulation.jours_retenus_max_courte',
+    valeur: '1',
+    type: TypeParametre.ENTIER,
+    description: 'Jours retenus au plus pour une location courte',
+  },
+  {
+    cle: 'absence.declaration_minutes',
+    valeur: '120',
+    type: TypeParametre.ENTIER,
+    description: "Attente après l'heure du départ avant de signaler un client absent",
+  },
+  {
+    cle: 'absence.reponse_minutes',
+    valeur: '180',
+    type: TypeParametre.ENTIER,
+    description: "Temps laissé au client pour répondre à un signalement d'absence",
+  },
+  {
     cle: 'paiement.polling_apres_minutes',
     valeur: '3',
     type: TypeParametre.ENTIER,

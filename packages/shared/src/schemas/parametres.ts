@@ -45,6 +45,12 @@ export const schemaParametres = z
     'kyc.alertes_expiration_jours': z.array(entierPositif),
     'loueur.annulations_avant_suspension': entierPositif,
     'annulation.politique': schemaPolitiqueAnnulation,
+    /** Plafond de la somme retenue, en jours de location. */
+    'annulation.jours_retenus_max': entier,
+    'annulation.courte_location_jours': entier,
+    'annulation.jours_retenus_max_courte': entier,
+    'absence.declaration_minutes': entier,
+    'absence.reponse_minutes': entierPositif,
     'paiement.polling_apres_minutes': entierPositif,
     'versement.relances_max': entier,
     'cgu.version': z.string().min(1),

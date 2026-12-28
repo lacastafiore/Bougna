@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ErreurApi, ErreurReseau } from '@/api/client';
 import { ECRANS, ecranDe, ecransPermis, estAgent } from './acces';
 import {
+  absenceDecidable,
   actionsAnnonce,
   actionsAvis,
   actionsDocument,
@@ -129,6 +130,16 @@ describe('décisions proposées', () => {
     expect(choix('EN_ATTENTE_LOUEUR')).toBe('integrale');
     expect(choix('EN_COURS')).toBeNull();
     expect(choix('CONFIRMEE', Role.FINANCE)).toBeNull();
+  });
+
+  it('réserve la décision sur une absence à l’administrateur, le moment venu', () => {
+    const dossier = (decidable: boolean) => ({
+      decompteAbsence: { decidable, montantRembourse: 200_000, montantLoueur: 68_000 },
+    });
+    expect(absenceDecidable(dossier(true), [Role.ADMIN])).toBe(true);
+    expect(absenceDecidable(dossier(false), [Role.ADMIN])).toBe(false);
+    expect(absenceDecidable(dossier(true), [Role.FINANCE])).toBe(false);
+    expect(absenceDecidable({ decompteAbsence: null }, [Role.ADMIN])).toBe(false);
   });
 
   it('valide un document seul uniquement après la publication', () => {
