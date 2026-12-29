@@ -12,6 +12,7 @@ import {
   schemaPolitiqueAnnulation,
   StatutAbsence,
   StatutLitige,
+  StatutRemplacement,
   StatutReservation,
 } from '@bougna/shared';
 import { versAvisDonne, versAvisRecu } from '../avis/avis';
@@ -86,7 +87,8 @@ export class PresentationReservationService {
     vuePar: 'client' | 'loueur',
     regles: Parametres,
   ): ReponseResumeReservation {
-    const { client, loueur, statut, montantLoueur, montantTotal, montantRembourse } = reservation;
+    const { client, loueur, statut, montantLoueur, montantTotal, montantRembourse, remplacement } =
+      reservation;
     const confirmee = STATUTS_CONFIRMES.includes(statut);
     const autre = vuePar === 'client' ? loueur : client;
     return {
@@ -101,6 +103,10 @@ export class PresentationReservationService {
       remboursementPct: partRemboursee(montantTotal, montantRembourse),
       partLoueurAnnulation: vuePar === 'loueur' ? reservation.partLoueurAnnulation : null,
       litigeOuvert: this.litigeOuvert(reservation),
+      remplacerAvant:
+        vuePar === 'client' && remplacement?.statut === StatutRemplacement.OUVERT
+          ? remplacement.expireLe.toISOString()
+          : null,
       avisPossible: this.avisPossible(reservation, vuePar, regles),
       noteClient:
         vuePar === 'loueur' && client.noteClient && !client.deletedAt
@@ -219,6 +225,32 @@ export class PresentationReservationService {
     };
   }
 
+  /**
+   * Un loueur ne voit que ce qui le concerne : le véhicule qu'il a proposé, et
+   * l'autre réservation seulement si elle est aussi à lui. Le back-office voit tout.
+   */
+  remplacement({ remplacement: r, remplace, loueurId }: Reservation, vuePar?: 'client' | 'loueur') {
+    const lien = (autre: { id: string; reference: string; loueurId: string } | null | undefined) =>
+      autre && (vuePar !== 'loueur' || autre.loueurId === loueurId)
+        ? { id: autre.id, reference: autre.reference }
+        : null;
+    const propose = r?.vehiculePropose;
+    return {
+      remplacement:
+        r && (vuePar !== 'loueur' || propose)
+          ? {
+              statut: r.statut,
+              expireLe: r.expireLe.toISOString(),
+              propose: propose
+                ? { id: propose.id, marque: propose.marque, modele: propose.modele }
+                : null,
+              nouvelle: lien(r.nouvelleReservation),
+            }
+          : null,
+      remplace: lien(remplace?.reservation),
+    };
+  }
+
   /** Mêmes contrôles que AbsencesService.declarer. */
   private absenceDes(r: Reservation, regles: Parametres): string | null {
     const signalable =
@@ -250,6 +282,7 @@ export class PresentationReservationService {
       conditionsAnnulation: chiffrerConditions(politique, reservation),
       absence: this.absence(reservation),
       absenceDes: vuePar === 'loueur' ? this.absenceDes(reservation, regles) : null,
+      ...this.remplacement(reservation, vuePar),
       motifAnnulation: reservation.motifAnnulation,
       montantCommission: vuePar === 'loueur' ? this.commission(reservation) : null,
       etatsDesLieux: await this.etatsDesLieux(reservation),

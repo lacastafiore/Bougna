@@ -194,6 +194,24 @@ export const EVENEMENTS = {
     emailObligatoire: true,
     variables: [...LOCATION, 'motif', 'montant'],
   },
+  REMPLACEMENT_PROPOSE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'motif', 'montant', 'echeance'],
+  },
+  REMPLACEMENT_REMBOURSE: {
+    groupe: 'argent',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'montant'],
+  },
+  PROPOSITION_SANS_SUITE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: false,
+    variables: LOCATION,
+  },
   RESERVATION_EXPIREE: {
     groupe: 'reservation',
     page: 'reservation',

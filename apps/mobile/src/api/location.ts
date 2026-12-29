@@ -1,4 +1,5 @@
 import type {
+  ChoixRemplacement,
   CreationReservation,
   EtatReservation,
   InitiationPaiement,
@@ -9,6 +10,7 @@ import type {
   ReponsePaiement,
   ReponsePeriodes,
   ReponseReferentiels,
+  ReponseRemplacement,
   ReponseReservation,
   ReponseResultat,
   ReponseResumeReservation,
@@ -97,6 +99,18 @@ export const useDevis = (vehiculeId: string, periode: Periode | undefined) =>
     staleTime: 0,
   });
 
+/** À la place d'un véhicule qui n'est pas libre aux dates choisies. */
+export const useSimilaires = (vehiculeId: string, { debut, fin }: Periode) =>
+  useQuery({
+    queryKey: ['vehicules', 'similaires', vehiculeId, debut, fin],
+    queryFn: () => {
+      const dates = new URLSearchParams({ debut, fin }).toString();
+      return api.appeler<ReponseResultat[]>(`/vehicles/${vehiculeId}/similar?${dates}`, {
+        publique: true,
+      });
+    },
+  });
+
 /** US-CLI-07. Gardées en mémoire jusqu'à la fermeture, pour une consultation sans réseau. */
 export const useReservations = (etat: EtatReservation, connecte: boolean) =>
   useInfiniteQuery({
@@ -177,6 +191,39 @@ export function useReserver() {
       requetes.setQueryData([...CLE_RESERVATIONS, 'detail', reservation.id], reservation),
     // Après un refus aussi : le véhicule vient peut-être d'être pris.
     onSettled: () => void actualiser(requetes),
+  });
+}
+
+/** Véhicules que le client peut prendre à la place : un autre client peut passer avant lui. */
+export const useRemplacement = (reservationId: string) =>
+  useQuery({
+    queryKey: [...CLE_RESERVATIONS, 'remplacement', reservationId],
+    queryFn: () => api.appeler<ReponseRemplacement>(`/bookings/${reservationId}/replacement`),
+    staleTime: 0,
+  });
+
+/** La réponse est la nouvelle réservation, déjà payée et confirmée. */
+export function useChoisirRemplacement(reservationId: string) {
+  const requetes = useQueryClient();
+  return useMutation({
+    mutationFn: ({ corps, cle }: AvecCle<ChoixRemplacement>) =>
+      api.appeler<ReponseReservation>(`/bookings/${reservationId}/replacement`, {
+        methode: 'POST',
+        corps,
+        cle,
+      }),
+    onSuccess: (nouvelle) =>
+      requetes.setQueryData([...CLE_RESERVATIONS, 'detail', nouvelle.id], nouvelle),
+    onSettled: () => void actualiser(requetes),
+  });
+}
+
+export function useRenoncerRemplacement(reservationId: string) {
+  const requetes = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api.appeler<null>(`/bookings/${reservationId}/replacement/refund`, { methode: 'POST' }),
+    onSettled: () => actualiser(requetes),
   });
 }
 

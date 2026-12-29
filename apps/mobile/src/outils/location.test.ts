@@ -166,6 +166,25 @@ describe('réservation', () => {
     expect(remboursement(reservation({ statut: 'EXPIREE', paiement: null }))).toBeNull();
   });
 
+  it("n'annonce aucun remboursement tant que le client peut choisir un autre véhicule", () => {
+    const rendu = (statut: 'OUVERT' | 'REMBOURSE', montantRembourse: number | null) =>
+      remboursement(
+        reservation({
+          statut: 'EXPIREE',
+          paiement: { id: 'p', statut: 'REUSSI' },
+          montantRembourse,
+          remplacement: {
+            statut,
+            expireLe: '2026-07-31T11:00:00.000Z',
+            propose: null,
+            nouvelle: null,
+          },
+        }),
+      );
+    expect(rendu('OUVERT', null)).toBeNull();
+    expect(rendu('REMBOURSE', 90_000)).toEqual({ montant: 90_000, fait: false });
+  });
+
   it('décrit chaque palier d’annulation', () => {
     expect(
       lignesPolitique([

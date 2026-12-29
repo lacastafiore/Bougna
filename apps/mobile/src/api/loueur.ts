@@ -12,6 +12,7 @@ import type {
   ReponsePaginee,
   ReponsePhoto,
   ReponseReservation,
+  ReponseResultat,
   ReponseResumeAnnonce,
   ReponseResumeReservation,
   ReponseRevenus,
@@ -191,6 +192,14 @@ export function useDebloquer(vehiculeId: string) {
   });
 }
 
+/** Autres véhicules du loueur, libres aux dates d'une réservation qu'il ne peut pas honorer. */
+export const useProposables = (reservationId: string) =>
+  useQuery({
+    queryKey: [...CLE_RESERVATIONS, 'proposables', reservationId],
+    queryFn: () => api.appeler<ReponseResultat[]>(`/owner/bookings/${reservationId}/alternatives`),
+    staleTime: 0,
+  });
+
 /** US-LOU-04. */
 export const useReservationsRecues = (etat: EtatReservation, connecte: boolean) =>
   useInfiniteQuery({
@@ -217,7 +226,7 @@ export const useNombreDemandes = (actif: boolean) =>
 
 type ActionReservation =
   | { action: 'accept' }
-  | { action: 'refuse' | 'cancel'; motif: string }
+  | { action: 'refuse' | 'cancel'; motif: string; vehiculeProposeId?: string }
   | { action: 'checkout'; etat: EtatDesLieuxSaisi };
 
 /** Réponse à une demande, annulation et retour (US-LOU-04 et 05). Le départ est dans etat.ts. */
@@ -232,7 +241,7 @@ export function useAgirReservation(id: string) {
         case 'cancel':
           return api.appeler(`/owner/bookings/${id}/${demande.action}`, {
             methode: 'POST',
-            corps: { motif: demande.motif },
+            corps: { motif: demande.motif, vehiculeProposeId: demande.vehiculeProposeId },
           });
         default:
           return api.appeler(`/bookings/${id}/${demande.action}`, {

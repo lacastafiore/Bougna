@@ -47,9 +47,10 @@ export async function preparerParcours(c: Contexte) {
   const categorie = await prisma.categorie.create({
     data: { code: `C${randomUUID()}`, libelle: 'SUV' },
   });
-  const ville = await prisma.ville.create({
-    data: { nom: `Ville ${randomUUID()}`, latitude: 0.41, longitude: 9.44 },
-  });
+  const creerVille = () =>
+    prisma.ville.create({
+      data: { nom: `Ville ${randomUUID()}`, latitude: 0.41, longitude: 9.44 },
+    });
 
   const creerLoueur = async () => {
     const loueur = await c.creerCompte('LOUEUR');
@@ -60,16 +61,18 @@ export async function preparerParcours(c: Contexte) {
     return loueur;
   };
 
-  const creerVehicule = (
+  /** Chaque véhicule a sa ville, sauf demande : aucun ne peut en remplacer un autre. */
+  const creerVehicule = async (
     loueurId: string,
     modeReservation: ModeReservation = 'INSTANTANEE',
     prixJour = 45_000,
+    villeId?: string,
   ) =>
     prisma.vehicule.create({
       data: {
         loueurId,
         categorieId: categorie.id,
-        villeId: ville.id,
+        villeId: villeId ?? (await creerVille()).id,
         marque: 'Toyota',
         modele: 'RAV4',
         annee: 2022,
@@ -159,11 +162,17 @@ export async function preparerParcours(c: Contexte) {
       loueur?: Compte;
       client?: Compte;
       prixJour?: number;
+      villeId?: string;
     } = {},
   ) => {
     const loueur = options.loueur ?? (await creerLoueur());
     const client = options.client ?? (await creerClient());
-    const vehicule = await creerVehicule(loueur.id, options.mode, options.prixJour);
+    const vehicule = await creerVehicule(
+      loueur.id,
+      options.mode,
+      options.prixJour,
+      options.villeId,
+    );
     const { body } = await reserver(client, vehicule.id, options.periode).expect(201);
     const reservation = body as ReponseReservation;
     const paiement = (await payer(client, reservation.id).expect(201)).body as { id: string };
@@ -198,6 +207,7 @@ export async function preparerParcours(c: Contexte) {
   return {
     mock,
     traitements,
+    creerVille,
     creerLoueur,
     creerVehicule,
     creerClient,

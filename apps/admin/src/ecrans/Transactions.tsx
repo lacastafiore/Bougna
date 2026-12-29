@@ -375,6 +375,53 @@ function Absence({
   );
 }
 
+/** Le paiement attend le choix du client, ou il a suivi sa nouvelle réservation. */
+function Remplacement({
+  transaction: { remplacement, remplace, montantTotal },
+}: {
+  transaction: ReponseDetailReservationAdmin;
+}) {
+  const { t } = useTranslation();
+  if (!remplacement && !remplace) return null;
+  return (
+    <Section titre={t('remplacement.titre')}>
+      {remplacement && (
+        <>
+          <p>
+            {t(`remplacement.explications.${remplacement.statut}`, {
+              montant: formaterMontant(montantTotal),
+              date: formaterInstant(remplacement.expireLe),
+            })}
+          </p>
+          <Informations
+            lignes={[
+              [
+                t('remplacement.propose'),
+                remplacement.propose
+                  ? `${remplacement.propose.marque} ${remplacement.propose.modele}`
+                  : t('remplacement.aucun'),
+              ],
+            ]}
+          />
+        </>
+      )}
+      {remplacement?.nouvelle && (
+        <p>
+          <Link href={`/transactions?dossier=${remplacement.nouvelle.id}`}>
+            {t('remplacement.nouvelle', { reference: remplacement.nouvelle.reference })}
+          </Link>
+        </p>
+      )}
+      {remplace && (
+        <p>
+          {t('remplacement.remplace')}{' '}
+          <Link href={`/transactions?dossier=${remplace.id}`}>{remplace.reference}</Link>
+        </p>
+      )}
+    </Section>
+  );
+}
+
 function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }) {
   const { t } = useTranslation();
   const roles = useSession((etat) => etat.moi)?.roles ?? [];
@@ -432,6 +479,7 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
         <Bandeau ton="ambre">{t('annonce.motif', { motif: transaction.motifAnnulation })}</Bandeau>
       )}
       <Absence transaction={transaction} />
+      <Remplacement transaction={transaction} />
       <Informations
         lignes={[
           [t('transaction.reference'), reference],

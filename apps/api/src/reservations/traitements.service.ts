@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { StatutReservation } from '@bougna/shared';
+import { StatutRemplacement, StatutReservation } from '@bougna/shared';
 import { formaterInstant } from '../commun/format';
 import { rappelDu } from '../domaine/rappel';
 import { ajouterMinutes } from '../domaine/temps';
@@ -11,6 +11,7 @@ import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { VersementsService } from '../versements/versements.service';
 import { AbsencesService } from './absences.service';
+import { RemplacementsService } from './remplacements.service';
 import { variablesReservation } from './reservation';
 import { ReservationsService } from './reservations.service';
 
@@ -36,6 +37,7 @@ export class TraitementsService {
     private readonly versements: VersementsService,
     private readonly notifications: NotificationsService,
     private readonly absences: AbsencesService,
+    private readonly remplacements: RemplacementsService,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE, { disabled })
@@ -47,6 +49,7 @@ export class TraitementsService {
       await this.tenter('paiements', () => this.paiements.verifierEnAttente());
       await this.tenter('expirations', () => this.expirerNonPayees());
       await this.tenter('demandes', () => this.expirerDemandes());
+      await this.tenter('remplacements', () => this.expirerRemplacements());
       await this.tenter('rappels', () => this.rappelerLoueurs());
       await this.tenter('rappels de départ', () => this.rappelerDeparts());
       await this.tenter('rappels de retour', () => this.rappelerRetours());
@@ -88,6 +91,21 @@ export class TraitementsService {
     });
     for (const { id } of echues) {
       await this.tenter(`demande ${id}`, () => this.reservations.expirerDemande(id));
+    }
+  }
+
+  /** Le client n'a pas choisi d'autre véhicule : il est remboursé. */
+  private async expirerRemplacements(): Promise<void> {
+    const echus = await this.prisma.remplacement.findMany({
+      where: { statut: StatutRemplacement.OUVERT, expireLe: { lte: new Date() } },
+      select: { reservationId: true },
+      orderBy: { expireLe: 'asc' },
+      take: PAR_LOT,
+    });
+    for (const { reservationId } of echus) {
+      await this.tenter(`remplacement ${reservationId}`, () =>
+        this.remplacements.expirer(reservationId),
+      );
     }
   }
 

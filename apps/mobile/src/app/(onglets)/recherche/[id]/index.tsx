@@ -21,6 +21,7 @@ import { AvisPublic, ListeAvis } from '@/ecrans/Avis';
 import { Galerie } from '@/ecrans/Galerie';
 import { PeriodeVehicule } from '@/ecrans/PeriodeVehicule';
 import { Politique, Prix } from '@/ecrans/Prix';
+import { estPris, Similaires } from '@/ecrans/Similaires';
 import { useFormat } from '@/outils/ecran';
 import { seConnecter } from '@/outils/memoire';
 import { formaterMontant } from '@/outils/montants';
@@ -95,6 +96,7 @@ export default function PageVehicule() {
         ) : undefined
       }
     >
+      {estPris(devis.error) && <Similaires vehiculeId={id} periode={criteres.periode} />}
       <DeuxColonnes
         principale={<Details fiche={fiche} />}
         laterale={

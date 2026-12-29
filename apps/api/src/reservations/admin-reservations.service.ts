@@ -22,6 +22,7 @@ import { presenterRemboursement } from '../paiements/remboursements.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DUE_AU_LOUEUR } from '../versements/versements.service';
 import { nomVehicule } from '../vehicules/annonce';
+import { AutresVehiculesService } from './autres-vehicules.service';
 import { PresentationReservationService } from './presentation-reservation.service';
 import { inclusReservation, type Reservation } from './reservation';
 import { ReservationsService } from './reservations.service';
@@ -108,6 +109,7 @@ export class AdminReservationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reservations: ReservationsService,
+    private readonly autres: AutresVehiculesService,
     private readonly presentation: PresentationReservationService,
   ) {}
 
@@ -145,7 +147,8 @@ export class AdminReservationsService {
     };
     const [acquises, annulees, duesAcquises, duesAnnulees] = await this.prisma.$transaction([
       sommer({ statut: { in: ACQUISES } }),
-      sommer({ statut: { in: ANNULEES } }),
+      // Sans décompte, l'argent attend le choix du client ou a suivi sa nouvelle réservation.
+      sommer({ statut: { in: ANNULEES }, montantRembourse: { not: null } }),
       sommer({ AND: [nonVersees, { statut: { in: ACQUISES } }] }),
       sommer({ AND: [nonVersees, { statut: { in: ANNULEES } }] }),
     ]);
@@ -177,6 +180,7 @@ export class AdminReservationsService {
       lieuRetour: reservation.lieuRetour,
       caution: reservation.caution,
       motifAnnulation: reservation.motifAnnulation,
+      ...this.presentation.remplacement(reservation),
       decompteAbsence: this.decompterAbsence(reservation),
       etatsDesLieux: await this.presentation.etatsDesLieux(reservation),
       litiges: reservation.litiges.map((litige) => ({
@@ -274,6 +278,11 @@ export class AdminReservationsService {
    * retenue est calculée : ici, l'administrateur choisit le pourcentage.
    */
   async annuler(id: string, { motif, remboursementPct }: AnnulationAdmin, agent: Agent) {
+    // Une part retenue suppose que la fin vient du client : rien ne lui est proposé.
+    const ouverture =
+      remboursementPct === 100
+        ? await this.autres.preparer(id, {}, StatutReservation.ANNULEE_ADMIN)
+        : null;
     await this.reservations.agir(id, {}, async (tx, reservation) => {
       const { statut, montantTotal, tauxCommission, clientId, loueurId } = reservation;
       if (agent.id === clientId || agent.id === loueurId) {
@@ -301,7 +310,7 @@ export class AdminReservationsService {
         reservation,
         StatutReservation.ANNULEE_ADMIN,
         decompte,
-        { auteurId: agent.id, motif },
+        { auteurId: agent.id, motif, ouverture },
       );
       await journaliser(tx, {
         acteurId: agent.id,
@@ -314,6 +323,7 @@ export class AdminReservationsService {
           remboursementPct,
           montantRembourse: decompte.montantRembourse,
           montantLoueur: decompte.montantLoueur,
+          autreVehiculePropose: ouverture !== null,
         },
         ip: agent.ip,
       });
@@ -324,7 +334,11 @@ export class AdminReservationsService {
       return {
         ...suites,
         messages: [
-          [clientId, 'ANNULATION_PAR_BOUGNA', variables],
+          this.reservations.messageRemplacement(reservation, ouverture, motif) ?? [
+            clientId,
+            'ANNULATION_PAR_BOUGNA',
+            variables,
+          ],
           [loueurId, 'ANNULATION_PAR_BOUGNA_LOUEUR', variables],
         ],
       };

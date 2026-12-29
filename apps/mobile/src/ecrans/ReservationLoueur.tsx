@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useAvisClient } from '@/api/avis';
-import { useAgirReservation } from '@/api/loueur';
+import { useAgirReservation, useProposables } from '@/api/loueur';
 import { useConfig } from '@/api/requetes';
 import { Badge } from '@/composants/Badge';
 import { Bandeau, BandeauErreur } from '@/composants/Bandeau';
@@ -39,9 +39,11 @@ import {
 import { AbsenceLoueur, SignalerAbsence } from './Absence';
 import { AvisPublic, CarteAvis, ListeAvis } from './Avis';
 import { BoutonMessages } from './BoutonMessages';
+import { ChoixVehicule } from './ChoixVehicule';
 import { CarteEtats } from './Etat';
 import { CarteLitige } from './Litige';
 import { PhotosEtat } from './PhotosEtat';
+import { LiensRemplacement } from './Remplacement';
 
 type Fenetre = 'refuse' | 'cancel' | 'checkout' | 'avis' | 'absence' | 'absenceOuAnnuler';
 
@@ -129,7 +131,7 @@ export function ReservationLoueur({ reservation: r }: { reservation: ReponseRese
             </Carte>
           )}
           {(fenetre === 'refuse' || fenetre === 'cancel') && (
-            <Motiver id={r.id} action={fenetre} onFermer={() => setFenetre(null)} />
+            <Motiver reservation={r} action={fenetre} onFermer={() => setFenetre(null)} />
           )}
           {(fenetre === 'absence' || fenetre === 'absenceOuAnnuler') && (
             <SignalerAbsence
@@ -183,6 +185,7 @@ function Suivi({
       {r.motifAnnulation !== null && (
         <Texte>{t('reservation.motif', { motif: r.motifAnnulation })}</Texte>
       )}
+      <LiensRemplacement reservation={r} />
       {r.statut === 'EN_ATTENTE_LOUEUR' && r.reponseLoueurAvant && (
         <>
           <Bandeau ton="attention">
@@ -293,12 +296,14 @@ const TEXTES_MOTIF = {
   refuse: {
     titre: 'recues.refuserTitre',
     valider: 'recues.confirmerRefus',
+    proposer: 'proposition.refuser',
     fait: 'recues.refusee',
     fermer: 'commun.fermer',
   },
   cancel: {
     titre: 'recues.annulerTitre',
     valider: 'reservation.confirmerAnnulation',
+    proposer: 'proposition.annuler',
     fait: 'recues.annulee',
     fermer: 'recues.garder',
   },
@@ -306,17 +311,21 @@ const TEXTES_MOTIF = {
 
 /** Refus d'une demande ou annulation : le client lit le motif (10.4). */
 function Motiver({
-  id,
+  reservation: { id, montantTotal },
   action,
   onFermer,
 }: {
-  id: string;
+  reservation: ReponseReservation;
   action: 'refuse' | 'cancel';
   onFermer: () => void;
 }) {
   const { t } = useTranslation();
   const { data: regles } = useConfig();
   const decision = useAgirReservation(id);
+  const { data: proposables } = useProposables(id);
+  const [choix, setChoix] = useState<string>();
+  // Pris depuis qu'il a été coché, un véhicule quitte la liste : il ne compte plus.
+  const propose = proposables?.find((vehicule) => vehicule.id === choix)?.id;
   const formulaire = useFormulaire({ motif: '' });
   const textes = TEXTES_MOTIF[action];
   const valider = () => {
@@ -325,7 +334,7 @@ function Motiver({
     );
     if (!corps) return;
     decision.mutate(
-      { action, ...corps },
+      { action, ...corps, vehiculeProposeId: propose },
       {
         onSuccess: () => {
           annoncer(t(textes.fait));
@@ -343,7 +352,7 @@ function Motiver({
           <BandeauErreur erreur={decision.error} />
           <Bouton
             genre="danger"
-            titre={t(textes.valider)}
+            titre={t(propose ? textes.proposer : textes.valider)}
             enCours={decision.isPending}
             onPress={valider}
           />
@@ -364,6 +373,29 @@ function Motiver({
         maxLength={500}
         multiline
       />
+      {proposables && proposables.length > 0 && (
+        <View style={{ gap: espaces.s }} accessibilityRole="radiogroup">
+          <Texte variante="fort">{t('proposition.titre')}</Texte>
+          <Texte variante="petit">{t('proposition.texte')}</Texte>
+          {proposables.map((vehicule) => (
+            <ChoixVehicule
+              key={vehicule.id}
+              vehicule={vehicule}
+              choisi={propose === vehicule.id}
+              onPress={() => setChoix(propose === vehicule.id ? undefined : vehicule.id)}
+            >
+              <Texte variante="petit">
+                {t('proposition.prix', { montant: formaterMontant(vehicule.montantTotal) })}
+              </Texte>
+            </ChoixVehicule>
+          ))}
+          {propose !== undefined && (
+            <Bandeau ton="attention">
+              {t('proposition.engagement', { montant: formaterMontant(montantTotal) })}
+            </Bandeau>
+          )}
+        </View>
+      )}
     </Feuille>
   );
 }

@@ -7,13 +7,13 @@ import { Texte } from '@/composants/Texte';
 import { nommerJours } from '@/outils/messages';
 import { formaterMontant } from '@/outils/montants';
 import { regrouperTarifs } from '@/outils/periode';
-import { lignesPolitique } from '@/outils/reservation';
+import { estSansSuite, lignesPolitique } from '@/outils/reservation';
 
 type Montants = Pick<
   ReponseDevis,
   'nbJours' | 'montantLocation' | 'montantOptions' | 'montantTotal' | 'caution'
 > & { detail?: ReponseDevis['detail'] } & Partial<
-    Pick<ReponseReservation, 'montantRembourse' | 'remboursementPct'>
+    Pick<ReponseReservation, 'statut' | 'montantRembourse' | 'remboursementPct'>
   >;
 
 /** Prix calculé par le serveur ; la caution n'y entre pas (10.2). */
@@ -27,6 +27,7 @@ export function Prix({
     caution,
     montantRembourse = null,
     remboursementPct = null,
+    statut,
   },
 }: {
   montants: Montants;
@@ -63,7 +64,7 @@ export function Prix({
           />
           <LignePrix libelle={t('prix.retenu')} montant={montantTotal - montantRembourse} />
         </>
-      ) : caution > 0 ? (
+      ) : statut && estSansSuite(statut) ? null : caution > 0 ? (
         <Bandeau ton="attention" titre={t('prix.caution', { montant: formaterMontant(caution) })}>
           {t('prix.cautionTexte')}
         </Bandeau>

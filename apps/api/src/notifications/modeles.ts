@@ -160,6 +160,24 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
       "Bonjour {prenom}, le loueur n'a pas accepté votre demande {reference} pour {vehicule}. Motif : {motif}. Vous êtes remboursé de {montant}. D'autres véhicules sont disponibles à vos dates.",
   },
   {
+    evenement: 'REMPLACEMENT_PROPOSE',
+    titre: 'Choisissez un autre véhicule',
+    contenu:
+      'Bonjour {prenom}, votre réservation {reference} ({vehicule}) ne peut pas avoir lieu. Motif : {motif}. D’autres véhicules sont libres à vos dates, au même prix : choisissez-en un dans l’application avant le {echeance}, sans rien payer de plus. Un véhicule peut être réservé par une autre personne avant vous. Sans choix de votre part, vos {montant} vous sont remboursés.',
+  },
+  {
+    evenement: 'REMPLACEMENT_REMBOURSE',
+    titre: 'Vous êtes remboursé',
+    contenu:
+      'Bonjour {prenom}, aucun autre véhicule n’a été choisi à la place de {vehicule} (réservation {reference}). Vous êtes remboursé de {montant}.',
+  },
+  {
+    evenement: 'PROPOSITION_SANS_SUITE',
+    titre: 'Votre proposition n’a pas été retenue',
+    contenu:
+      'Bonjour {prenom}, le client de la réservation {reference} n’a pas pris le véhicule que vous lui proposiez ({vehicule}). Il reste disponible du {date_debut} au {date_fin}.',
+  },
+  {
     evenement: 'RESERVATION_EXPIREE',
     titre: 'Votre réservation a expiré',
     contenu:

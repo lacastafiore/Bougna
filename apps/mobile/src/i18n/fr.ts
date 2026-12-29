@@ -456,6 +456,52 @@ export const fr = {
     confirmerAnnulation: 'Confirmer l’annulation',
     annulee: 'Réservation annulée.',
   },
+  remplacement: {
+    titre: 'Choisissez un autre véhicule',
+    rienAPayer: 'Rien de plus à payer',
+    delai:
+      'Bougna garde vos {{montant}} pour votre nouveau véhicule. Choisissez avant le {{date}} (il reste {{duree}}), sinon vous êtes remboursé.',
+    fini: 'Le temps pour choisir est écoulé : vos {{montant}} vont vous être remboursés.',
+    propose: 'Proposé par votre loueur',
+    similaires: 'Autres véhicules, au même prix',
+    premier: 'Aucun véhicule n’est bloqué : une autre personne peut le réserver avant vous.',
+    aucun:
+      'Ces véhicules viennent d’être réservés. Demandez votre remboursement, puis cherchez un autre véhicule.',
+    voir: 'Voir et choisir',
+    avant: 'Autre véhicule à choisir avant {{heure}}',
+    choisir: 'Choisir ce véhicule',
+    confirme: 'C’est confirmé : ce véhicule est à vous pour ces dates.',
+    dejaPaye: 'Déjà payé : {{montant}}. Votre réservation est confirmée tout de suite.',
+    rembourser: 'Être remboursé',
+    rembourserTitre: 'Être remboursé maintenant ?',
+    rembourserTexte:
+      '{{montant}} vous sont remboursés, et vous n’avez plus de réservation à ces dates.',
+    rembourse: 'Remboursement demandé.',
+    retour: 'Revenir aux véhicules',
+    choisi:
+      'Vous avez choisi un autre véhicule. Votre paiement a servi pour cette nouvelle réservation.',
+    nouvelle: 'Voir la nouvelle réservation',
+    ancienne: 'Voir l’ancienne réservation',
+    remplace: 'Remplace la réservation {{reference}}, avec le même paiement.',
+  },
+  proposition: {
+    titre: 'Proposer un autre de vos véhicules (facultatif)',
+    texte:
+      'Libres aux mêmes dates. Le client peut l’accepter, en choisir un autre ou être remboursé.',
+    prix: 'Votre prix habituel : {{montant}}',
+    engagement:
+      'Le client garde le prix déjà payé, {{montant}}. S’il accepte, la location est confirmée tout de suite.',
+    refuser: 'Refuser et proposer ce véhicule',
+    annuler: 'Annuler et proposer ce véhicule',
+    attente: 'Vous avez proposé votre {{vehicule}}. Le client a jusqu’au {{date}} pour répondre.',
+    sansSuite: 'Le client n’a pas pris votre {{vehicule}}, qui reste disponible.',
+    acceptee: 'Le client a accepté votre {{vehicule}} : la nouvelle location est confirmée.',
+    remplace: 'Remplace la réservation {{reference}}, au même prix pour le client.',
+  },
+  similaires: {
+    titre: 'Libres à vos dates',
+    texte: 'Ce véhicule n’est pas disponible. Ceux-ci lui ressemblent, à un prix proche.',
+  },
   annonces: {
     titre: 'Mes annonces',
     espace: 'Espace loueur',
@@ -720,10 +766,13 @@ export const fr = {
         'Le véhicule est chez le client. Confirmez son retour dès que vous l’avez récupéré.',
       TERMINEE: 'Location terminée.',
       ANNULEE_CLIENT: 'Le client a annulé cette réservation.',
-      ANNULEE_LOUEUR: 'Vous avez annulé cette réservation. Le client est remboursé à 100 %.',
+      ANNULEE_LOUEUR:
+        'Vous avez annulé cette réservation. Le client choisit un autre véhicule, ou il est remboursé à 100 %.',
       ANNULEE_ADMIN: 'Bougna a annulé cette réservation.',
-      REFUSEE: 'Vous avez refusé cette demande. Le client est remboursé.',
-      EXPIREE: 'Vous n’avez pas répondu à temps. Le client est remboursé.',
+      REFUSEE:
+        'Vous avez refusé cette demande. Le client choisit un autre véhicule, ou il est remboursé.',
+      EXPIREE:
+        'Vous n’avez pas répondu à temps. Le client choisit un autre véhicule, ou il est remboursé.',
       EN_LITIGE: 'Bougna examine cette réservation.',
     },
     client: 'Client',
@@ -741,17 +790,18 @@ export const fr = {
     acceptee: 'Demande acceptée. Le client est prévenu.',
     refuser: 'Refuser',
     refuserTitre: 'Refuser cette demande ?',
-    refuserTexte: 'Le client est remboursé à 100 % et reçoit votre motif.',
+    refuserTexte:
+      'Le client reçoit votre motif. Il choisit un autre véhicule, ou il est remboursé à 100 %.',
     confirmerRefus: 'Confirmer le refus',
-    refusee: 'Demande refusée. Le client est remboursé.',
+    refusee: 'Demande refusée. Le client est prévenu.',
     motif: 'Motif, transmis au client',
     annuler: 'Annuler cette location',
     annulerTitre: 'Annuler cette location ?',
     annulerTexte:
-      'Le client est remboursé à 100 % et vous ne recevez rien. À la {{nombre}}e annulation, votre compte loueur est suspendu.',
+      'Vous ne recevez rien pour cette location. Le client choisit un autre véhicule, ou il est remboursé à 100 %. À la {{nombre}}e annulation, votre compte loueur est suspendu.',
     annulation: 'En cas d’imprévu, prévenez d’abord le client.',
     garder: 'Garder la location',
-    annulee: 'Location annulée. Le client est remboursé.',
+    annulee: 'Location annulée. Le client est prévenu.',
     depart: 'Faire l’état des lieux',
     departAide:
       'À faire avec le client, avant de lui donner les clés. Votre revenu devient dû quand il l’accepte.',

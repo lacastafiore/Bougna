@@ -14,6 +14,7 @@ import { z } from 'zod';
 import {
   type Annulation,
   type AnnulationLoueur,
+  type ChoixRemplacement,
   type ConfirmationDepart,
   type CorrectionDepart,
   type CreationReservation,
@@ -26,11 +27,14 @@ import {
   type ReponseAbsenceSaisie,
   type ReponseDecompte,
   type ReponsePaginee,
+  type ReponseRemplacement,
   type ReponseReservation,
+  type ReponseResultat,
   type ReponseResumeReservation,
   Role,
   schemaAnnulation,
   schemaAnnulationLoueur,
+  schemaChoixRemplacement,
   schemaConfirmationDepart,
   schemaCorrectionDepart,
   schemaCreationReservation,
@@ -43,7 +47,9 @@ import {
   schemaRefusReservation,
   schemaReponseAbsence,
   schemaReponseDecompte,
+  schemaReponseRemplacement,
   schemaReponseReservation,
+  schemaReponseResultat,
   schemaReponseResumeReservation,
   TypeEtatDesLieux,
 } from '@bougna/shared';
@@ -54,7 +60,9 @@ import { Connecte, type UtilisateurConnecte } from '../commun/requete';
 import { ApiCorps, ApiErreurs, ApiFiltres, ApiReponse, IdPipe, ValidationZod } from '../commun/zod';
 import { DepotFichier, exigerFichier } from '../stockage/depot';
 import { AbsencesService } from './absences.service';
+import { AutresVehiculesService } from './autres-vehicules.service';
 import { EtatsDesLieuxService } from './etats-des-lieux.service';
+import { RemplacementsService } from './remplacements.service';
 import { ReservationsService } from './reservations.service';
 
 @ApiTags('réservations')
@@ -67,6 +75,8 @@ export class ReservationsController {
     private readonly reservations: ReservationsService,
     private readonly etats: EtatsDesLieuxService,
     private readonly absences: AbsencesService,
+    private readonly autres: AutresVehiculesService,
+    private readonly remplacements: RemplacementsService,
   ) {}
 
   /** US-CLI-05 : bloque le véhicule le temps de payer (15 min par défaut). */
@@ -138,6 +148,43 @@ export class ReservationsController {
     @Body(new ValidationZod(schemaAnnulation)) saisie: Annulation,
   ): Promise<void> {
     return this.reservations.annulerParClient(id, reservationId, saisie);
+  }
+
+  /** Véhicules que le client peut prendre à la place, sans rien payer de plus. */
+  @Get(':id/replacement')
+  @ApiReponse(200, schemaReponseRemplacement)
+  @ApiErreurs(404, 409)
+  lireRemplacement(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+  ): Promise<ReponseRemplacement> {
+    return this.autres.choix(id, reservationId);
+  }
+
+  /** Confirme le véhicule choisi et renvoie la nouvelle réservation, déjà payée. */
+  @Post(':id/replacement')
+  @Idempotent()
+  @ApiCorps(schemaChoixRemplacement)
+  @ApiReponse(201, schemaReponseReservation)
+  @ApiErreurs(404, 409, 422)
+  choisirRemplacement(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+    @Body(new ValidationZod(schemaChoixRemplacement)) { vehiculeId }: ChoixRemplacement,
+  ): Promise<ReponseReservation> {
+    return this.remplacements.choisir(id, reservationId, vehiculeId);
+  }
+
+  /** Aucun de ces véhicules ne convient : remboursement intégral, sans attendre. */
+  @Post(':id/replacement/refund')
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @ApiErreurs(404, 409)
+  renoncerRemplacement(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+  ): Promise<void> {
+    return this.remplacements.renoncer(id, reservationId);
   }
 
   /** Signalé absent, le client dit qu'il arrive ou conteste. */
@@ -240,6 +287,7 @@ export class ReservationsLoueurController {
     private readonly reservations: ReservationsService,
     private readonly etats: EtatsDesLieuxService,
     private readonly absences: AbsencesService,
+    private readonly autres: AutresVehiculesService,
   ) {}
 
   /** Une réservation n'apparaît qu'une fois payée. */
@@ -264,7 +312,18 @@ export class ReservationsLoueurController {
     return this.reservations.accepter(loueur, reservationId);
   }
 
-  /** Le client est remboursé intégralement. */
+  /** Autres véhicules du loueur, libres aux mêmes dates : il peut en proposer un au client. */
+  @Get(':id/alternatives')
+  @ApiReponse(200, z.array(schemaReponseResultat))
+  @ApiErreurs(404)
+  listerProposables(
+    @Connecte() { id }: UtilisateurConnecte,
+    @Param('id', IdPipe) reservationId: string,
+  ): Promise<ReponseResultat[]> {
+    return this.autres.proposables(id, reservationId);
+  }
+
+  /** Le client choisit un autre véhicule, ou il est remboursé intégralement. */
   @Post(':id/refuse')
   @HttpCode(204)
   @ApiCorps(schemaRefusReservation)
@@ -273,9 +332,9 @@ export class ReservationsLoueurController {
   refuser(
     @Connecte() { id }: UtilisateurConnecte,
     @Param('id', IdPipe) reservationId: string,
-    @Body(new ValidationZod(schemaRefusReservation)) { motif }: RefusReservation,
+    @Body(new ValidationZod(schemaRefusReservation)) saisie: RefusReservation,
   ): Promise<void> {
-    return this.reservations.refuser(id, reservationId, motif);
+    return this.reservations.refuser(id, reservationId, saisie);
   }
 
   /** Remise du véhicule : le loueur remplit l'état des lieux, que le client contrôle ensuite. */
@@ -323,8 +382,8 @@ export class ReservationsLoueurController {
   annuler(
     @Connecte() { id }: UtilisateurConnecte,
     @Param('id', IdPipe) reservationId: string,
-    @Body(new ValidationZod(schemaAnnulationLoueur)) { motif }: AnnulationLoueur,
+    @Body(new ValidationZod(schemaAnnulationLoueur)) saisie: AnnulationLoueur,
   ): Promise<void> {
-    return this.reservations.annulerParLoueur(id, reservationId, motif);
+    return this.reservations.annulerParLoueur(id, reservationId, saisie);
   }
 }

@@ -158,6 +158,24 @@ export const parametres: {
     description: "Temps laissé au client pour répondre à un signalement d'absence",
   },
   {
+    cle: 'remplacement.delai_minutes',
+    valeur: '180',
+    type: TypeParametre.ENTIER,
+    description: 'Temps laissé au client pour choisir un autre véhicule avant son remboursement',
+  },
+  {
+    cle: 'similaires.nombre_max',
+    valeur: '5',
+    type: TypeParametre.ENTIER,
+    description: 'Véhicules similaires montrés au plus',
+  },
+  {
+    cle: 'similaires.ecart_prix_pct',
+    valeur: '30',
+    type: TypeParametre.ENTIER,
+    description: "Écart de prix accepté sur la page d'un véhicule qui n'est pas libre (%)",
+  },
+  {
     cle: 'paiement.polling_apres_minutes',
     valeur: '3',
     type: TypeParametre.ENTIER,

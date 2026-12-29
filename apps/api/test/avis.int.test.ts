@@ -263,8 +263,9 @@ describe('notes', () => {
   it('fait les moyennes, filtre le catalogue et garde la note du client entre loueurs', async () => {
     const client = await p.creerClient();
     const loueur = await p.creerLoueur();
+    const { id: ville } = await p.creerVille();
     const noter = async (note: number, noteVehicule: number) => {
-      const location = await rendre({ client, loueur });
+      const location = await rendre({ client, loueur, villeId: ville });
       await donner(location, client, { note, noteVehicule }).expect(201);
       await donner(location, loueur, { note }).expect(201);
       await figer(location);
