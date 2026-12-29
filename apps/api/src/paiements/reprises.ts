@@ -33,6 +33,13 @@ export function filtreReprises<S extends 'DEMANDE' | 'PLANIFIE'>(
   };
 }
 
+/** Échecs que le système ne relance plus : seule la finance peut encore agir. */
+export const filtreEchecsDefinitifs = (relancesMax: number) => ({
+  deletedAt: null,
+  statut: 'ECHOUE' as const,
+  tentatives: { gt: relancesMax },
+});
+
 /** Même règle, relue sous verrou : deux instances ne lancent pas la même opération. */
 export function peutReprendre(
   operation: { statut: StatutTransfert; tentatives: number; updatedAt: Date },

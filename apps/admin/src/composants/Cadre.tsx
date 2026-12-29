@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import '@/i18n';
 import { clientRequetes } from '@/api';
 import { ErreurReseau } from '@/api/client';
-import { useNombreDus } from '@/api/finance';
+import { useNombresVersements } from '@/api/finance';
 import { type DomaineAttente, useNombreEnAttente } from '@/api/requetes';
 import { demarrerSession, fermerSession, useSession } from '@/api/session';
 import { type EcranAdmin, ecranDe, ecransPermis, rolesAgent } from '@/outils/acces';
@@ -124,8 +124,10 @@ function LienMenu({ ecran, actif }: { ecran: EcranAdmin; actif: boolean }) {
   // La finance voit les transactions, mais ne décide pas des absences.
   const decide = ecran.cle !== 'transactions' || roles.includes(Role.ADMIN);
   const dossiers = useNombreEnAttente(decide ? FILES[ecran.cle] : undefined);
-  const versements = useNombreDus(ecran.cle === 'versements');
-  const nombre = dossiers ?? versements;
+  const versements = useNombresVersements(ecran.cle === 'versements');
+  const nombre = versements
+    ? versements.aVerser + versements.versementsEchoues + versements.remboursementsEchoues
+    : dossiers;
   return (
     <Link href={ecran.chemin} aria-current={actif ? 'page' : undefined}>
       <Icone nom={ecran.cle} />

@@ -18,7 +18,12 @@ import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { changerStatutPaiement } from './paiement';
 import { PaymentProvider, type ResultatTransfert } from './prestataire';
-import { filtreReprises, type ModeReprise, peutReprendre } from './reprises';
+import {
+  filtreEchecsDefinitifs,
+  filtreReprises,
+  type ModeReprise,
+  peutReprendre,
+} from './reprises';
 
 export function presenterRemboursement(remboursement: Remboursement): ReponseRemboursement {
   const { id, montant, motif, statut, tentatives, createdAt } = remboursement;
@@ -108,6 +113,11 @@ export class RemboursementsService {
       take: 50,
     });
     for (const { id } of aReprendre) await this.executer(id);
+  }
+
+  async compterEchecs(): Promise<number> {
+    const relancesMax = (await this.parametres.lire())['versement.relances_max'];
+    return this.prisma.remboursement.count({ where: filtreEchecsDefinitifs(relancesMax) });
   }
 
   async lister({

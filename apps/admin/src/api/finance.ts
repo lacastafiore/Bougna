@@ -1,6 +1,7 @@
 import type {
   ReponseDetailReservationAdmin,
   ReponseDu,
+  ReponseNombresVersements,
   ReponsePaginee,
   ReponseRemboursementAdmin,
   ReponseReservationAdmin,
@@ -62,22 +63,22 @@ export function useTransaction(id: string) {
 export const exporterTransactions = (criteres: Criteres) =>
   api.appeler<string>(adresse('/admin/bookings/export', criteres), { texte: true });
 
-const DUS = {
-  queryKey: ['payouts', 'dus'],
-  queryFn: () => api.appeler<ReponseDu[]>('/admin/payouts/due'),
-};
+export function useDus() {
+  return useQuery({
+    queryKey: ['payouts', 'dus'],
+    queryFn: () => api.appeler<ReponseDu[]>('/admin/payouts/due'),
+  });
+}
 
-export const useDus = () => useQuery(DUS);
-
-/** Versements à faire, un par loueur : lu avec la liste « À verser », il ne peut pas en différer. */
-export function useNombreDus(actif: boolean) {
+/** Ce qui attend la finance : montants dus et échecs que le système ne relance plus. */
+export function useNombresVersements(actif = true) {
   const { data } = useQuery({
-    ...DUS,
+    queryKey: ['payouts', 'nombres'],
+    queryFn: () => api.appeler<ReponseNombresVersements>('/admin/payouts/counts'),
     enabled: actif,
-    select: (dus) => dus.length,
     refetchInterval: ACTUALISATION_MS,
   });
-  // Même désactivée, la requête rend ce que la liste a déjà lu.
+  // Même désactivée, la requête rend ce qu'un autre composant a déjà lu.
   return actif ? data : undefined;
 }
 

@@ -18,6 +18,7 @@ import {
   type Pagination,
   type ReponseDu,
   type ReponseMoyenEncaissement,
+  type ReponseNombresVersements,
   type ReponsePaginee,
   type ReponseRemboursementAdmin,
   type ReponseRevenus,
@@ -32,6 +33,7 @@ import {
   schemaPagination,
   schemaReponseDu,
   schemaReponseMoyenEncaissement,
+  schemaReponseNombresVersements,
   schemaReponseRemboursementAdmin,
   schemaReponseRevenus,
   schemaReponseVersement,
@@ -144,6 +146,17 @@ export class FinanceController {
   @ApiReponse(200, schemaReponseDu.array())
   listerDus(): Promise<ReponseDu[]> {
     return this.versements.listerDus();
+  }
+
+  /** Nombres affichés dans le menu et sur les filtres du back-office. */
+  @Get('payouts/counts')
+  @ApiReponse(200, schemaReponseNombresVersements)
+  async compter(): Promise<ReponseNombresVersements> {
+    const [nombres, remboursementsEchoues] = await Promise.all([
+      this.versements.compter(),
+      this.remboursements.compterEchecs(),
+    ]);
+    return { ...nombres, remboursementsEchoues };
   }
 
   @Get('payouts')

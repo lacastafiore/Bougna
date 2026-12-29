@@ -255,6 +255,10 @@ describe('rappels', () => {
   });
 });
 
+/** Nombres du menu « Versements » du back-office. */
+const compter = async () =>
+  (await c.appeler('get', '/admin/payouts/counts', finance.jeton).expect(200)).body;
+
 describe('remboursement', () => {
   it('relance après un échec, puis alerte la finance qui peut relancer', async () => {
     const service = c.app.get(RemboursementsService);
@@ -275,6 +279,8 @@ describe('remboursement', () => {
       });
     await service.reprendre();
     expect((await lire()).tentatives).toBe(1);
+    // Encore relancé tout seul : la finance n'a rien à faire.
+    expect((await compter()).remboursementsEchoues).toBe(0);
     for (let i = 0; i < 4; i++) {
       await vieillirEchec();
       await service.reprendre();
@@ -283,6 +289,7 @@ describe('remboursement', () => {
     expect(await lire()).toMatchObject({ statut: 'ECHOUE', tentatives: 4 });
     const references = rembourser.mock.calls.map(([demande]) => demande.reference);
     expect(new Set(references).size).toBe(4);
+    expect((await compter()).remboursementsEchoues).toBe(1);
     expect(await p.evenements(finance.id)).toContain('ALERTE_FINANCE');
 
     rembourser.mockRestore();
@@ -290,6 +297,7 @@ describe('remboursement', () => {
     await p.envoyer(loueur.jeton, chemin).expect(403);
     await p.envoyer(finance.jeton, chemin).expect(204);
     expect((await lire()).statut).toBe('EFFECTUE');
+    expect((await compter()).remboursementsEchoues).toBe(0);
     await p.envoyer(finance.jeton, chemin).expect(409);
     const liste = await c
       .appeler('get', '/admin/refunds?statut=EFFECTUE', finance.jeton)
@@ -454,8 +462,12 @@ describe('versement', () => {
     const loueur = await p.creerLoueur();
     await p.demarrerLocation(await p.louer({ loueur }));
     const faux = (await ajouterMoyen(loueur, { ...AIRTEL, numero: '077123400' }).expect(201)).body;
+    // Les autres fichiers de tests créent aussi des montants dus : pas de nombre exact.
+    expect((await compter()).aVerser).toBeGreaterThan(0);
+    await c.appeler('get', '/admin/payouts/counts', loueur.jeton).expect(403);
     const { body } = await verser(loueur.id, 76_500).expect(201);
     expect(body).toMatchObject({ statut: 'ECHOUE', tentatives: 1 });
+    expect((await compter()).versementsEchoues).toBe(0);
     const service = c.app.get(VersementsService);
     for (let i = 0; i < 4; i++) {
       await c.prisma.versement.update({
@@ -466,6 +478,7 @@ describe('versement', () => {
     }
     const lire = () => c.prisma.versement.findUniqueOrThrow({ where: { id: body.id } });
     expect(await lire()).toMatchObject({ statut: 'ECHOUE', tentatives: 4 });
+    expect((await compter()).versementsEchoues).toBe(1);
     const recus = await p.evenements(loueur.id);
     expect(recus.filter((e) => e === 'VERSEMENT_ECHOUE')).toHaveLength(1);
 
@@ -476,6 +489,7 @@ describe('versement', () => {
       statut: 'EFFECTUE',
       moyen: { numeroMasque: '•••• 3456' },
     });
+    expect((await compter()).versementsEchoues).toBe(0);
     const historique = await c.prisma.historiqueStatut.count({
       where: { entite: 'VERSEMENT', entiteId: body.id },
     });

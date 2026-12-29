@@ -22,7 +22,12 @@ import { TRANSITIONS_VERSEMENT, verifierTransition } from '../domaine/transition
 import type { MoyenEncaissement, Prisma, Versement } from '../generated/prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentProvider, type ResultatTransfert } from '../paiements/prestataire';
-import { filtreReprises, type ModeReprise, peutReprendre } from '../paiements/reprises';
+import {
+  filtreEchecsDefinitifs,
+  filtreReprises,
+  type ModeReprise,
+  peutReprendre,
+} from '../paiements/reprises';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { nomVehicule } from '../vehicules/annonce';
@@ -142,6 +147,16 @@ export class VersementsService {
       parLoueur.set(loueur.id, ligne);
     }
     return [...parLoueur.values()].sort((a, b) => b.montant - a.montant);
+  }
+
+  /** Loueurs à payer, et versements échoués que le système ne relance plus. */
+  async compter(): Promise<{ aVerser: number; versementsEchoues: number }> {
+    const relancesMax = (await this.parametres.lire())['versement.relances_max'];
+    const [loueurs, versementsEchoues] = await Promise.all([
+      this.prisma.reservation.groupBy({ by: ['loueurId'], where: A_VERSER }),
+      this.prisma.versement.count({ where: filtreEchecsDefinitifs(relancesMax) }),
+    ]);
+    return { aVerser: loueurs.length, versementsEchoues };
   }
 
   /** Verse tout ce qui est dû au loueur. Une réservation n'est versée qu'une fois. */

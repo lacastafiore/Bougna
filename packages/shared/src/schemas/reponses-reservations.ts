@@ -310,6 +310,14 @@ export const schemaReponseDu = z.object({
   ),
 });
 
+/** Ce que la finance doit traiter à la main ; les échecs encore relancés tout seuls n'y sont pas. */
+export const schemaReponseNombresVersements = z.object({
+  /** Loueurs à payer, comme dans la liste des montants dus. */
+  aVerser: z.number().int(),
+  versementsEchoues: z.number().int(),
+  remboursementsEchoues: z.number().int(),
+});
+
 export const schemaReponseRevenus = z.object({
   /** Net déjà versé. */
   totalVerse: z.number(),
@@ -361,6 +369,7 @@ export type ReponseMoyenEncaissement = z.output<typeof schemaReponseMoyenEncaiss
 export type ReponseVersement = z.output<typeof schemaReponseVersement>;
 export type ReponseVersementAdmin = z.output<typeof schemaReponseVersementAdmin>;
 export type ReponseDu = z.output<typeof schemaReponseDu>;
+export type ReponseNombresVersements = z.output<typeof schemaReponseNombresVersements>;
 export type ReponseRevenus = z.output<typeof schemaReponseRevenus>;
 export type ReponseNotification = z.output<typeof schemaReponseNotification>;
 export type ReponseNotifications = z.output<typeof schemaReponseNotifications>;

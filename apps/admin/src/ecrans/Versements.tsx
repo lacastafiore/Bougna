@@ -11,7 +11,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDus, useRemboursements, useVersements } from '@/api/finance';
+import { useDus, useNombresVersements, useRemboursements, useVersements } from '@/api/finance';
 import { Decision, type Proposition } from '@/composants/Decision';
 import { Badge, Chargement, EtatErreur, type Ton } from '@/composants/Elements';
 import { nombreDePages, Pagination, Puces } from '@/composants/Liste';
@@ -33,6 +33,12 @@ export function Versements() {
   const { t } = useTranslation();
   const { filtre, modifier } = useFiltre(VUES);
   const { statut: vue, page } = filtre;
+  const nombres = useNombresVersements();
+  const aTraiter: Partial<Record<(typeof VUES)[number], number>> = {
+    A_VERSER: nombres?.aVerser,
+    ECHOUES: nombres?.versementsEchoues,
+    REMBOURSEMENTS: nombres?.remboursementsEchoues,
+  };
   const aller = (suivante: number) => modifier({ page: suivante });
   return (
     <>
@@ -45,6 +51,7 @@ export function Versements() {
           valeurs={VUES}
           choisie={vue}
           libelle={(valeur) => t(`versement.vues.${valeur}`)}
+          nombre={(valeur) => aTraiter[valeur]}
           choisir={(statut) => modifier({ statut, page: 1 })}
         />
         {vue === 'A_VERSER' && <AVerser />}
