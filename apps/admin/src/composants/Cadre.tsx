@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReponseMoi } from '@bougna/shared';
+import { type ReponseMoi, Role } from '@bougna/shared';
 import { QueryClientProvider, useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import '@/i18n';
 import { clientRequetes } from '@/api';
 import { ErreurReseau } from '@/api/client';
+import { useNombresVersements } from '@/api/finance';
 import { type DomaineAttente, useNombreEnAttente } from '@/api/requetes';
 import { demarrerSession, fermerSession, useSession } from '@/api/session';
 import { type EcranAdmin, ecranDe, ecransPermis, rolesAgent } from '@/outils/acces';
@@ -108,17 +109,25 @@ function Espace({ moi, children }: { moi: ReponseMoi; children: ReactNode }) {
 }
 
 /** Écrans où des dossiers attendent une décision. */
-const FILES: Partial<Record<EcranAdmin['cle'], DomaineAttente>> = {
+const FILES: Partial<Record<EcranAdmin['cle'], DomaineAttente | 'bookings'>> = {
   identites: 'kyc',
   annonces: 'vehicles',
   avis: 'reviews',
   litiges: 'disputes',
   signalements: 'reports',
+  transactions: 'bookings',
 };
 
 function LienMenu({ ecran, actif }: { ecran: EcranAdmin; actif: boolean }) {
   const { t } = useTranslation();
-  const nombre = useNombreEnAttente(FILES[ecran.cle]);
+  const roles = useSession((etat) => etat.moi)?.roles ?? [];
+  // La finance voit les transactions, mais ne décide pas des absences.
+  const decide = ecran.cle !== 'transactions' || roles.includes(Role.ADMIN);
+  const dossiers = useNombreEnAttente(decide ? FILES[ecran.cle] : undefined);
+  const versements = useNombresVersements(ecran.cle === 'versements');
+  const nombre = versements
+    ? versements.aVerser + versements.versementsEchoues + versements.remboursementsEchoues
+    : dossiers;
   return (
     <Link href={ecran.chemin} aria-current={actif ? 'page' : undefined}>
       <Icone nom={ecran.cle} />

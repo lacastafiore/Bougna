@@ -1,9 +1,11 @@
 import {
+  type AbsenceSignalee,
   OrigineSuspension,
   type ReponseDetailReservationAdmin,
   type ReponseDetailKyc,
   type ReponseDetailModeration,
   Role,
+  type StatutAbsence,
   StatutAnnonce,
   type StatutAvis,
   StatutDocument,
@@ -77,15 +79,33 @@ export const actionsAvis = (statut: StatutAvis): ActionAvis[] =>
       ? ['retirer']
       : ['publier'];
 
+export type EtatAbsence = Exclude<StatutAbsence, 'DECLAREE'> | 'A_DECIDER' | 'EN_ATTENTE';
+
+/** Une absence signalée se décide quand le client a répondu, ou que son temps est écoulé. */
+export function etatAbsence(
+  { statut, repondueLe, repondreAvant }: AbsenceSignalee,
+  maintenant = new Date(),
+): EtatAbsence {
+  if (statut !== 'DECLAREE') return statut;
+  return repondueLe || new Date(repondreAvant) <= maintenant ? 'A_DECIDER' : 'EN_ATTENTE';
+}
+
+/** Client signalé absent : il a répondu, ou son temps est écoulé. */
+export const absenceDecidable = (
+  { decompteAbsence }: Pick<ReponseDetailReservationAdmin, 'decompteAbsence'>,
+  roles: readonly Role[],
+): boolean => roles.includes(Role.ADMIN) && decompteAbsence?.decidable === true;
+
 /**
  * Annulation exceptionnelle, réservée à l'administrateur. « libre » : il choisit la
  * part remboursée. Tant que le loueur n'a pas accepté, elle est de 100 %.
  */
 export function annulationPossible(
-  { statut }: Pick<ReponseDetailReservationAdmin, 'statut'>,
+  { statut, absence }: Pick<ReponseDetailReservationAdmin, 'statut' | 'absence'>,
   roles: readonly Role[],
 ): 'libre' | 'integrale' | null {
-  if (!roles.includes(Role.ADMIN)) return null;
+  // Pour une absence signalée, la somme retenue est calculée, jamais saisie.
+  if (!roles.includes(Role.ADMIN) || absence?.statut === 'DECLAREE') return null;
   if (statut === StatutReservation.CONFIRMEE) return 'libre';
   return statut === StatutReservation.EN_ATTENTE_LOUEUR ? 'integrale' : null;
 }

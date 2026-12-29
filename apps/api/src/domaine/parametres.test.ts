@@ -12,7 +12,7 @@ describe('paramètres métier', () => {
     expect(lireParametres(seed)).toMatchObject({
       'commission.taux': 15,
       'reservation.tampon_minutes': 120,
-      'kyc.alertes_expiration_jours': [30, 15],
+      'kyc.alertes_expiration_jours': [30, 15, 7, 1],
       'cgu.version': '1.0',
     });
   });

@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   annulationAdmin,
   annulationClient,
+  chiffrerConditions,
   commissionReelle,
   montantAVerser,
   partRemboursee,
   penaliteLoueur,
+  plafonnerRetenue,
   remboursementIntegral,
 } from './annulation';
 import { ajouterMinutes } from './temps';
@@ -17,13 +19,18 @@ const politique = [
   { delaiMinHeures: 24, remboursementPct: 50 },
   { delaiMinHeures: 0, remboursementPct: 0 },
 ];
-const annuler = (minutesAvant: number, montantTotal = 90_000) =>
+const annuler = (
+  minutesAvant: number,
+  montantTotal = 90_000,
+  plafondRetenue: number | null = null,
+) =>
   annulationClient({
     montantTotal,
     tauxCommission: 15,
     debut: DEBUT,
     maintenant: ajouterMinutes(DEBUT, -minutesAvant),
     politique,
+    plafondRetenue,
   });
 
 describe('annulation par le client (10.4)', () => {
@@ -47,6 +54,38 @@ describe('annulation par le client (10.4)', () => {
     expect(annuler(24 * 60 - 1)).toMatchObject(rien);
     expect(annuler(-120)).toMatchObject(rien);
   });
+  it('ne retient jamais plus que le plafond', () => {
+    // 7 jours à 40 000 : 2 jours retenus.
+    expect(annuler(-120, 280_000, 80_000)).toEqual({
+      remboursementPct: 71,
+      montantRembourse: 200_000,
+      montantCommission: 12_000,
+      montantLoueur: 68_000,
+    });
+    expect(annuler(30 * 60, 280_000, 80_000)).toMatchObject({ montantRembourse: 200_000 });
+    // Le pourcentage reste plus favorable quand il retient moins.
+    expect(annuler(30 * 60, 120_000, 80_000)).toMatchObject({ montantRembourse: 60_000 });
+    expect(annuler(72 * 60, 280_000, 80_000)).toMatchObject({ montantRembourse: 280_000 });
+  });
+  it('fixe le plafond selon la durée', () => {
+    const regles = {
+      'annulation.jours_retenus_max': 2,
+      'annulation.courte_location_jours': 2,
+      'annulation.jours_retenus_max_courte': 1,
+    };
+    const plafond = (nbJours: number) =>
+      plafonnerRetenue({ montantTotal: nbJours * 40_000, nbJours }, regles);
+    expect([1, 2, 3, 7].map(plafond)).toEqual([40_000, 40_000, 80_000, 80_000]);
+    expect(plafonnerRetenue({ montantTotal: 100_000, nbJours: 3 }, regles)).toBe(66_667);
+  });
+  it('chiffre chaque palier pour le client', () => {
+    const montants = (plafondRetenue: number | null) =>
+      chiffrerConditions(politique, { montantTotal: 280_000, plafondRetenue }).map(
+        ({ montantRetenu }) => montantRetenu,
+      );
+    expect(montants(80_000)).toEqual([0, 80_000, 80_000]);
+    expect(montants(null)).toEqual([0, 140_000, 280_000]);
+  });
   it('répartit toujours exactement le montant payé', () => {
     for (const total of [1, 45_001, 99_999]) {
       const r = annuler(30 * 60, total);
@@ -61,6 +100,7 @@ describe('annulation par le client (10.4)', () => {
         debut: DEBUT,
         maintenant: DEBUT,
         politique: [{ delaiMinHeures: 48, remboursementPct: 100 }],
+        plafondRetenue: null,
       }),
     ).toThrow('ne couvre pas');
   });

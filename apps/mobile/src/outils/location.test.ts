@@ -169,16 +169,17 @@ describe('réservation', () => {
   it('décrit chaque palier d’annulation', () => {
     expect(
       lignesPolitique([
-        { delaiMinHeures: 48, remboursementPct: 100 },
-        { delaiMinHeures: 24, remboursementPct: 50 },
-        { delaiMinHeures: 0, remboursementPct: 0 },
+        { delaiMinHeures: 48, remboursementPct: 100, montantRetenu: 0 },
+        { delaiMinHeures: 24, remboursementPct: 50, montantRetenu: 60_000 },
+        { delaiMinHeures: 0, remboursementPct: 0, montantRetenu: 80_000 },
       ]),
     ).toEqual([
-      { cas: 'avant', heures: 48, pct: 100 },
-      { cas: 'entre', heures: 48, jusqua: 24, pct: 50 },
-      { cas: 'apres', heures: 24, pct: 0 },
+      { cas: 'avant', heures: 48, retenu: 0 },
+      { cas: 'entre', heures: 48, jusqua: 24, retenu: 60_000 },
+      { cas: 'apres', heures: 24, retenu: 80_000 },
     ]);
-    expect(lignesPolitique([{ delaiMinHeures: 0, remboursementPct: 80 }])[0]?.cas).toBe('toujours');
+    const unique = { delaiMinHeures: 0, remboursementPct: 80, montantRetenu: 18_000 };
+    expect(lignesPolitique([unique])[0]?.cas).toBe('toujours');
   });
 });
 

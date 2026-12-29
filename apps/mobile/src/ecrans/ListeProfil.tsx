@@ -81,6 +81,12 @@ export function ListeProfil() {
             icone="statistiques"
             titre={t('profil.statistiques')}
             aide={t('profil.statistiquesAide')}
+            {...ouvrir('/statistiques')}
+          />
+          <LigneReglage
+            icone="revenus"
+            titre={t('profil.revenus')}
+            aide={t('profil.revenusAide')}
             {...ouvrir('/revenus')}
           />
         </GroupeReglages>

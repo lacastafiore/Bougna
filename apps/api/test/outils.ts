@@ -73,7 +73,13 @@ export class StockageTest {
 
 const octet = () => randomInt(1, 255);
 export const nouvelleIp = () => `10.${octet()}.${octet()}.${octet()}`;
-const nouveauTelephone = () => `+24166${String(randomInt(1_000_000)).padStart(6, '0')}`;
+/** Jamais deux fois le même : chaque fichier de test a ses numéros, pris à la suite. */
+const FICHIER = String(Number(process.env.VITEST_WORKER_ID ?? 0) % 100).padStart(2, '0');
+let dernierNumero = randomInt(10_000);
+const nouveauTelephone = () => {
+  dernierNumero = (dernierNumero + 1) % 10_000;
+  return `+24166${FICHIER}${String(dernierNumero).padStart(4, '0')}`;
+};
 
 /** Démarre l'API complète ; seuls les messages et le stockage de fichiers sont simulés. */
 export async function demarrer() {

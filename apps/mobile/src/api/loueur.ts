@@ -15,6 +15,7 @@ import type {
   ReponseResumeAnnonce,
   ReponseResumeReservation,
   ReponseRevenus,
+  ReponseTableauDeBord,
   ReponseVersement,
 } from '@bougna/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import { useCallback } from 'react';
 import type { TypeDocumentVehicule } from '@/outils/annonce';
 import { decalerMois, versInstant } from '@/outils/dates';
 import { ajouterFichier, type FichierChoisi } from '@/outils/fichiers';
+import type { FichierExporte } from '@/outils/partage.types';
 import { api } from './index';
 import { CLE_RESERVATIONS, pageSuivante } from './location';
 import { CLE_MOI } from './session';
@@ -291,8 +293,25 @@ export function useGererMoyens() {
   });
 }
 
+/** LOU-01. */
+export const useTableauDeBord = (connecte: boolean, mois: string) =>
+  useQuery({
+    queryKey: [...CLE_REVENUS, 'tableau', mois],
+    queryFn: () => api.appeler<ReponseTableauDeBord>(`/owner/dashboard?mois=${mois}`),
+    enabled: connecte,
+  });
+
+export const lireReleveMensuel = async (mois: string): Promise<FichierExporte> => ({
+  nom: `releve-bougna-${mois}.pdf`,
+  type: 'application/pdf',
+  contenu: await api.appeler<Uint8Array<ArrayBuffer>>(`/owner/statements/${mois}.pdf`, {
+    fichier: true,
+  }),
+});
+
 /** Le navigateur retire la marque UTF-8 en lisant la réponse ; Excel en a besoin. */
-export const lireReleve = async (): Promise<string> => {
+export const lireVersements = async (): Promise<FichierExporte> => {
   const texte = await api.appeler<string>('/owner/payouts/export');
-  return texte.startsWith('\ufeff') ? texte : `\ufeff${texte}`;
+  const contenu = texte.startsWith('\ufeff') ? texte : `\ufeff${texte}`;
+  return { nom: 'versements-bougna.csv', type: 'text/csv', contenu };
 };

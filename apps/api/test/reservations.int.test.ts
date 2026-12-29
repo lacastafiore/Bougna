@@ -117,6 +117,35 @@ describe('création', () => {
     expect(await c.prisma.reservation.count({ where: { clientId: client.id } })).toBe(1);
   });
 
+  it("refuse un retour après l'expiration d'un papier du véhicule", async () => {
+    const vehicule = await p.creerVehicule((await p.creerLoueur()).id);
+    const client = await p.creerClient();
+    await c.prisma.documentKyc.updateMany({
+      where: { vehiculeId: vehicule.id, type: 'ASSURANCE' },
+      data: { dateExpiration: dans(12) },
+    });
+    const refus = await p.reserver(client, vehicule.id, [10, 13.1]).expect(409);
+    expect(refus.body.code).toBe('PAPIERS_EXPIRENT');
+    const trouver = async (fin: number) => {
+      const periode = `debut=${dans(10).toISOString()}&fin=${dans(fin).toISOString()}`;
+      const { body } = await c
+        .appeler('get', `/vehicles/search?${periode}&villeId=${vehicule.villeId}&limit=50`)
+        .expect(200);
+      return body.data.some(({ id }: { id: string }) => id === vehicule.id);
+    };
+    expect(await trouver(13.1)).toBe(false);
+    expect(await trouver(12)).toBe(true);
+    const calendrier = await c
+      .appeler(
+        'get',
+        `/vehicles/${vehicule.id}/availability?debut=${dans(9).toISOString()}&fin=${dans(20).toISOString()}`,
+      )
+      .expect(200);
+    expect(calendrier.body).toHaveLength(1);
+    // Le jour même de l'expiration, le retour reste possible.
+    await p.reserver(client, vehicule.id, [10, 12]).expect(201);
+  });
+
   it('contrôle le conducteur, les dates et le véhicule', async () => {
     const loueur = await p.creerLoueur();
     const vehicule = await p.creerVehicule(loueur.id);
@@ -263,7 +292,8 @@ describe('annulation', () => {
   it.each([
     [10, 100, 90_000, 0],
     [1.5, 50, 45_000, 38_250],
-    [0.5, 0, 0, 76_500],
+    // 2 jours : un seul est retenu, même à la dernière minute.
+    [0.5, 50, 45_000, 38_250],
   ])('par le client à %s jours : %s %%', async (jours, pct, rembourse, loueurRecoit) => {
     const { id, client } = await p.louer();
     await placer(id, dans(jours));
@@ -294,9 +324,9 @@ describe('annulation', () => {
     const { id, client } = await p.louer();
     await c.prisma.reservation.update({
       where: { id },
-      data: { politiqueAnnulation: [{ delaiMinHeures: 0, remboursementPct: 10 }] },
+      data: { politiqueAnnulation: [{ delaiMinHeures: 0, remboursementPct: 80 }] },
     });
-    await annuler(client, id, 9_000).expect(204);
+    await annuler(client, id, 72_000).expect(204);
   });
 
   it('avant le paiement : libère le créneau, et rembourse un débit arrivé après', async () => {
@@ -686,5 +716,143 @@ describe('notifications', () => {
     await c.appeler('patch', chemin, loueur.jeton).expect(404);
     await c.appeler('patch', chemin, client.jeton).expect(204);
     expect((await lister(client)).nonLues).toBe(0);
+  });
+});
+
+describe('client absent au départ', () => {
+  const signaler = (loueur: Compte, id: string) => agirLoueur(loueur, id, 'no-show');
+  const repondre = (client: Compte, id: string, corps: object) =>
+    c.appeler('post', `/bookings/${id}/no-show/answer`, client.jeton).send(corps);
+  const decider = (id: string, action: string, corps: object, compte = admin) =>
+    p.envoyer(compte.jeton, `/admin/bookings/${id}/no-show/${action}`, corps);
+  const dossier = async (id: string) =>
+    (await c.appeler('get', `/admin/bookings/${id}`, admin.jeton).expect(200)).body;
+  /** Départ prévu il y a 3 h, pour 7 jours à 40 000. */
+  const attendre = async () => {
+    const location = await p.louer({ periode: [10, 17], prixJour: 40_000 });
+    await c.prisma.reservation.update({
+      where: { id: location.id },
+      data: { dateDebut: ilYA(180), dateFin: dans(7), finBloquee: dans(7.1) },
+    });
+    return location;
+  };
+  const echoir = (reservationId: string) =>
+    c.prisma.absence.updateMany({ where: { reservationId }, data: { repondreAvant: ilYA(1) } });
+
+  it('rembourse le client au-delà de 2 jours et libère le véhicule', async () => {
+    const { id, client, loueur, vehicule } = await attendre();
+    const { body } = await signaler(loueur, id).expect(200);
+    expect(body).toMatchObject({
+      absence: { statut: 'DECLAREE', reponse: null },
+      absenceDes: null,
+    });
+    expect((await signaler(loueur, id).expect(409)).body.code).toBe('ABSENCE_DEJA_SIGNALEE');
+    expect(await p.evenements(client.id)).toContain('ABSENCE_SIGNALEE');
+
+    const tropTot = await decider(id, 'confirm', { reponseVueLe: null }).expect(409);
+    expect(tropTot.body.code).toBe('ABSENCE_EN_ATTENTE');
+    // Ni pourcentage libre, ni alerte, tant que le client peut répondre.
+    const libre = await p.envoyer(admin.jeton, `/admin/bookings/${id}/cancel`, {
+      motif: 'Client absent',
+      remboursementPct: 50,
+    });
+    expect(libre).toMatchObject({ status: 409, body: { code: 'ABSENCE_A_DECIDER' } });
+    const filtrer = async (absence: string) =>
+      (
+        await c
+          .appeler('get', `/admin/bookings?absence=${absence}&loueurId=${loueur.id}`, admin.jeton)
+          .expect(200)
+      ).body.meta.total;
+    expect([await filtrer('A_DECIDER'), await filtrer('EN_ATTENTE')]).toEqual([0, 1]);
+    await echoir(id);
+    expect([await filtrer('A_DECIDER'), await filtrer('EN_ATTENTE')]).toEqual([1, 0]);
+    expect(await dossier(id)).toMatchObject({
+      decompteAbsence: {
+        decidable: true,
+        joursRetenus: 2,
+        montantRetenu: 80_000,
+        montantRembourse: 200_000,
+        montantLoueur: 68_000,
+        montantCommission: 12_000,
+      },
+    });
+    const finance = await c.creerCompte('FINANCE');
+    await decider(id, 'confirm', { reponseVueLe: null }, finance).expect(403);
+    await decider(id, 'confirm', { reponseVueLe: null }).expect(204);
+
+    expect(await enBase(id)).toMatchObject({
+      statut: 'ANNULEE_ADMIN',
+      montantRembourse: 200_000,
+      partLoueurAnnulation: 68_000,
+    });
+    expect(await remboursements(id)).toMatchObject([{ montant: 200_000 }]);
+    expect(await dossier(id)).toMatchObject({
+      absence: { statut: 'CONFIRMEE' },
+      decompteAbsence: null,
+    });
+    expect(await p.evenements(client.id)).toContain('ABSENCE_CONFIRMEE');
+    expect(await p.evenements(loueur.id)).toContain('ABSENCE_CONFIRMEE_LOUEUR');
+    const profil = await c.prisma.loueurProfil.findUnique({ where: { utilisateurId: loueur.id } });
+    expect(profil?.nbAnnulations).toBe(0);
+    await p.reserver(await p.creerClient(), vehicule.id, [1, 3]).expect(201);
+  });
+
+  it('laisse le client répondre, et Bougna refuser', async () => {
+    const { id, client, loueur } = await attendre();
+    const vide = { reponse: 'CONTESTE' };
+    await repondre(client, id, { reponse: 'ARRIVE' }).expect(409);
+    await signaler(loueur, id).expect(200);
+    await repondre(client, id, vide).expect(422);
+    await repondre(client, id, { reponse: 'ARRIVE' }).expect(200);
+    const conteste = { ...vide, texte: 'Je suis devant chez le loueur.' };
+    const { body } = await repondre(client, id, conteste).expect(200);
+    expect(await p.evenements(loueur.id)).toEqual(
+      expect.arrayContaining(['ABSENCE_CLIENT_ARRIVE', 'ABSENCE_CONTESTEE']),
+    );
+    expect(await p.evenements(admin.id)).toContain('ABSENCE_A_TRAITER');
+
+    const perime = await decider(id, 'reject', { reponseVueLe: null, motif: 'À revoir' });
+    expect(perime).toMatchObject({ status: 409, body: { code: 'ABSENCE_MODIFIEE' } });
+    const { repondueLe: reponseVueLe } = body.absence;
+    await decider(id, 'reject', { reponseVueLe, motif: 'Le client est sur place.' }).expect(204);
+    expect(await lire(client, id)).toMatchObject({
+      statut: 'CONFIRMEE',
+      absence: { statut: 'REFUSEE', motif: 'Le client est sur place.' },
+    });
+  });
+
+  it('se retire, ou se classe quand la location commence ou est annulée', async () => {
+    const retiree = await attendre();
+    await signaler(retiree.loueur, retiree.id).expect(200);
+    const { body } = await c
+      .appeler('delete', `/owner/bookings/${retiree.id}/no-show`, retiree.loueur.jeton)
+      .expect(200);
+    expect(body.absence.statut).toBe('RETIREE');
+
+    await signaler(retiree.loueur, retiree.id).expect(200);
+    await p.demarrerLocation(retiree);
+    expect((await lire(retiree.client, retiree.id)).absence.statut).toBe('SANS_SUITE');
+
+    const annulee = await attendre();
+    await signaler(annulee.loueur, annulee.id).expect(200);
+    await annuler(annulee.client, annulee.id, 200_000).expect(204);
+    expect((await lire(annulee.client, annulee.id)).absence.statut).toBe('SANS_SUITE');
+  });
+
+  it('attend 2 h après le départ, et reste réservé au loueur', async () => {
+    const { id, client, loueur } = await p.louer();
+    expect((await signaler(loueur, id).expect(409)).body.code).toBe('ABSENCE_TROP_TOT');
+    await signaler(await p.creerLoueur(), id).expect(404);
+    await signaler(client, id).expect(403);
+    expect((await lire(client, id)).absenceDes).toBeNull();
+    expect((await lire(loueur, id)).absenceDes).not.toBeNull();
+  });
+
+  it('garde les conditions des réservations déjà faites', async () => {
+    const { id, client } = await attendre();
+    await c.prisma.reservation.update({ where: { id }, data: { plafondRetenue: null } });
+    const { conditionsAnnulation } = await lire(client, id);
+    expect(conditionsAnnulation.at(-1).montantRetenu).toBe(280_000);
+    await annuler(client, id, 0).expect(204);
   });
 });

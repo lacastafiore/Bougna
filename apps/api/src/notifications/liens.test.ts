@@ -4,7 +4,7 @@ import { lienNotification } from './liens';
 import type { Evenement } from './evenements';
 
 describe('lienNotification', () => {
-  const ids = { reservation_id: 'r1', vehicule_id: 'v1' };
+  const ids = { reservation_id: 'r1', vehicule_id: 'v1', mois_releve: '2026-11' };
 
   it.each<[Evenement, string | null]>([
     ['RAPPEL_DEPART', '/reservations/r1'],
@@ -14,6 +14,7 @@ describe('lienNotification', () => {
     ['ANNONCE_REFUSEE', '/annonces/v1'],
     ['KYC_REJETE', '/profil/identite'],
     ['VERSEMENT_EFFECTUE', '/revenus'],
+    ['RELEVE_PRET', '/revenus/?mois=2026-11'],
     ['SANCTION_AVERTISSEMENT', '/'],
     ['ALERTE_FINANCE', null],
   ])('%s ouvre %s', (evenement, lien) => {

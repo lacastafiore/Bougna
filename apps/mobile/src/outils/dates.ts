@@ -56,6 +56,9 @@ export const formaterPeriode = (debut: string, fin: string): string =>
 const moisLong = formateur({ month: 'long', year: 'numeric' });
 /** « juillet 2026 », pour un mois AAAA-MM. */
 export const formaterMois = (mois: string): string => moisLong(versInstant(`${mois}-01`, 0));
+const moisCourt = formateur({ month: 'short' });
+/** « nov. », pour un mois AAAA-MM. */
+export const formaterMoisCourt = (mois: string): string => moisCourt(versInstant(`${mois}-01`, 0));
 const jourComplet = formateur({ weekday: 'long', day: 'numeric', month: 'long' });
 export const formaterJourComplet = (jour: string): string => jourComplet(versInstant(jour, 0));
 

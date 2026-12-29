@@ -9,6 +9,8 @@ export interface Options {
   publique?: boolean;
   /** Clé d'idempotence, gardée par l'écran tant que l'opération est la même. */
   cle?: string;
+  /** La réponse est un fichier, rendu en octets. */
+  fichier?: boolean;
 }
 
 interface Stockage {
@@ -117,7 +119,7 @@ export class ClientApi {
   }
 
   private transmettre(chemin: string, options: Options): Promise<Reponse> {
-    const { methode = 'GET', corps, publique, cle } = options;
+    const { methode = 'GET', corps, publique, cle, fichier } = options;
     const { adresse, web, envoyer } = this.reglages;
     const formulaire = corps instanceof FormData;
     return envoyer({
@@ -131,6 +133,7 @@ export class ClientApi {
         ...(cle ? { [EN_TETE_IDEMPOTENCE]: cle } : {}),
       },
       corps: formulaire ? corps : corps && JSON.stringify(corps),
+      ...(fichier ? { fichier } : {}),
     });
   }
 

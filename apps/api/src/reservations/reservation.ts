@@ -8,6 +8,7 @@ import { TRANSITIONS_RESERVATION, verifierTransition } from '../domaine/transiti
 import type { EtatDesLieux, Prisma } from '../generated/prisma/client';
 import { changerStatutPaiement, PAIEMENT_EN_COURS } from '../paiements/paiement';
 import { nomVehicule } from '../vehicules/annonce';
+import { classerAbsence } from './absence';
 
 const selectionPartie = {
   id: true,
@@ -47,6 +48,7 @@ export const inclusReservation = {
     orderBy: { createdAt: 'desc' },
   },
   avis: true,
+  absences: { orderBy: { createdAt: 'desc' }, take: 1 },
   messages: { where: { luLe: null }, select: { auteurId: true } },
   historique: { orderBy: { date: 'desc' }, take: 1, select: { date: true } },
 } satisfies Prisma.ReservationInclude;
@@ -118,6 +120,7 @@ export async function changerStatutReservation(
 ): Promise<void> {
   verifierTransition(TRANSITIONS_RESERVATION, ancien, nouveau);
   await tx.reservation.update({ where: { id }, data: { ...decision.champs, statut: nouveau } });
+  if (ancien === StatutReservation.CONFIRMEE) await classerAbsence(tx, id);
   await tx.reservationHistorique.create({
     data: {
       reservationId: id,

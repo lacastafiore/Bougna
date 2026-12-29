@@ -60,7 +60,7 @@ export class NotificationsService {
   private async enregistrer(
     utilisateurId: string,
     evenement: Evenement,
-    variables: { reservation_id?: string; vehicule_id?: string },
+    variables: { reservation_id?: string; vehicule_id?: string; mois_releve?: string },
     adresse?: string,
   ): Promise<void> {
     try {
@@ -103,6 +103,11 @@ export class NotificationsService {
   /** Un litige attend un médiateur. */
   alerterAdministrateurs(variables: { reference: string }): Promise<void> {
     return this.alerter([Role.ADMIN], 'LITIGE_A_TRAITER', variables);
+  }
+
+  /** Un client signalé absent a répondu, ou son temps est écoulé. */
+  alerterAbsence(variables: { reference: string }): Promise<void> {
+    return this.alerter([Role.ADMIN], 'ABSENCE_A_TRAITER', variables);
   }
 
   /** Un message entre deux personnes est signalé. */

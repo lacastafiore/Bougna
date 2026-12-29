@@ -53,6 +53,7 @@ import { ParametresService } from './parametres/parametres.service';
 import { ReglagesController } from './parametres/reglages.controller';
 import { PrismaService } from './prisma/prisma.service';
 import { AdminReservationsController } from './reservations/admin-reservations.controller';
+import { AbsencesService } from './reservations/absences.service';
 import { AdminReservationsService } from './reservations/admin-reservations.service';
 import { PresentationReservationService } from './reservations/presentation-reservation.service';
 import {
@@ -62,6 +63,9 @@ import {
 import { EtatsDesLieuxService } from './reservations/etats-des-lieux.service';
 import { ReservationsService } from './reservations/reservations.service';
 import { TraitementsService } from './reservations/traitements.service';
+import { RelevesService } from './statistiques/releves.service';
+import { StatistiquesController } from './statistiques/statistiques.controller';
+import { TableauDeBordService } from './statistiques/tableau-de-bord.service';
 import { StockageService } from './stockage/stockage.service';
 import { DocumentsService } from './utilisateurs/documents.service';
 import { AgentsController } from './utilisateurs/agents.controller';
@@ -198,6 +202,7 @@ class VersementsModule {}
   providers: [
     ReservationsService,
     EtatsDesLieuxService,
+    AbsencesService,
     AdminReservationsService,
     PresentationReservationService,
     TraitementsService,
@@ -227,6 +232,12 @@ class AvisModule {}
 })
 class MessagerieModule {}
 
+@Module({
+  controllers: [StatistiquesController],
+  providers: [TableauDeBordService, RelevesService],
+})
+class StatistiquesModule {}
+
 @Module({ controllers: [ModelesController], providers: [ModelesService] })
 class ModelesModule {}
 
@@ -251,6 +262,7 @@ class SuppressionModule {}
     LitigesModule,
     AvisModule,
     MessagerieModule,
+    StatistiquesModule,
     ModelesModule,
     SuppressionModule,
   ],

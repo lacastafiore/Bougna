@@ -13,6 +13,7 @@ import {
 } from '../enums';
 import { schemaCoordonnees, schemaId } from './communs';
 import { schemaReponseDocument } from './reponses';
+import { schemaConditionAnnulation } from './reponses-reservations';
 
 const instant = z.iso.datetime();
 const reference = z.object({ id: schemaId, nom: z.string() });
@@ -101,6 +102,7 @@ export const schemaReponseDevis = z.object({
   politiqueAnnulation: z.array(
     z.object({ delaiMinHeures: z.number(), remboursementPct: z.number() }),
   ),
+  conditionsAnnulation: z.array(schemaConditionAnnulation),
 });
 
 export const schemaReponsePeriodes = z.array(z.object({ debut: instant, fin: instant }));

@@ -1,4 +1,4 @@
-import type { PolitiqueAnnulation, ReponseDevis, ReponseReservation } from '@bougna/shared';
+import type { ConditionAnnulation, ReponseDevis, ReponseReservation } from '@bougna/shared';
 import { couleurs, espaces } from '@bougna/ui';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -83,15 +83,24 @@ function LignePrix({ libelle, montant }: { libelle: string; montant: number }) {
   );
 }
 
-/** Conditions d'annulation, lues dans les paramètres ou figées sur la réservation (10.4). */
-export function Politique({ politique }: { politique: PolitiqueAnnulation }) {
+/** Conditions d'annulation (10.4), avec les montants calculés par le serveur. */
+export function Politique({
+  montants: { conditionsAnnulation, montantTotal },
+}: {
+  montants: { conditionsAnnulation: ConditionAnnulation[]; montantTotal: number };
+}) {
   const { t } = useTranslation();
   return (
     <View style={{ gap: espaces.xs }}>
-      {lignesPolitique(politique).map((ligne) => {
-        const { cas, heures, pct } = ligne;
+      {lignesPolitique(conditionsAnnulation).map((ligne) => {
+        const { cas, heures, retenu } = ligne;
         const jusqua = ligne.cas === 'entre' ? ligne.jusqua : 0;
-        const rendu = pct > 0 ? t('prix.rendu', { pct }) : t('prix.nonRendu');
+        const rendu =
+          retenu === 0
+            ? t('prix.rendu')
+            : retenu < montantTotal
+              ? t('prix.renduSauf', { montant: formaterMontant(retenu) })
+              : t('prix.nonRendu');
         return (
           <Texte key={`${cas}${heures}`}>
             {t(`prix.politique.${cas}`, { heures, jusqua, rendu })}

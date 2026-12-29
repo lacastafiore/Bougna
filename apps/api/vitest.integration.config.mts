@@ -19,13 +19,15 @@ export default defineConfig({
       '@bougna/shared': fileURLToPath(
         new URL('../../packages/shared/src/index.ts', import.meta.url),
       ),
+      '@bougna/ui': fileURLToPath(new URL('../../packages/ui/src/index.ts', import.meta.url)),
     },
   },
   test: {
     include: ['test/**/*.int.test.ts'],
     globalSetup: ['test/preparation.ts'],
     provide: { administration, baseTest },
-    testTimeout: 15_000,
+    // Large : les fichiers se partagent la machine avec les serveurs de développement.
+    testTimeout: 30_000,
     hookTimeout: 30_000,
     env: {
       NODE_ENV: 'test',

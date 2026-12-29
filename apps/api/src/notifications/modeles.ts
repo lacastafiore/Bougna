@@ -38,7 +38,7 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
     evenement: 'IDENTITE_BIENTOT_EXPIREE',
     titre: "Votre pièce d'identité expire bientôt",
     contenu:
-      "Bonjour {prenom}, votre pièce d'identité expire dans {jours} jours. Déposez la " +
+      "Bonjour {prenom}, votre pièce d'identité expire dans {delai}. Déposez la " +
       'nouvelle depuis votre profil pour que vos annonces restent visibles.',
   },
   {
@@ -95,7 +95,7 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
     evenement: 'DOCUMENT_VEHICULE_BIENTOT_EXPIRE',
     titre: 'Un document expire bientôt',
     contenu:
-      'Bonjour {prenom}, {document} de votre {vehicule} expire dans {jours} jours. Déposez ' +
+      'Bonjour {prenom}, {document} de votre {vehicule} expire dans {delai}. Déposez ' +
       'le nouveau document pour que votre annonce reste visible.',
   },
   {
@@ -226,6 +226,48 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
       'Bonjour {prenom}, Bougna a annulé la réservation {reference} de votre {vehicule}. Motif : {motif}.',
   },
   {
+    evenement: 'ABSENCE_SIGNALEE',
+    titre: 'Le loueur vous attend',
+    contenu:
+      'Bonjour {prenom}, le loueur signale que vous ne vous êtes pas présenté pour la location {reference} ({vehicule}). Répondez dans l’application avant le {echeance} : dites que vous arrivez, ou expliquez ce qui s’est passé. Sans réponse, Bougna peut annuler la location et retenir une partie du prix.',
+  },
+  {
+    evenement: 'ABSENCE_RETIREE',
+    titre: 'Signalement retiré',
+    contenu:
+      'Bonjour {prenom}, le loueur a retiré le signalement de votre absence pour la location {reference} ({vehicule}). Votre réservation continue.',
+  },
+  {
+    evenement: 'ABSENCE_CLIENT_ARRIVE',
+    titre: 'Le client arrive',
+    contenu:
+      'Bonjour {prenom}, le client de la location {reference} ({vehicule}) dit qu’il arrive. À son arrivée, faites l’état des lieux. Bougna décide s’il ne vient pas.',
+  },
+  {
+    evenement: 'ABSENCE_CONTESTEE',
+    titre: 'Le client conteste son absence',
+    contenu:
+      'Bonjour {prenom}, le client de la location {reference} ({vehicule}) conteste son absence. Bougna lit sa réponse et vous donne sa décision.',
+  },
+  {
+    evenement: 'ABSENCE_CONFIRMEE',
+    titre: 'Votre location est annulée',
+    contenu:
+      'Bonjour {prenom}, vous ne vous êtes pas présenté pour la location {reference} ({vehicule}) : Bougna l’a annulée. Montant remboursé : {montant}.',
+  },
+  {
+    evenement: 'ABSENCE_CONFIRMEE_LOUEUR',
+    titre: 'Absence du client confirmée',
+    contenu:
+      'Bonjour {prenom}, Bougna confirme l’absence du client pour la location {reference} de votre {vehicule}. Votre part : {montant}. Le véhicule est de nouveau disponible, et cette annulation ne compte pas contre vous.',
+  },
+  {
+    evenement: 'ABSENCE_REFUSEE',
+    titre: 'La réservation continue',
+    contenu:
+      'Bonjour {prenom}, Bougna n’a pas retenu l’absence signalée pour la location {reference} ({vehicule}). Motif : {motif}. La réservation continue.',
+  },
+  {
     evenement: 'AVERTISSEMENT_ANNULATION',
     titre: 'Annulation enregistrée : avertissement',
     contenu:
@@ -253,6 +295,12 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
     titre: 'Versement impossible',
     contenu:
       "Bonjour {prenom}, le versement de {montant} sur votre compte {numero} a échoué. Vérifiez votre moyen d'encaissement.",
+  },
+  {
+    evenement: 'RELEVE_PRET',
+    titre: 'Relevé mensuel disponible',
+    contenu:
+      'Bonjour {prenom}, votre relevé du mois ({mois}) est prêt. Vous pouvez le télécharger dans vos statistiques.',
   },
   {
     evenement: 'MOYEN_ENCAISSEMENT_MODIFIE',
@@ -324,6 +372,12 @@ const messages: { evenement: Evenement; titre: string; contenu: string }[] = [
     titre: 'Le litige est clos',
     contenu:
       'Bonjour {prenom}, le litige de la location {reference} ({vehicule}) est clos. Conclusion : {conclusion}',
+  },
+  {
+    evenement: 'ABSENCE_A_TRAITER',
+    titre: 'Un client absent attend votre décision',
+    contenu:
+      'L’absence du client de la location {reference} est à décider. Ouvrez « Transactions » dans le back-office, puis « Client absent, à décider ».',
   },
   {
     evenement: 'LITIGE_A_TRAITER',

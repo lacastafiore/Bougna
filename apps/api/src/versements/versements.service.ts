@@ -22,7 +22,12 @@ import { TRANSITIONS_VERSEMENT, verifierTransition } from '../domaine/transition
 import type { MoyenEncaissement, Prisma, Versement } from '../generated/prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentProvider, type ResultatTransfert } from '../paiements/prestataire';
-import { filtreReprises, type ModeReprise, peutReprendre } from '../paiements/reprises';
+import {
+  filtreEchecsDefinitifs,
+  filtreReprises,
+  type ModeReprise,
+  peutReprendre,
+} from '../paiements/reprises';
 import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { nomVehicule } from '../vehicules/annonce';
@@ -55,7 +60,7 @@ const LIBELLES_STATUT: Record<StatutVersement, string> = {
 };
 
 /** Un montant partiel doit se reconnaître : une annulation n'est pas une location. */
-const nature = (statut: StatutReservation) =>
+export const nature = (statut: StatutReservation) =>
   statut === StatutReservation.ANNULEE_CLIENT
     ? 'Annulation par le client'
     : statut === StatutReservation.ANNULEE_ADMIN
@@ -79,13 +84,14 @@ const inclusVersement = {
 type VersementComplet = Prisma.VersementGetPayload<{ include: typeof inclusVersement }>;
 type VersementALancer = Versement & { moyenEncaissement: MoyenEncaissement };
 
-const du = (r: {
+export const du = (r: {
   statut: StatutReservation;
   montantLoueur: number;
   partLoueurAnnulation: number | null;
 }) => montantAVerser({ ...r, partLoueurAnnulation: r.partLoueurAnnulation ?? undefined });
 
-const somme = (montants: number[]) => montants.reduce((total, montant) => total + montant, 0);
+export const somme = (montants: number[]) =>
+  montants.reduce((total, montant) => total + montant, 0);
 
 /** Vrai si de l'argent doit encore être versé à ce loueur. */
 export async function attendVersement(
@@ -141,6 +147,16 @@ export class VersementsService {
       parLoueur.set(loueur.id, ligne);
     }
     return [...parLoueur.values()].sort((a, b) => b.montant - a.montant);
+  }
+
+  /** Loueurs à payer, et versements échoués que le système ne relance plus. */
+  async compter(): Promise<{ aVerser: number; versementsEchoues: number }> {
+    const relancesMax = (await this.parametres.lire())['versement.relances_max'];
+    const [loueurs, versementsEchoues] = await Promise.all([
+      this.prisma.reservation.groupBy({ by: ['loueurId'], where: A_VERSER }),
+      this.prisma.versement.count({ where: filtreEchecsDefinitifs(relancesMax) }),
+    ]);
+    return { aVerser: loueurs.length, versementsEchoues };
   }
 
   /** Verse tout ce qui est dû au loueur. Une réservation n'est versée qu'une fois. */

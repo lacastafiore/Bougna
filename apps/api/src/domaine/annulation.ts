@@ -1,4 +1,9 @@
-import { type PolitiqueAnnulation, StatutReservation } from '@bougna/shared';
+import {
+  type ConditionAnnulation,
+  type Parametres,
+  type PolitiqueAnnulation,
+  StatutReservation,
+} from '@bougna/shared';
 import { pourcentage } from './argent';
 import { repartir, type Repartition } from './commission';
 import { HEURE_MS } from './temps';
@@ -18,8 +23,43 @@ function decompter(montantTotal: number, remboursementPct: number, taux: number)
 }
 
 /**
- * Annulation par le client (10.4) : le premier palier atteint s'applique, et la
- * part conservée est partagée entre le loueur et Bougna. Après l'heure de début
+ * Somme retenue au plus, en jours de location : 1 jour pour une location courte,
+ * 2 jours sinon. Figée à la réservation.
+ */
+export function plafonnerRetenue(
+  { montantTotal, nbJours }: { montantTotal: number; nbJours: number },
+  regles: Pick<
+    Parametres,
+    | 'annulation.jours_retenus_max'
+    | 'annulation.courte_location_jours'
+    | 'annulation.jours_retenus_max_courte'
+  >,
+): number {
+  const courte = nbJours <= regles['annulation.courte_location_jours'];
+  const jours =
+    regles[courte ? 'annulation.jours_retenus_max_courte' : 'annulation.jours_retenus_max'];
+  return jours >= nbJours ? montantTotal : Math.round((montantTotal * jours) / nbJours);
+}
+
+/** Sans plafond (réservations d'avant cette règle), le pourcentage seul compte. */
+function retenir(montantTotal: number, remboursementPct: number, plafond: number | null): number {
+  const retenu = montantTotal - pourcentage(montantTotal, remboursementPct);
+  return plafond === null ? retenu : Math.min(retenu, plafond);
+}
+
+/** Ce que chaque palier retient vraiment, pour l'afficher au client. */
+export const chiffrerConditions = (
+  politique: PolitiqueAnnulation,
+  { montantTotal, plafondRetenue }: { montantTotal: number; plafondRetenue: number | null },
+): ConditionAnnulation[] =>
+  politique.map((palier) => ({
+    ...palier,
+    montantRetenu: retenir(montantTotal, palier.remboursementPct, plafondRetenue),
+  }));
+
+/**
+ * Annulation par le client (10.4, plafonnée) : le premier palier atteint s'applique,
+ * et la part conservée est partagée entre le loueur et Bougna. Après l'heure de début
  * (non-présentation), c'est le dernier palier, à 0 h, qui compte.
  */
 export function annulationClient(entree: {
@@ -28,12 +68,19 @@ export function annulationClient(entree: {
   debut: Date;
   maintenant: Date;
   politique: PolitiqueAnnulation;
+  plafondRetenue: number | null;
 }): Decompte {
-  const { montantTotal, tauxCommission, debut, maintenant, politique } = entree;
+  const { montantTotal, tauxCommission, debut, maintenant, politique, plafondRetenue } = entree;
   const delaiHeures = Math.max(0, (debut.getTime() - maintenant.getTime()) / HEURE_MS);
   const palier = politique.find(({ delaiMinHeures }) => delaiHeures >= delaiMinHeures);
   if (!palier) throw new Error("La politique d'annulation ne couvre pas ce délai");
-  return decompter(montantTotal, palier.remboursementPct, tauxCommission);
+  const retenu = retenir(montantTotal, palier.remboursementPct, plafondRetenue);
+  const montantRembourse = montantTotal - retenu;
+  return {
+    remboursementPct: partRemboursee(montantTotal, montantRembourse) ?? palier.remboursementPct,
+    montantRembourse,
+    ...repartir(retenu, tauxCommission),
+  };
 }
 
 /**

@@ -200,6 +200,21 @@ enum EntiteHistorisee {
   LITIGE
   AVIS
   REPONSE_AVIS
+  ABSENCE
+}
+
+/// SANS_SUITE : le client est venu, ou la réservation est annulée
+enum StatutAbsence {
+  DECLAREE
+  CONFIRMEE
+  REFUSEE
+  RETIREE
+  SANS_SUITE
+}
+
+enum ReponseAbsence {
+  ARRIVE
+  CONTESTE
 }
 
 enum MotifLitige {
@@ -312,6 +327,7 @@ model Utilisateur {
   avisDonnes             Avis[]                    @relation("AvisAuteur")
   avisRecus              Avis[]                    @relation("AvisCible")
   messages               MessageReservation[]      @relation("MessageAuteur")
+  absencesDecidees       Absence[]
   messagesTraites        MessageReservation[]      @relation("MessageTraite")
 
   @@index([empreinteTelephone])
@@ -594,6 +610,8 @@ model Reservation {
   dernierMessageLe     DateTime?         @map("dernier_message_le") @db.Timestamptz
   /// Paliers de remboursement acceptés par le client (10.4)
   politiqueAnnulation  Json              @map("politique_annulation")
+  /// Somme retenue au plus sur une annulation du client ou une absence ; vide : terminée avant cette règle
+  plafondRetenue       Int?              @map("plafond_retenue")
   motifAnnulation      String?           @map("motif_annulation")
   /// Décompte d'annulation ; la part de Bougna est le reste du montant total
   montantRembourse     Int?              @map("montant_rembourse")
@@ -612,6 +630,7 @@ model Reservation {
   litiges       Litige[]
   avis          Avis[]
   messages      MessageReservation[]
+  absences      Absence[]
 
   @@index([clientId, statut])
   @@index([loueurId, statut])
@@ -620,6 +639,32 @@ model Reservation {
   @@index([statut, dateDebut])
   @@index([statut, dateFin])
   @@map("reservation")
+}
+
+/// Client absent au départ : signalé par le loueur, décidé par un administrateur.
+/// Index unique partiel (écrit à la main) : une seule déclaration ouverte par réservation.
+model Absence {
+  id            String          @id @default(uuid(7)) @db.Uuid
+  reservationId String          @map("reservation_id") @db.Uuid
+  statut        StatutAbsence   @default(DECLAREE)
+  repondreAvant DateTime        @map("repondre_avant") @db.Timestamptz
+  reponse       ReponseAbsence?
+  reponseTexte  String?         @map("reponse_texte")
+  repondueLe    DateTime?       @map("repondue_le") @db.Timestamptz
+  /// Administrateurs prévenus : le client a répondu, ou son temps est écoulé
+  alerteLe      DateTime?       @map("alerte_le") @db.Timestamptz
+  decideeParId  String?         @map("decidee_par") @db.Uuid
+  decideeLe     DateTime?       @map("decidee_le") @db.Timestamptz
+  motif         String?
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  reservation Reservation  @relation(fields: [reservationId], references: [id])
+  decideePar  Utilisateur? @relation(fields: [decideeParId], references: [id])
+
+  @@index([reservationId])
+  @@index([statut, repondreAvant])
+  @@map("absence")
 }
 
 model ReservationHistorique {

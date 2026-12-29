@@ -10,11 +10,14 @@ import { Texte } from './Texte';
 export function EnTeteMois({
   mois,
   premier,
+  dernier,
   onChanger,
 }: {
   mois: string;
   /** On ne remonte pas avant ce mois. Absent : le passé reste consultable. */
   premier?: string;
+  /** On ne va pas après ce mois. */
+  dernier?: string;
   onChanger: (mois: string) => void;
 }) {
   const { t } = useTranslation();
@@ -32,6 +35,7 @@ export function EnTeteMois({
       <BoutonIcone
         icone="suite"
         libelle={t('periode.moisSuivant')}
+        desactive={dernier !== undefined && mois >= dernier}
         onPress={() => onChanger(decalerMois(mois, 1))}
       />
     </View>

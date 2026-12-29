@@ -80,6 +80,22 @@ export function documentsEnRegle(
   );
 }
 
+/**
+ * Dernier jour où l'assurance, la visite technique et la carte d'extincteur sont
+ * toutes valables (AAAA-MM-JJ) ; null s'il en manque une. Le véhicule peut être
+ * rendu ce jour-là, pas après.
+ */
+export function finDesPapiers(documents: readonly DocumentVehicule[]): string | null {
+  const fins = DOCUMENTS_A_EXPIRATION.map((type) =>
+    documents
+      .filter((d) => d.type === type && d.statut === StatutDocument.VALIDE)
+      .map(({ dateExpiration }) => dateExpiration ?? '')
+      .reduce((derniere, date) => (date > derniere ? date : derniere), ''),
+  );
+  const premiere = fins.reduce((a, b) => (a < b ? a : b));
+  return premiere || null;
+}
+
 export interface ControleAnnonce {
   nbPhotosValide: boolean;
   tarifBasePresent: boolean;
@@ -117,7 +133,7 @@ export type EcheanceDocument =
   { etat: 'VALIDE' } | { etat: 'ALERTE'; joursRestants: number } | { etat: 'EXPIRE' };
 
 /**
- * US-SYS-04, pour un traitement quotidien : alerte le jour J-30 et J-15, puis
+ * US-SYS-04, pour un traitement quotidien : une alerte chaque jour réglé, puis
  * expiration le lendemain du dernier jour de validité (l'annonce est suspendue).
  */
 export function controlerEcheance(

@@ -3,7 +3,7 @@ import { couleurs, espaces, rayons } from '@bougna/ui';
 import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { useLoueurAJour, useRevenus, useVersements } from '@/api/loueur';
+import { lireVersements, useLoueurAJour, useRevenus, useVersements } from '@/api/loueur';
 import { useSession } from '@/api/session';
 import { Badge } from '@/composants/Badge';
 import { BoutonIcone } from '@/composants/BoutonIcone';
@@ -11,7 +11,7 @@ import { Carte } from '@/composants/Carte';
 import { EcranListe } from '@/composants/EcranListe';
 import { EtatErreur, EtatVide, Squelette } from '@/composants/Etats';
 import { Texte } from '@/composants/Texte';
-import { ExportVersements } from '@/ecrans/ExportVersements';
+import { ExportFichier } from '@/ecrans/ExportFichier';
 import { MoyensEncaissement } from '@/ecrans/MoyensEncaissement';
 import { formaterJour, formaterPeriode } from '@/outils/dates';
 import { useFormat } from '@/outils/ecran';
@@ -63,7 +63,7 @@ export default function PageRevenus() {
           )}
           <MoyensEncaissement />
           <Texte variante="sousTitre">{t('revenus.versements')}</Texte>
-          {versements.data && !aucun && <ExportVersements />}
+          {versements.data && !aucun && <ExportFichier genre="csv" lire={lireVersements} />}
         </>
       }
       vide={<EtatVide icone="revenus" titre={t('revenus.aucun')} texte={t('revenus.aucunTexte')} />}

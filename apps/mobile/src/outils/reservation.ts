@@ -1,5 +1,5 @@
 import type {
-  PolitiqueAnnulation,
+  ConditionAnnulation,
   ReponseReservation,
   StatutPaiement,
   StatutReservation,
@@ -98,19 +98,19 @@ export function remboursement({
 }
 
 export type LignePolitique =
-  | { cas: 'avant' | 'apres' | 'toujours'; heures: number; pct: number }
-  | { cas: 'entre'; heures: number; jusqua: number; pct: number };
+  | { cas: 'avant' | 'apres' | 'toujours'; heures: number; retenu: number }
+  | { cas: 'entre'; heures: number; jusqua: number; retenu: number };
 
 /** Paliers de 10.4, du plus long délai au plus court, prêts à être mis en phrases. */
-export function lignesPolitique(politique: PolitiqueAnnulation): LignePolitique[] {
-  return politique.map(({ delaiMinHeures, remboursementPct: pct }, i): LignePolitique => {
-    const precedent = politique[i - 1]?.delaiMinHeures;
+export function lignesPolitique(conditions: ConditionAnnulation[]): LignePolitique[] {
+  return conditions.map(({ delaiMinHeures, montantRetenu: retenu }, i): LignePolitique => {
+    const precedent = conditions[i - 1]?.delaiMinHeures;
     if (precedent === undefined) {
-      return { cas: delaiMinHeures === 0 ? 'toujours' : 'avant', heures: delaiMinHeures, pct };
+      return { cas: delaiMinHeures === 0 ? 'toujours' : 'avant', heures: delaiMinHeures, retenu };
     }
     return delaiMinHeures === 0
-      ? { cas: 'apres', heures: precedent, pct }
-      : { cas: 'entre', heures: precedent, jusqua: delaiMinHeures, pct };
+      ? { cas: 'apres', heures: precedent, retenu }
+      : { cas: 'entre', heures: precedent, jusqua: delaiMinHeures, retenu };
   });
 }
 

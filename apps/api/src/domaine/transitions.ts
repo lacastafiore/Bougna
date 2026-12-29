@@ -1,4 +1,5 @@
 import {
+  StatutAbsence,
   StatutAnnonce,
   StatutAvis,
   StatutKyc,
@@ -74,6 +75,15 @@ export const TRANSITIONS_PAIEMENT: Transitions<StatutPaiement> = {
 export const TRANSITIONS_LITIGE: Transitions<StatutLitige> = {
   OUVERT: ['CLOS'],
   CLOS: [],
+};
+
+/** Refusée ou retirée, une absence peut être signalée à nouveau, sur une autre ligne. */
+export const TRANSITIONS_ABSENCE: Transitions<StatutAbsence> = {
+  DECLAREE: ['CONFIRMEE', 'REFUSEE', 'RETIREE', 'SANS_SUITE'],
+  CONFIRMEE: [],
+  REFUSEE: [],
+  RETIREE: [],
+  SANS_SUITE: [],
 };
 
 /** Un texte publié peut être retiré, et un rejet corrigé. */

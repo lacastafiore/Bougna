@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { FUSEAU_HORAIRE, StatutDocument, StatutKyc, TypeDocument } from '@bougna/shared';
 import { depuisJour, versJour } from '../commun/dates';
+import { formaterJours } from '../commun/format';
 import { historiserStatut, tracerAlerte, verrouillerUtilisateur } from '../commun/tracabilite';
 import { controlerEcheance } from '../domaine/eligibilite';
 import { ecartEnJours, jourLocal } from '../domaine/temps';
@@ -11,7 +12,7 @@ import { ParametresService } from '../parametres/parametres.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
- * Contrôle quotidien des pièces d'identité validées : alertes à J-30 et J-15,
+ * Contrôle quotidien des pièces d'identité validées : alertes à J-30, J-15, J-7 et J-1,
  * puis suspension du loueur à l'expiration (sections 10.6 et 11).
  */
 @Injectable()
@@ -120,6 +121,7 @@ export class EcheancesService {
     if (aEnvoyer) {
       await this.notifications.notifier(utilisateurId, 'IDENTITE_BIENTOT_EXPIREE', {
         jours: String(jours),
+        delai: formaterJours(jours),
       });
     }
   }

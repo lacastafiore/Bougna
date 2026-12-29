@@ -7,6 +7,7 @@ type Page =
   | 'identite'
   | 'compte'
   | 'revenus'
+  | 'releve'
   | 'accueil'
   /** Alertes des agents : elles se traitent dans le back-office. */
   | 'aucune';
@@ -27,12 +28,14 @@ export const EXEMPLES = {
   identifiant: '0193f2a1',
   document: "l'assurance",
   jours: '15',
+  delai: '15 jours',
   nombre: '2',
   seuil: '3',
   date: '31/01/2027 à 18:00',
   conclusion: 'accord trouvé entre les parties.',
   adresse: 'a•••@exemple.com',
   note: '5',
+  mois: 'novembre 2026',
 } as const;
 export type Variable = keyof typeof EXEMPLES;
 
@@ -80,7 +83,7 @@ export const EVENEMENTS = {
     groupe: 'compte',
     page: 'identite',
     emailObligatoire: false,
-    variables: ['jours'],
+    variables: ['jours', 'delai'],
   },
   IDENTITE_EXPIREE: { groupe: 'compte', page: 'identite', emailObligatoire: false, variables: [] },
   EMAIL_MODIFIE: {
@@ -129,7 +132,7 @@ export const EVENEMENTS = {
     groupe: 'annonce',
     page: 'annonce',
     emailObligatoire: false,
-    variables: ['vehicule', 'document', 'jours'],
+    variables: ['vehicule', 'document', 'jours', 'delai'],
   },
   DOCUMENT_VEHICULE_EXPIRE: {
     groupe: 'annonce',
@@ -257,6 +260,48 @@ export const EVENEMENTS = {
     emailObligatoire: true,
     variables: [...LOCATION, 'motif'],
   },
+  ABSENCE_SIGNALEE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'echeance'],
+  },
+  ABSENCE_RETIREE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION],
+  },
+  ABSENCE_CLIENT_ARRIVE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION],
+  },
+  ABSENCE_CONTESTEE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION],
+  },
+  ABSENCE_CONFIRMEE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'montant'],
+  },
+  ABSENCE_CONFIRMEE_LOUEUR: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'montant'],
+  },
+  ABSENCE_REFUSEE: {
+    groupe: 'reservation',
+    page: 'reservation',
+    emailObligatoire: true,
+    variables: [...LOCATION, 'motif'],
+  },
   AVERTISSEMENT_ANNULATION: {
     groupe: 'reservation',
     page: 'reservation',
@@ -330,6 +375,13 @@ export const EVENEMENTS = {
     emailObligatoire: true,
     variables: ['numero', 'operation'],
   },
+  RELEVE_PRET: {
+    groupe: 'argent',
+    page: 'releve',
+    emailObligatoire: false,
+    pushSeul: true,
+    variables: ['mois'],
+  },
   LITIGE_OUVERT: {
     groupe: 'litige',
     page: 'litige',
@@ -398,6 +450,12 @@ export const EVENEMENTS = {
     emailObligatoire: true,
     variables: ['reference'],
   },
+  ABSENCE_A_TRAITER: {
+    groupe: 'equipe',
+    page: 'aucune',
+    emailObligatoire: true,
+    variables: ['reference'],
+  },
   LITIGE_A_TRAITER: {
     groupe: 'equipe',
     page: 'aucune',
@@ -408,11 +466,11 @@ export const EVENEMENTS = {
 
 export type Evenement = keyof typeof EVENEMENTS;
 
-/** Ce qu'il faut fournir avec un événement ; les identifiants servent au lien. */
+/** Ce qu'il faut fournir avec un événement ; les identifiants et le mois AAAA-MM servent au lien. */
 export type VariablesDe<E extends Evenement> = Record<
   (typeof EVENEMENTS)[E]['variables'][number],
   string
-> & { reservation_id?: string; vehicule_id?: string };
+> & { reservation_id?: string; vehicule_id?: string; mois_releve?: string };
 
 /** Définition d'un événement lu en base : absent s'il n'existe plus dans le code. */
 export const trouverEvenement = (code: string): Definition | undefined =>

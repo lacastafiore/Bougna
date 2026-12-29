@@ -1,6 +1,7 @@
 import type {
   ReponseDetailReservationAdmin,
   ReponseDu,
+  ReponseNombresVersements,
   ReponsePaginee,
   ReponseRemboursementAdmin,
   ReponseReservationAdmin,
@@ -18,6 +19,7 @@ export interface Criteres {
   du?: string;
   au?: string;
   recherche?: string;
+  absence?: 'A_DECIDER' | 'EN_ATTENTE';
 }
 
 /** Adresse avec ses paramètres, sans ceux qui sont vides. */
@@ -27,6 +29,8 @@ function adresse(chemin: string, parametres: object): string {
 }
 
 const PAR_PAGE = 20;
+const ATTENTE_MS = 30_000;
+const ACTUALISATION_MS = 60_000;
 
 export function useTransactions(criteres: Criteres, page: number) {
   return useQuery({
@@ -50,6 +54,9 @@ export function useTransaction(id: string) {
   return useQuery({
     queryKey: ['bookings', 'detail', id],
     queryFn: () => api.appeler<ReponseDetailReservationAdmin>(`/admin/bookings/${id}`),
+    // La décision s'ouvre dès que le client répond, ou que son temps est écoulé.
+    refetchInterval: ({ state }) =>
+      state.data?.decompteAbsence?.decidable === false ? ATTENTE_MS : false,
   });
 }
 
@@ -61,6 +68,18 @@ export function useDus() {
     queryKey: ['payouts', 'dus'],
     queryFn: () => api.appeler<ReponseDu[]>('/admin/payouts/due'),
   });
+}
+
+/** Ce qui attend la finance : montants dus et échecs que le système ne relance plus. */
+export function useNombresVersements(actif = true) {
+  const { data } = useQuery({
+    queryKey: ['payouts', 'nombres'],
+    queryFn: () => api.appeler<ReponseNombresVersements>('/admin/payouts/counts'),
+    enabled: actif,
+    refetchInterval: ACTUALISATION_MS,
+  });
+  // Même désactivée, la requête rend ce qu'un autre composant a déjà lu.
+  return actif ? data : undefined;
 }
 
 export function useVersements(statut: StatutVersement | undefined, page: number) {

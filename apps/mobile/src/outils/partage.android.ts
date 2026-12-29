@@ -1,26 +1,25 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { startActivityAsync } from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
-import type { ActionExport, ResultatExport } from './partage.types';
+import type { ActionExport, FichierExporte, ResultatExport } from './partage.types';
 
 /** Le partage d'Android ne sait qu'envoyer : enregistrer et ouvrir sont des actions à part. */
 export const ACTIONS_EXPORT: readonly ActionExport[] = ['enregistrer', 'ouvrir', 'partager'];
 
-const TYPE = 'text/csv';
 /** Dossier proposé en premier : Android refuse de donner accès à tout Téléchargements. */
 const DOCUMENTS = 'content://com.android.externalstorage.documents/document/primary%3ADocuments';
 const LECTURE_AUTORISEE = 1; // Intent.FLAG_GRANT_READ_URI_PERMISSION
 
-export async function exporterCsv(
+export async function exporterFichier(
   action: ActionExport,
-  nom: string,
-  contenu: string,
+  aExporter: FichierExporte,
 ): Promise<ResultatExport> {
-  if (action === 'enregistrer') return enregistrer(nom, contenu);
+  if (action === 'enregistrer') return enregistrer(aExporter);
+  const { nom, type, contenu } = aExporter;
   const fichier = new File(Paths.cache, nom);
   await fichier.write(contenu);
-  if (action === 'ouvrir') return ouvrir(fichier);
-  await Sharing.shareAsync(fichier.uri, { mimeType: TYPE });
+  if (action === 'ouvrir') return ouvrir(fichier, type);
+  await Sharing.shareAsync(fichier.uri, { mimeType: type });
   return 'fait';
 }
 
@@ -28,7 +27,7 @@ export async function exporterCsv(
  * L'utilisateur choisit un dossier ; aucune permission n'est demandée. Ne pas utiliser
  * CREATE_DOCUMENT : expo-intent-launcher ne rend pas l'adresse du fichier créé.
  */
-async function enregistrer(nom: string, contenu: string): Promise<ResultatExport> {
+async function enregistrer({ nom, type, contenu }: FichierExporte): Promise<ResultatExport> {
   let dossier: Directory;
   try {
     dossier = await Directory.pickDirectoryAsync(DOCUMENTS);
@@ -39,7 +38,7 @@ async function enregistrer(nom: string, contenu: string): Promise<ResultatExport
   let fichier: File | undefined;
   try {
     // Si le nom est déjà pris, Android numérote : « versements-bougna (1).csv ».
-    fichier = dossier.createFile(nom, TYPE);
+    fichier = dossier.createFile(nom, type);
     await fichier.write(contenu);
     return 'fait';
   } catch (erreur) {
@@ -54,7 +53,7 @@ const estRenoncement = (erreur: unknown): boolean =>
 
 /** L'écran n'affiche qu'un message général : la cause est dans la console. */
 function signaler(erreur: unknown): unknown {
-  console.warn('Export CSV, enregistrement impossible :', String(erreur));
+  console.warn('Export, enregistrement impossible :', String(erreur));
   return erreur;
 }
 
@@ -67,11 +66,11 @@ function supprimer(fichier: File): void {
   }
 }
 
-async function ouvrir(fichier: File): Promise<ResultatExport> {
+async function ouvrir(fichier: File, type: string): Promise<ResultatExport> {
   try {
     await startActivityAsync('android.intent.action.VIEW', {
       data: fichier.contentUri,
-      type: TYPE,
+      type,
       flags: LECTURE_AUTORISEE,
     });
     return 'fait';

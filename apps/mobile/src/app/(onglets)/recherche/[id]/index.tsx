@@ -105,7 +105,7 @@ export default function PageVehicule() {
                 <Prix montants={prix} />
                 <View style={{ gap: espaces.xs }}>
                   <Texte variante="fort">{t('prix.annulation')}</Texte>
-                  <Politique politique={prix.politiqueAnnulation} />
+                  <Politique montants={prix} />
                 </View>
               </>
             ) : devis.error ? (

@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { ErreurApi, ErreurReseau } from '@/api/client';
 import { ECRANS, ecranDe, ecransPermis, estAgent } from './acces';
 import {
+  absenceDecidable,
   actionsAnnonce,
   actionsAvis,
   actionsDocument,
   actionsKyc,
   annulationPossible,
   documentsEnAttente,
+  etatAbsence,
 } from './actions';
 import { ecrireFiltre, lireFiltre } from './filtre';
 import {
@@ -124,11 +126,51 @@ describe('décisions proposées', () => {
 
   it('réserve l’annulation d’une réservation à l’administrateur', () => {
     const choix = (statut: StatutReservation, role: Role = Role.ADMIN) =>
-      annulationPossible({ statut }, [role]);
+      annulationPossible({ statut, absence: null }, [role]);
     expect(choix('CONFIRMEE')).toBe('libre');
     expect(choix('EN_ATTENTE_LOUEUR')).toBe('integrale');
     expect(choix('EN_COURS')).toBeNull();
     expect(choix('CONFIRMEE', Role.FINANCE)).toBeNull();
+  });
+
+  it('remplace l’annulation libre par la décision quand une absence est signalée', () => {
+    const maintenant = new Date('2026-12-28T20:00:00Z');
+    const absence = {
+      statut: 'DECLAREE' as const,
+      signaleeLe: '2026-12-28T18:00:00Z',
+      repondreAvant: '2026-12-28T21:00:00Z',
+      reponse: null,
+      texte: null,
+      repondueLe: null,
+      motif: null,
+    };
+    expect(annulationPossible({ statut: 'CONFIRMEE', absence }, [Role.ADMIN])).toBeNull();
+    const refusee = { ...absence, statut: 'REFUSEE' as const };
+    expect(annulationPossible({ statut: 'CONFIRMEE', absence: refusee }, [Role.ADMIN])).toBe(
+      'libre',
+    );
+    expect(etatAbsence(refusee, maintenant)).toBe('REFUSEE');
+    expect(etatAbsence(absence, maintenant)).toBe('EN_ATTENTE');
+    expect(etatAbsence(absence, new Date('2026-12-28T21:00:00Z'))).toBe('A_DECIDER');
+    const repondue = { ...absence, repondueLe: '2026-12-28T19:00:00Z' };
+    expect(etatAbsence(repondue, maintenant)).toBe('A_DECIDER');
+  });
+
+  it('réserve la décision sur une absence à l’administrateur, le moment venu', () => {
+    const dossier = (decidable: boolean) => ({
+      decompteAbsence: {
+        decidable,
+        joursRetenus: 2,
+        montantRetenu: 80_000,
+        montantRembourse: 200_000,
+        montantLoueur: 68_000,
+        montantCommission: 12_000,
+      },
+    });
+    expect(absenceDecidable(dossier(true), [Role.ADMIN])).toBe(true);
+    expect(absenceDecidable(dossier(false), [Role.ADMIN])).toBe(false);
+    expect(absenceDecidable(dossier(true), [Role.FINANCE])).toBe(false);
+    expect(absenceDecidable({ decompteAbsence: null }, [Role.ADMIN])).toBe(false);
   });
 
   it('valide un document seul uniquement après la publication', () => {
