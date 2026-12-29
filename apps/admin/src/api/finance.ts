@@ -29,6 +29,7 @@ function adresse(chemin: string, parametres: object): string {
 
 const PAR_PAGE = 20;
 const ATTENTE_MS = 30_000;
+const ACTUALISATION_MS = 60_000;
 
 export function useTransactions(criteres: Criteres, page: number) {
   return useQuery({
@@ -61,11 +62,23 @@ export function useTransaction(id: string) {
 export const exporterTransactions = (criteres: Criteres) =>
   api.appeler<string>(adresse('/admin/bookings/export', criteres), { texte: true });
 
-export function useDus() {
-  return useQuery({
-    queryKey: ['payouts', 'dus'],
-    queryFn: () => api.appeler<ReponseDu[]>('/admin/payouts/due'),
+const DUS = {
+  queryKey: ['payouts', 'dus'],
+  queryFn: () => api.appeler<ReponseDu[]>('/admin/payouts/due'),
+};
+
+export const useDus = () => useQuery(DUS);
+
+/** Versements à faire, un par loueur : lu avec la liste « À verser », il ne peut pas en différer. */
+export function useNombreDus(actif: boolean) {
+  const { data } = useQuery({
+    ...DUS,
+    enabled: actif,
+    select: (dus) => dus.length,
+    refetchInterval: ACTUALISATION_MS,
   });
+  // Même désactivée, la requête rend ce que la liste a déjà lu.
+  return actif ? data : undefined;
 }
 
 export function useVersements(statut: StatutVersement | undefined, page: number) {
