@@ -103,17 +103,25 @@ describe('refus du loueur', () => {
     expect(seconde.body.id).toBe(premiere.body.id);
   });
 
-  it('propose un véhicule du loueur, sur demande et plus cher, au prix déjà payé', async () => {
+  it('propose un véhicule du loueur, même sur demande, mais au même prix seulement', async () => {
     const { id, client, loueur, ville, paiementId } = await preparer();
     const ailleurs = await p.creerVehicule(loueur.id);
-    const sien = await p.creerVehicule(loueur.id, 'SUR_DEMANDE', 60_000, ville.id);
+    const sien = await p.creerVehicule(loueur.id, 'SUR_DEMANDE', 45_000, ville.id);
+    const cher = await p.creerVehicule(loueur.id, 'SUR_DEMANDE', 60_000, ville.id);
     const { body: proposables } = await c
       .appeler('get', `/owner/bookings/${id}/alternatives`, loueur.jeton)
       .expect(200);
     // Ceux de la même ville d'abord, même si un autre a été ajouté avant.
     expect((proposables as ReponseResultat[]).map((v) => v.id)).toEqual([sien.id, ailleurs.id]);
 
+    await refuser(loueur, id, { ...REFUS, vehiculeProposeId: cher.id }).expect(409);
+
     await refuser(loueur, id, { ...REFUS, vehiculeProposeId: sien.id }).expect(204);
+    // Augmenter son tarif après coup ne retire pas la proposition.
+    await c.prisma.tarif.updateMany({
+      where: { vehiculeId: sien.id },
+      data: { prixJour: 50_000 },
+    });
     const offre = await choix(client, id);
     expect(offre.propose).toMatchObject({ id: sien.id, montantTotal: PRIX });
     expect(offre.similaires).toHaveLength(1);
@@ -134,7 +142,7 @@ describe('refus du loueur', () => {
 
   it('prévient le loueur quand le client préfère un autre véhicule que le sien', async () => {
     const { id, client, loueur, similaire, ville } = await preparer();
-    const sien = await p.creerVehicule(loueur.id, 'SUR_DEMANDE', 60_000, ville.id);
+    const sien = await p.creerVehicule(loueur.id, 'SUR_DEMANDE', 45_000, ville.id);
     await refuser(loueur, id, { ...REFUS, vehiculeProposeId: sien.id }).expect(204);
     await choisir(client, id, similaire.id).expect(201);
     expect(await p.evenements(loueur.id)).toContain('PROPOSITION_SANS_SUITE');

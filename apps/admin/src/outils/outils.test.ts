@@ -11,6 +11,7 @@ import {
   annulationPossible,
   documentsEnAttente,
   etatAbsence,
+  etatCaution,
 } from './actions';
 import { ecrireFiltre, lireFiltre } from './filtre';
 import {
@@ -180,6 +181,17 @@ describe('décisions proposées', () => {
     expect(actionsDocument({ statut: 'REFUSEE' }, attente)).toEqual([]);
     expect(actionsDocument({ statut: 'PUBLIEE' }, document('VALIDE'))).toEqual([]);
     expect(documentsEnAttente({ documents: [attente, document('VALIDE')] })).toEqual([attente]);
+  });
+});
+
+describe('caution', () => {
+  it('n’est réglée qu’une fois le véhicule remis', () => {
+    const etats = (statuts: StatutReservation[]) => statuts.map(etatCaution);
+    expect(etats(['EN_COURS', 'TERMINEE'])).toEqual(['REGLEE', 'REGLEE']);
+    expect(etats(['EN_ATTENTE_LOUEUR', 'CONFIRMEE'])).toEqual(['PREVUE', 'PREVUE']);
+    expect(etats(['ANNULEE_ADMIN', 'ANNULEE_CLIENT', 'REFUSEE', 'EXPIREE'])).toEqual(
+      Array(4).fill('AUCUNE'),
+    );
   });
 });
 

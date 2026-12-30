@@ -24,8 +24,8 @@ import { accesLoueur, type Reservation, trouverReservation } from './reservation
 const MES_VEHICULES_MAX = 50;
 
 /**
- * Quels véhicules peuvent remplacer celui d'une réservation : ceux du loueur, au prix
- * de la réservation, et ceux des autres, au même prix et sans accord à demander.
+ * Quels véhicules peuvent remplacer celui d'une réservation : ceux du loueur et ceux
+ * des autres, toujours au même prix. Ceux des autres doivent être sans accord à demander.
  */
 @Injectable()
 export class AutresVehiculesService {
@@ -54,11 +54,16 @@ export class AutresVehiculesService {
     const suspendu =
       fin === StatutReservation.ANNULEE_LOUEUR && (await this.seraSuspendu(reservation.loueurId));
     if (vehiculeProposeId) {
-      const [propose] = suspendu ? [] : await this.duLoueur(reservation, vehiculeProposeId);
+      const [propose] = suspendu
+        ? []
+        : await this.duLoueur(reservation, {
+            ...memePrix(reservation),
+            vehiculeId: vehiculeProposeId,
+          });
       if (!propose) {
         throw conflit(
           'PROPOSITION_IMPOSSIBLE',
-          "Ce véhicule n'est plus libre à ces dates. Choisissez-en un autre, ou continuez sans rien proposer.",
+          "Ce véhicule n'est pas libre à ces dates, au même prix. Choisissez-en un autre, ou continuez sans rien proposer.",
         );
       }
     }
@@ -88,7 +93,7 @@ export class AutresVehiculesService {
     if (dateDebut <= new Date()) return [];
     // Suspendu par cette annulation, le loueur n'aurait plus de véhicule visible.
     if (annulable && (await this.seraSuspendu(loueurId))) return [];
-    return this.duLoueur(reservation);
+    return this.duLoueur(reservation, memePrix(reservation));
   }
 
   /** Ce que le client peut choisir maintenant. */
@@ -97,22 +102,27 @@ export class AutresVehiculesService {
     const { remplacement, montantTotal } = reservation;
     exigerOuvert(remplacement);
     const { expireLe, vehiculeProposeId } = remplacement;
-    const [propose] = vehiculeProposeId ? await this.duLoueur(reservation, vehiculeProposeId) : [];
+    // Le loueur a proposé ce véhicule à ce prix : changer son tarif ensuite n'y fait rien.
+    const [propose] = vehiculeProposeId
+      ? await this.duLoueur(reservation, { vehiculeId: vehiculeProposeId })
+      : [];
     const similaires = await this.similaires(reservation);
     return {
       expireLe: expireLe.toISOString(),
       montantTotal,
-      // Le prix de la réservation vaut aussi pour le véhicule du loueur.
       propose: propose ? { ...propose, montantTotal } : null,
       similaires: similaires.filter((s) => s.id !== vehiculeProposeId),
     };
   }
 
-  private duLoueur(reservation: Reservation, vehiculeId?: string): Promise<ReponseResultat[]> {
+  private duLoueur(
+    reservation: Reservation,
+    criteres: Pick<CriteresAutres, 'vehiculeId' | 'montantTotal'>,
+  ): Promise<ReponseResultat[]> {
     return this.chercher(reservation, {
       loueurId: reservation.loueurId,
       villeDabord: reservation.vehicule.villeId,
-      vehiculeId,
+      ...criteres,
       limite: MES_VEHICULES_MAX,
     });
   }
@@ -128,7 +138,7 @@ export class AutresVehiculesService {
     return this.chercher(reservation, {
       commeLui: reservation.vehicule,
       instantanee: true,
-      montantTotal: reservation.montantTotal,
+      ...memePrix(reservation),
       limite: regles['similaires.nombre_max'],
       ...criteres,
     });
@@ -163,6 +173,8 @@ export class AutresVehiculesService {
     return statutKyc !== StatutKyc.VALIDE || penaliteLoueur(nombre, seuil) === 'SUSPENSION';
   }
 }
+
+const memePrix = ({ montantTotal }: Reservation) => ({ montantTotal });
 
 export function exigerOuvert(
   remplacement: Reservation['remplacement'],

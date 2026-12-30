@@ -2,14 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { useConfig, useMoi } from '@/api/requetes';
 import { Bandeau } from '@/composants/Bandeau';
 import { formaterInstant } from '@/outils/dates';
-import { Contact } from './Contact';
 
 /**
  * Décisions de l'administrateur après un litige, à voir dès l'ouverture de
- * l'application, tant qu'elles sont en cours, avec de quoi contacter Bougna.
- * « compact », pour l'accueil du loueur : texte replié, contact dans le Menu.
+ * l'application, tant qu'elles sont en cours. Le texte est replié ; de quoi
+ * contacter Bougna se trouve dans le Profil (Menu du loueur).
  */
-export function Sanctions({ compact = false }: { compact?: boolean }) {
+export function Sanctions() {
   const { t } = useTranslation();
   const { data: moi } = useMoi();
   const seuil = useConfig().data?.avertissementsAvantSuspension;
@@ -25,7 +24,7 @@ export function Sanctions({ compact = false }: { compact?: boolean }) {
         <Bandeau
           key={sanction.id}
           ton="erreur"
-          repliable={compact}
+          repliable
           titre={t(`sanction.${cas(sanction)}.titre`, {
             date: sanction.finLe ? formaterInstant(sanction.finLe) : '',
           })}
@@ -36,7 +35,7 @@ export function Sanctions({ compact = false }: { compact?: boolean }) {
       {avertissements.length > 0 && seuil !== undefined && (
         <Bandeau
           ton="attention"
-          repliable={compact}
+          repliable
           titre={t('sanction.AVERTISSEMENT.titre', { nombre: avertissements.length, seuil })}
         >
           {[
@@ -50,7 +49,6 @@ export function Sanctions({ compact = false }: { compact?: boolean }) {
           ].join('\n')}
         </Bandeau>
       )}
-      {!compact && <Contact />}
     </>
   );
 }

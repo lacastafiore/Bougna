@@ -47,6 +47,7 @@ import {
 import { messageErreur } from '@/outils/messages';
 import { telecharger } from '@/outils/telecharger';
 import { useFiltre } from '@/outils/useFiltre';
+import { ligneCaution } from './caution';
 import { EtatDesLieux } from './EtatDesLieux';
 
 /**
@@ -501,7 +502,7 @@ function Contenu({ transaction }: { transaction: ReponseDetailReservationAdmin }
               formaterMontant(transaction.montantCommission),
             ],
             [t('transaction.netLoueur'), formaterMontant(transaction.montantLoueur)],
-            [t('transaction.caution'), formaterMontant(transaction.caution)],
+            ligneCaution(t, transaction),
             ...(montantRembourse === null
               ? []
               : ([

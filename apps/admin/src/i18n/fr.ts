@@ -428,7 +428,12 @@ export const fr = {
     total: 'Total payé par le client',
     commission: 'Commission prévue ({{taux}} %)',
     netLoueur: 'Net prévu pour le loueur',
-    caution: 'Caution (réglée hors plateforme)',
+    cautions: {
+      REGLEE: 'Caution (réglée hors plateforme)',
+      PREVUE: 'Caution prévue (hors plateforme)',
+      AUCUNE: 'Caution',
+    },
+    sansRemise: 'Non versée, véhicule non remis',
     rembourse: 'Remboursé au client',
     partLoueur: 'Part du loueur après annulation',
     commissionReelle: 'Commission réelle',

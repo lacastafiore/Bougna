@@ -487,10 +487,8 @@ export const fr = {
   proposition: {
     titre: 'Proposer un autre de vos véhicules (facultatif)',
     texte:
-      'Libres aux mêmes dates. Le client peut l’accepter, en choisir un autre ou être remboursé.',
-    prix: 'Votre prix habituel : {{montant}}',
-    engagement:
-      'Le client garde le prix déjà payé, {{montant}}. S’il accepte, la location est confirmée tout de suite.',
+      'Libres aux mêmes dates, au même prix. Le client peut l’accepter, en choisir un autre ou être remboursé.',
+    engagement: 'Si le client accepte, la location est confirmée tout de suite.',
     refuser: 'Refuser et proposer ce véhicule',
     annuler: 'Annuler et proposer ce véhicule',
     attente: 'Vous avez proposé votre {{vehicule}}. Le client a jusqu’au {{date}} pour répondre.',
@@ -779,6 +777,7 @@ export const fr = {
     coordonnees: 'Son numéro vous est donné une fois la réservation confirmée.',
     revenu: 'Votre revenu',
     revenuAnnulation: 'Votre part après l’annulation',
+    memePart: 'C’est la totalité de votre part, comme si la location avait eu lieu.',
     prevu: 'Au lieu de {{montant}} si la location avait eu lieu.',
     prixClient: 'Payé par le client',
     commission: 'Commission Bougna',

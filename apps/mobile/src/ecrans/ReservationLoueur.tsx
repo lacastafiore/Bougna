@@ -277,7 +277,9 @@ function Revenu({ reservation: r }: { reservation: ReponseReservation }) {
       </View>
       {partielle && r.montantLoueur !== null && (
         <Texte variante="petit">
-          {t('recues.prevu', { montant: formaterMontant(r.montantLoueur) })}
+          {netLoueur(r) === r.montantLoueur
+            ? t('recues.memePart')
+            : t('recues.prevu', { montant: formaterMontant(r.montantLoueur) })}
         </Texte>
       )}
       {r.caution > 0 && !sansSuite && (
@@ -311,7 +313,7 @@ const TEXTES_MOTIF = {
 
 /** Refus d'une demande ou annulation : le client lit le motif (10.4). */
 function Motiver({
-  reservation: { id, montantTotal },
+  reservation: { id },
   action,
   onFermer,
 }: {
@@ -384,15 +386,11 @@ function Motiver({
               choisi={propose === vehicule.id}
               onPress={() => setChoix(propose === vehicule.id ? undefined : vehicule.id)}
             >
-              <Texte variante="petit">
-                {t('proposition.prix', { montant: formaterMontant(vehicule.montantTotal) })}
-              </Texte>
+              <Texte variante="petit">{formaterMontant(vehicule.montantTotal)}</Texte>
             </ChoixVehicule>
           ))}
           {propose !== undefined && (
-            <Bandeau ton="attention">
-              {t('proposition.engagement', { montant: formaterMontant(montantTotal) })}
-            </Bandeau>
+            <Bandeau ton="attention">{t('proposition.engagement')}</Bandeau>
           )}
         </View>
       )}
