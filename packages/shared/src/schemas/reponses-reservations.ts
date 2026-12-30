@@ -7,6 +7,7 @@ import {
   StatutLitige,
   StatutPaiement,
   StatutRemboursement,
+  StatutRemplacement,
   StatutReservation,
   StatutVersement,
   TypeEtatDesLieux,
@@ -58,6 +59,8 @@ export const schemaReponseResumeReservation = resume.extend({
   /** Ce qui revient au loueur après une annulation. Donné au loueur seulement. */
   partLoueurAnnulation: z.number().nullable(),
   litigeOuvert: z.boolean(),
+  /** Fin du temps donné au client pour choisir un autre véhicule ; null pour le loueur. */
+  remplacerAvant: instant.nullable(),
   /** L'utilisateur peut donner son avis maintenant. */
   avisPossible: z.boolean(),
   /** Note du client, donnée au loueur seulement ; null sans avis. */
@@ -109,6 +112,19 @@ const absence = z.object({
   motif: z.string().nullable(),
 });
 
+const lienReservation = z.object({ id: schemaId, reference: z.string() });
+
+/** Autre véhicule proposé au client ; son paiement attend son choix. */
+const remplacement = z.object({
+  statut: z.enum(StatutRemplacement),
+  /** Sans choix à cette heure-là, le client est remboursé. */
+  expireLe: instant,
+  /** Véhicule que le loueur propose lui-même. */
+  propose: z.object({ id: schemaId, marque: z.string(), modele: z.string() }).nullable(),
+  /** Réservation qui remplace celle-ci, si l'utilisateur peut la voir. */
+  nouvelle: lienReservation.nullable(),
+});
+
 export const schemaReponseReservation = schemaReponseResumeReservation.extend({
   lieuPrise: z.string(),
   lieuRetour: z.string(),
@@ -126,6 +142,10 @@ export const schemaReponseReservation = schemaReponseResumeReservation.extend({
   absence: absence.nullable(),
   /** Moment où le loueur peut signaler une absence ; null si ce n'est pas possible. */
   absenceDes: instant.nullable(),
+  /** Donné au client, et au loueur qui a proposé un véhicule. */
+  remplacement: remplacement.nullable(),
+  /** Réservation d'origine, quand celle-ci la remplace. */
+  remplace: lienReservation.nullable(),
   motifAnnulation: z.string().nullable(),
   /** Donnée au loueur seulement. Après une annulation, elle porte sur la part non remboursée. */
   montantCommission: z.number().nullable(),
@@ -223,6 +243,8 @@ export const schemaReponseDetailReservationAdmin = schemaReponseReservationAdmin
   lieuRetour: z.string(),
   caution: z.number(),
   motifAnnulation: z.string().nullable(),
+  remplacement: remplacement.nullable(),
+  remplace: lienReservation.nullable(),
   /** Ce que donnerait la confirmation de l'absence ; null s'il n'y a rien à décider. */
   decompteAbsence: z
     .object({

@@ -6,6 +6,7 @@ import {
   StatutLitige,
   StatutPaiement,
   StatutRemboursement,
+  StatutRemplacement,
   StatutReservation,
   StatutVersement,
 } from '@bougna/shared';
@@ -84,6 +85,12 @@ export const TRANSITIONS_ABSENCE: Transitions<StatutAbsence> = {
   REFUSEE: [],
   RETIREE: [],
   SANS_SUITE: [],
+};
+
+export const TRANSITIONS_REMPLACEMENT: Transitions<StatutRemplacement> = {
+  OUVERT: ['CHOISI', 'REMBOURSE'],
+  CHOISI: [],
+  REMBOURSE: [],
 };
 
 /** Un texte publié peut être retiré, et un rejet corrigé. */

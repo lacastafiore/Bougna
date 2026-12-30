@@ -201,6 +201,14 @@ enum EntiteHistorisee {
   AVIS
   REPONSE_AVIS
   ABSENCE
+  REMPLACEMENT
+}
+
+/// L'argent d'une réservation qui ne peut pas avoir lieu attend le choix du client
+enum StatutRemplacement {
+  OUVERT
+  CHOISI
+  REMBOURSE
 }
 
 /// SANS_SUITE : le client est venu, ou la réservation est annulée
@@ -466,6 +474,7 @@ model Vehicule {
   reservations     Reservation[]
   documents        DocumentKyc[]
   avis             Avis[]
+  propositions     Remplacement[]
 
   @@index([loueurId])
   @@index([statut, villeId])
@@ -631,6 +640,9 @@ model Reservation {
   avis          Avis[]
   messages      MessageReservation[]
   absences      Absence[]
+  remplacement  Remplacement?           @relation("ReservationRemplacee")
+  /// Rempli quand cette réservation en remplace une autre
+  remplace      Remplacement?           @relation("NouvelleReservation")
 
   @@index([clientId, statut])
   @@index([loueurId, statut])
@@ -665,6 +677,28 @@ model Absence {
   @@index([reservationId])
   @@index([statut, repondreAvant])
   @@map("absence")
+}
+
+/// Autre véhicule proposé au client quand Bougna ou le loueur met fin à la réservation.
+/// Le paiement reste chez Bougna jusqu'au choix du client, ou jusqu'à `expireLe`.
+model Remplacement {
+  id                    String             @id @default(uuid(7)) @db.Uuid
+  reservationId         String             @unique @map("reservation_id") @db.Uuid
+  statut                StatutRemplacement @default(OUVERT)
+  expireLe              DateTime           @map("expire_le") @db.Timestamptz
+  /// Véhicule choisi par le loueur ; vide : seulement des véhicules similaires
+  vehiculeProposeId     String?            @map("vehicule_propose_id") @db.Uuid
+  nouvelleReservationId String?            @unique @map("nouvelle_reservation_id") @db.Uuid
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  reservation         Reservation  @relation("ReservationRemplacee", fields: [reservationId], references: [id])
+  nouvelleReservation Reservation? @relation("NouvelleReservation", fields: [nouvelleReservationId], references: [id])
+  vehiculePropose     Vehicule?    @relation(fields: [vehiculeProposeId], references: [id])
+
+  @@index([statut, expireLe])
+  @@index([vehiculeProposeId])
+  @@map("remplacement")
 }
 
 model ReservationHistorique {

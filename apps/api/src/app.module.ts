@@ -54,6 +54,8 @@ import { ReglagesController } from './parametres/reglages.controller';
 import { PrismaService } from './prisma/prisma.service';
 import { AdminReservationsController } from './reservations/admin-reservations.controller';
 import { AbsencesService } from './reservations/absences.service';
+import { AutresVehiculesService } from './reservations/autres-vehicules.service';
+import { RemplacementsService } from './reservations/remplacements.service';
 import { AdminReservationsService } from './reservations/admin-reservations.service';
 import { PresentationReservationService } from './reservations/presentation-reservation.service';
 import {
@@ -201,6 +203,8 @@ class VersementsModule {}
   controllers: [ReservationsController, ReservationsLoueurController, AdminReservationsController],
   providers: [
     ReservationsService,
+    AutresVehiculesService,
+    RemplacementsService,
     EtatsDesLieuxService,
     AbsencesService,
     AdminReservationsService,

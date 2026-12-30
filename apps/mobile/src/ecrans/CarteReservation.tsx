@@ -63,6 +63,11 @@ export function CarteReservation({
               {t('reservations.payerAvant', { heure: formaterInstant(r.expireLe) })}
             </Texte>
           )}
+          {r.remplacerAvant && (
+            <Texte variante="petit" couleur="ambre700">
+              {t('remplacement.avant', { heure: formaterInstant(r.remplacerAvant) })}
+            </Texte>
+          )}
           {recue && r.statut === 'EN_ATTENTE_LOUEUR' && r.reponseLoueurAvant && (
             <Texte variante="petit" couleur="ambre700">
               {duree
@@ -86,7 +91,13 @@ export function CarteReservation({
             </Texte>
             <Texte variante="fort" couleur="bleu600">
               {t(
-                aPayer ? 'reservations.payer' : r.avisPossible ? 'avis.noter' : 'reservations.voir',
+                aPayer
+                  ? 'reservations.payer'
+                  : r.remplacerAvant
+                    ? 'remplacement.voir'
+                    : r.avisPossible
+                      ? 'avis.noter'
+                      : 'reservations.voir',
               )}
             </Texte>
           </View>

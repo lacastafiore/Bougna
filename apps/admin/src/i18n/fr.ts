@@ -370,6 +370,20 @@ export const fr = {
     refuserTexte: 'La réservation continue. Le client et le loueur sont prévenus.',
     refusee: 'Absence non retenue. La réservation continue.',
   },
+  remplacement: {
+    titre: 'Autre véhicule',
+    explications: {
+      OUVERT:
+        'Le client peut choisir un autre véhicule jusqu’au {{date}}. Bougna garde ses {{montant}} en attendant ; sans choix, ils lui sont remboursés automatiquement.',
+      CHOISI:
+        'Le client a choisi un autre véhicule. Son paiement est passé sur la nouvelle réservation.',
+      REMBOURSE: 'Le client n’a pas choisi d’autre véhicule : il est remboursé.',
+    },
+    propose: 'Proposé par le loueur',
+    aucun: 'Aucun véhicule',
+    nouvelle: 'Ouvrir la nouvelle réservation {{reference}}',
+    remplace: 'Cette réservation en remplace une autre, avec le même paiement :',
+  },
   transaction: {
     titre: 'Transactions',
     sousTitre: 'Réservations, paiements et remboursements.',
@@ -414,7 +428,12 @@ export const fr = {
     total: 'Total payé par le client',
     commission: 'Commission prévue ({{taux}} %)',
     netLoueur: 'Net prévu pour le loueur',
-    caution: 'Caution (réglée hors plateforme)',
+    cautions: {
+      REGLEE: 'Caution (réglée hors plateforme)',
+      PREVUE: 'Caution prévue (hors plateforme)',
+      AUCUNE: 'Caution',
+    },
+    sansRemise: 'Non versée, véhicule non remis',
     rembourse: 'Remboursé au client',
     partLoueur: 'Part du loueur après annulation',
     commissionReelle: 'Commission réelle',
@@ -446,9 +465,9 @@ export const fr = {
     remboursementDu: 'Remboursement du {{date}}',
     annuler: 'Annuler la réservation',
     annulerTexte:
-      'Le client a payé {{montant}}. L’annulation est définitive, et sans pénalité pour le loueur.',
+      'Le client a payé {{montant}}. L’annulation est définitive, et sans pénalité pour le loueur. À 100 %, le client peut d’abord choisir un autre véhicule au même prix, s’il y en a un.',
     annulerIntegral:
-      'Le loueur n’a pas encore accepté : le client sera remboursé de {{montant}}. L’annulation est définitive.',
+      'Le loueur n’a pas encore accepté : le client choisit un autre véhicule au même prix, s’il y en a un, ou il est remboursé de {{montant}}. L’annulation est définitive.',
     annulee: 'Réservation annulée.',
   },
   versement: {
@@ -597,6 +616,9 @@ export const fr = {
       ANNULATION_PAR_LOUEUR: 'Annulation par le loueur (client)',
       ANNULATION_PAR_BOUGNA: 'Annulation par Bougna (client)',
       ANNULATION_PAR_BOUGNA_LOUEUR: 'Annulation par Bougna (loueur)',
+      REMPLACEMENT_PROPOSE: 'Autre véhicule à choisir (client)',
+      REMPLACEMENT_REMBOURSE: 'Aucun autre véhicule choisi, remboursement (client)',
+      PROPOSITION_SANS_SUITE: 'Véhicule proposé, non retenu par le client (loueur)',
       ABSENCE_SIGNALEE: 'Absence signalée par le loueur (client)',
       ABSENCE_RETIREE: 'Signalement d’absence retiré (client)',
       ABSENCE_CLIENT_ARRIVE: 'Le client signalé absent arrive (loueur)',
@@ -665,6 +687,11 @@ export const fr = {
       annulation_jours_retenus_max_courte: 'Jours retenus au plus pour une location courte',
       absence_declaration_minutes: 'Attente avant de signaler un client absent (minutes)',
       absence_reponse_minutes: 'Temps de réponse du client signalé absent (minutes)',
+      remplacement_delai_minutes:
+        'Temps du client pour choisir un autre véhicule, avant remboursement (minutes)',
+      similaires_nombre_max: 'Véhicules similaires montrés au plus',
+      similaires_ecart_prix_pct:
+        'Écart de prix accepté sur la page d’un véhicule qui n’est pas libre (%)',
       recherche_rayon_km: 'Rayon de recherche autour du client (km)',
       loueur_annulations_avant_suspension: 'Annulations d’un loueur avant sa suspension',
       conducteur_age_min: 'Âge minimum du conducteur (ans)',

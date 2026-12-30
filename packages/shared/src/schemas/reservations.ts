@@ -48,8 +48,14 @@ export const schemaAnnulation = z.object({
   montantRembourseAttendu: schemaMontant,
 });
 
+/** Le loueur peut proposer un autre de ses véhicules, au prix de la réservation. */
+const fin = z.object({ motif: schemaMotif, vehiculeProposeId: schemaId.optional() });
+
 /** Annulation par le loueur : le client en connaît la raison. */
-export const schemaAnnulationLoueur = z.object({ motif: schemaMotif });
+export const schemaAnnulationLoueur = fin;
+
+/** Véhicule choisi par le client à la place de celui qu'il n'aura pas. */
+export const schemaChoixRemplacement = z.strictObject({ vehiculeId: schemaId });
 
 /** US-ADM-03. 0 % pour un client absent, 100 % par défaut. */
 export const schemaAnnulationAdmin = z.object({
@@ -115,7 +121,7 @@ export const schemaFiltreVersements = schemaPagination.extend({
 });
 
 /** US-LOU-04 : un refus est toujours motivé. */
-export const schemaRefusReservation = z.object({ motif: schemaMotif });
+export const schemaRefusReservation = fin;
 
 /** US-CLI-06. Comme pour la réservation, aucun montant n'est accepté. */
 export const schemaInitiationPaiement = z.strictObject({
@@ -148,6 +154,7 @@ export type CreationReservation = z.output<typeof schemaCreationReservation>;
 export type Annulation = z.output<typeof schemaAnnulation>;
 export type AnnulationLoueur = z.output<typeof schemaAnnulationLoueur>;
 export type AnnulationAdmin = z.output<typeof schemaAnnulationAdmin>;
+export type ChoixRemplacement = z.output<typeof schemaChoixRemplacement>;
 export type ReponseAbsenceSaisie = z.output<typeof schemaReponseAbsence>;
 export type ConfirmationAbsence = z.output<typeof schemaConfirmationAbsence>;
 export type RefusAbsence = z.output<typeof schemaRefusAbsence>;

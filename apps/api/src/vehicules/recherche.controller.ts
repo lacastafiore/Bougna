@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
 import {
   type Devis,
   type PeriodeCalendrier,
@@ -68,6 +69,19 @@ export class RechercheController {
     @Query(new ValidationZod(schemaPeriodeCalendrier)) periode: PeriodeCalendrier,
   ): Promise<ReponsePeriodes> {
     return this.recherche.disponibilites(id, periode);
+  }
+
+  /** Véhicules proches et libres, à montrer quand celui-ci ne l'est pas. */
+  @Get('vehicles/:id/similar')
+  @LimiteParIp({ nom: 'similaires', max: 300, fenetreSecondes: 60 })
+  @ApiFiltres(schemaDevis)
+  @ApiReponse(200, z.array(schemaReponseResultat))
+  @ApiErreurs(404, 422, 429)
+  chercherSimilaires(
+    @Param('id', IdPipe) id: string,
+    @Query(new ValidationZod(schemaDevis)) periode: Devis,
+  ): Promise<ReponseResultat[]> {
+    return this.recherche.chercherSimilaires(id, periode);
   }
 
   /** Prix détaillé pour une période. Ne réserve pas le véhicule. */

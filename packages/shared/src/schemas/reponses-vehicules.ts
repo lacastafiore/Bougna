@@ -77,6 +77,16 @@ export const schemaReponseResultat = vehicule.extend({
   montantTotal: z.number(),
 });
 
+/** Ce que le client peut choisir maintenant, sans rien payer de plus. */
+export const schemaReponseRemplacement = z.object({
+  expireLe: instant,
+  /** Prix de la réservation d'origine, qui ne change pas. */
+  montantTotal: z.number(),
+  /** Null si le loueur n'a rien proposé, ou si son véhicule vient d'être pris. */
+  propose: schemaReponseResultat.nullable(),
+  similaires: z.array(schemaReponseResultat),
+});
+
 /** Fiche publique (US-CLI-03) : ni adresse, ni immatriculation, ni coordonnées. */
 export const schemaReponseFiche = vehicule.extend(details.shape).extend({
   equipements: z.array(z.object({ libelle: z.string(), icone: z.string().nullable() })),
@@ -170,6 +180,7 @@ export type ReponseReferentiels = z.output<typeof schemaReponseReferentiels>;
 export type ReponseMarque = z.output<typeof schemaReponseMarque>;
 export type ReponsePhoto = z.output<typeof schemaReponsePhoto>;
 export type ReponseResultat = z.output<typeof schemaReponseResultat>;
+export type ReponseRemplacement = z.output<typeof schemaReponseRemplacement>;
 export type ReponseFiche = z.output<typeof schemaReponseFiche>;
 export type ReponseDevis = z.output<typeof schemaReponseDevis>;
 export type ReponsePeriodes = z.output<typeof schemaReponsePeriodes>;

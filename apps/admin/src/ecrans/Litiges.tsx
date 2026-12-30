@@ -31,8 +31,9 @@ import {
 import { Fenetre } from '@/composants/Fenetre';
 import { File } from '@/composants/File';
 import { Photos } from '@/composants/Photos';
-import { formaterInstant, formaterMontant } from '@/outils/formats';
+import { formaterInstant } from '@/outils/formats';
 import { useFiltre } from '@/outils/useFiltre';
+import { ligneCaution } from './caution';
 import { EtatDesLieux } from './EtatDesLieux';
 
 /** Suspendu par ses avertissements : sans date de fin, jusqu'à la décision d'un administrateur. */
@@ -117,7 +118,7 @@ function Contenu({ litige }: { litige: ReponseDetailLitige }) {
           [t('transaction.statut'), t(`transaction.statuts.${reservation.statut}`)],
           [t('transaction.debut'), formaterInstant(reservation.debut)],
           [t('transaction.fin'), formaterInstant(reservation.fin)],
-          [t('transaction.caution'), formaterMontant(reservation.caution)],
+          ligneCaution(t, reservation),
         ]}
       />
       <Section titre={t('litige.echanges')}>

@@ -18,6 +18,8 @@ const selectionPartie = {
   deletedAt: true,
 };
 
+const lienReservation = { id: true, reference: true, loueurId: true };
+
 export const inclusReservation = {
   vehicule: {
     include: {
@@ -49,6 +51,13 @@ export const inclusReservation = {
   },
   avis: true,
   absences: { orderBy: { createdAt: 'desc' }, take: 1 },
+  remplacement: {
+    include: {
+      vehiculePropose: { select: { id: true, marque: true, modele: true, loueurId: true } },
+      nouvelleReservation: { select: lienReservation },
+    },
+  },
+  remplace: { include: { reservation: { select: lienReservation } } },
   messages: { where: { luLe: null }, select: { auteurId: true } },
   historique: { orderBy: { date: 'desc' }, take: 1, select: { date: true } },
 } satisfies Prisma.ReservationInclude;

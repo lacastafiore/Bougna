@@ -89,7 +89,10 @@ export function remboursement({
   montantRembourse,
   montantTotal,
   paiement,
+  remplacement,
 }: ReponseReservation): { montant: number; fait: boolean } | null {
+  // L'argent attend le choix du client, ou il a payé son nouveau véhicule.
+  if (remplacement && remplacement.statut !== 'REMBOURSE') return null;
   const fait = paiement?.statut === 'REMBOURSE' || paiement?.statut === 'REMBOURSE_PARTIEL';
   // Débit confirmé après l'expiration : tout est rendu, sans décompte d'annulation.
   const tardif = statut === 'EXPIREE' && (fait || paiement?.statut === 'REUSSI');
@@ -116,11 +119,17 @@ export function lignesPolitique(conditions: ConditionAnnulation[]): LignePolitiq
 
 /** La suite vient d'ailleurs (opérateur, loueur ou client) : l'écran se tient à jour seul. */
 export const attendAutrePartie = (
-  { statut, debut, litigeOuvert }: Pick<ReponseReservation, 'statut' | 'debut' | 'litigeOuvert'>,
+  {
+    statut,
+    debut,
+    litigeOuvert,
+    remplacement,
+  }: Pick<ReponseReservation, 'statut' | 'debut' | 'litigeOuvert' | 'remplacement'>,
   maintenant: Date,
 ): boolean =>
   statut === 'EN_ATTENTE_PAIEMENT' ||
   statut === 'EN_ATTENTE_LOUEUR' ||
   litigeOuvert ||
+  remplacement?.statut === 'OUVERT' ||
   // Le jour du départ, l'état des lieux passe de l'un à l'autre.
   (statut === 'CONFIRMEE' && jourLocal(maintenant) >= jourLocal(debut));

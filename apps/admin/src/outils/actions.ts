@@ -97,6 +97,17 @@ export const absenceDecidable = (
 ): boolean => roles.includes(Role.ADMIN) && decompteAbsence?.decidable === true;
 
 /**
+ * La caution se remet au loueur en prenant le véhicule. Sans remise, elle n'a pas pu
+ * être versée : le dossier ne doit pas laisser croire le contraire en cas de litige.
+ */
+export function etatCaution(statut: StatutReservation): 'REGLEE' | 'PREVUE' | 'AUCUNE' {
+  if (['EN_COURS', 'TERMINEE', 'EN_LITIGE'].includes(statut)) return 'REGLEE';
+  return ['EN_ATTENTE_PAIEMENT', 'EN_ATTENTE_LOUEUR', 'CONFIRMEE'].includes(statut)
+    ? 'PREVUE'
+    : 'AUCUNE';
+}
+
+/**
  * Annulation exceptionnelle, réservée à l'administrateur. « libre » : il choisit la
  * part remboursée. Tant que le loueur n'a pas accepté, elle est de 100 %.
  */

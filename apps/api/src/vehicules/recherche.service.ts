@@ -29,7 +29,8 @@ import {
 import { chiffrerConditions, plafonnerRetenue } from '../domaine/annulation';
 import { finDesPapiers } from '../domaine/eligibilite';
 import { positionApproximative } from '../domaine/position';
-import { calculerPrix, type Prix } from '../domaine/prix';
+import { fourchettePrix } from '../domaine/remplacement';
+import { calculerNbJours, calculerPrix, type Prix } from '../domaine/prix';
 import { finDuJour, jourLocal, type Periode } from '../domaine/temps';
 import { Prisma } from '../generated/prisma/client';
 import { sanctionsActives } from '../litiges/sanctions';
@@ -72,6 +73,34 @@ export const vehiculeVisible = () =>
       sanctions: { none: sanctionsActives(new Date()) },
     },
   }) satisfies Prisma.VehiculeWhereInput;
+
+/** Véhicules à proposer à la place d'un autre. */
+export interface CriteresAutres {
+  periode: Periode;
+  /** Véhicule à remplacer. */
+  exclure: string;
+  /** Même ville, puis même catégorie d'abord, ou au moins autant de places. */
+  commeLui?: { villeId: string; categorieId: string; nbPlaces: number };
+  /** Un seul véhicule : est-il encore libre ? */
+  vehiculeId?: string;
+  loueurId?: string;
+  /** Ses propres véhicules ne sont pas proposés au client. */
+  clientId?: string;
+  loueurExclu?: string;
+  /** Les véhicules de cette ville en tête, sans écarter les autres. */
+  villeDabord?: string;
+  instantanee?: boolean;
+  /** Prix exact de la période. */
+  montantTotal?: number;
+  prixJour?: { min: number; max: number; proche: number };
+  ageConducteur?: number;
+  limite: number;
+}
+
+interface Ligne {
+  id: string;
+  distance: number | null;
+}
 
 /** US-CLI-01 à 03 : ce que voit un visiteur, connecté ou non. */
 @Injectable()
@@ -123,34 +152,7 @@ export class RechercheService {
     const maintenant = new Date();
     const regles = await this.parametres.lire();
     this.exigerPeriodeValide({ debut, fin }, maintenant, regles);
-    const finBloquee = calculerFinBloquee(fin, regles['reservation.tampon_minutes']);
-
-    const filtres = [
-      sql`v.statut = 'PUBLIEE' AND v.deleted_at IS NULL`,
-      sql`l.statut_kyc = 'VALIDE' AND l.deleted_at IS NULL`,
-      sql`NOT EXISTS (
-        SELECT 1 FROM sanction s
-        WHERE s.utilisateur_id = l.id AND s.type <> 'AVERTISSEMENT' AND s.levee_le IS NULL
-          AND (s.fin_le IS NULL OR s.fin_le > ${maintenant})
-      )`,
-      sql`NOT EXISTS (
-        SELECT 1 FROM reservation r
-        WHERE r.vehicule_id = v.id AND r.deleted_at IS NULL
-          AND r.statut IN (${LISTE_BLOQUANTS})
-          AND NOT (r.statut = 'EN_ATTENTE_PAIEMENT' AND r.expire_le IS NOT NULL
-                   AND r.expire_le <= ${maintenant})
-          AND tstzrange(r.date_debut, r.fin_bloquee) && tstzrange(${debut}, ${finBloquee}))`,
-      sql`NOT EXISTS (
-        SELECT 1 FROM indisponibilite i
-        WHERE i.vehicule_id = v.id AND i.deleted_at IS NULL
-          AND i.date_debut < ${fin} AND i.date_fin > ${debut})`,
-      // Mêmes conditions que finDesPapiers.
-      sql`(
-        SELECT count(DISTINCT d.type) FROM document_kyc d
-        WHERE d.vehicule_id = v.id AND d.deleted_at IS NULL AND d.statut = 'VALIDE'
-          AND d.type IN (${LISTE_PAPIERS}) AND d.date_expiration >= ${jourLocal(fin)}::date
-      ) = ${DOCUMENTS_A_EXPIRATION.length}`,
-    ];
+    const filtres = this.filtrerLibres({ debut, fin }, maintenant, regles);
     const egal = (colonne: Prisma.Sql, valeur: Prisma.Sql | undefined) => {
       if (valeur) filtres.push(sql`${colonne} = ${valeur}`);
     };
@@ -179,11 +181,7 @@ export class RechercheService {
       );
     }
 
-    const source = sql`
-      FROM vehicule v
-      JOIN utilisateur l ON l.id = v.loueur_id
-      JOIN tarif t ON t.vehicule_id = v.id AND t.type = 'BASE' AND t.deleted_at IS NULL
-      WHERE ${Prisma.join(filtres, ' AND ')}`;
+    const source = this.source(filtres);
     const note = sql`v.note_moyenne DESC NULLS LAST`;
     const tri = {
       pertinence: sql`distance ASC, ${note}`,
@@ -193,31 +191,82 @@ export class RechercheService {
     }[recherche.tri];
 
     const [lignes, [compte]] = await Promise.all([
-      this.prisma.$queryRaw<{ id: string; distance: number | null }[]>`
+      this.prisma.$queryRaw<Ligne[]>`
         SELECT v.id, ${distance} AS distance ${source}
         ORDER BY ${tri}, v.id LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
       this.prisma.$queryRaw<{ total: number }[]>`SELECT count(*)::int AS total ${source}`,
     ]);
-    const annonces = await this.prisma.vehicule.findMany({
-      where: { id: { in: lignes.map(({ id }) => id) } },
-      include: inclusAnnonce,
-    });
-    const parId = new Map(annonces.map((annonce) => [annonce.id, annonce]));
-    const data = lignes.flatMap(({ id, distance: metres }): ReponseResultat[] => {
-      const annonce = parId.get(id);
-      if (!annonce) return [];
-      const { nbJours, montantTotal } = this.calculer(annonce, { debut, fin });
-      return [
-        {
-          ...this.presentation.vehicule(annonce),
-          miniature: this.presentation.miniature(annonce),
-          distanceKm: metres === null ? null : Math.round(metres / 100) / 10,
-          nbJours,
-          montantTotal,
-        },
-      ];
-    });
+    const data = await this.presenterResultats(lignes, { debut, fin });
     return { data, meta: { page, limit, total: compte?.total ?? 0 } };
+  }
+
+  /**
+   * Véhicules libres à proposer à la place d'un autre. Une ville et des dates ne
+   * donnent que quelques dizaines de véhicules : le prix exact est vérifié ici.
+   */
+  async chercherAutres(criteres: CriteresAutres): Promise<ReponseResultat[]> {
+    const { periode, commeLui, prixJour, montantTotal, limite } = criteres;
+    const regles = await this.parametres.lire();
+    const filtres = [
+      ...this.filtrerLibres(periode, new Date(), regles),
+      sql`v.id <> ${criteres.exclure}::uuid`,
+    ];
+    if (criteres.vehiculeId) filtres.push(sql`v.id = ${criteres.vehiculeId}::uuid`);
+    if (criteres.loueurId) filtres.push(sql`v.loueur_id = ${criteres.loueurId}::uuid`);
+    if (criteres.clientId) filtres.push(sql`v.loueur_id <> ${criteres.clientId}::uuid`);
+    if (criteres.loueurExclu) filtres.push(sql`v.loueur_id <> ${criteres.loueurExclu}::uuid`);
+    if (criteres.instantanee) filtres.push(sql`v.mode_reservation = 'INSTANTANEE'`);
+    if (criteres.ageConducteur !== undefined) {
+      const ageMin = sql`coalesce(v.age_min, ${regles['conducteur.age_min']}::int)`;
+      filtres.push(sql`${ageMin} <= ${criteres.ageConducteur}`);
+    }
+    if (prixJour) {
+      filtres.push(sql`t.prix_jour BETWEEN ${prixJour.min} AND ${prixJour.max}`);
+    }
+    if (montantTotal !== undefined) {
+      // Un tarif de saison change le total : ces véhicules sont départagés plus bas.
+      filtres.push(sql`(t.prix_jour::bigint * ${calculerNbJours(periode)} = ${montantTotal} OR EXISTS (
+        SELECT 1 FROM tarif autre
+        WHERE autre.vehicule_id = v.id AND autre.deleted_at IS NULL AND autre.type <> 'BASE'))`);
+    }
+    const tri = [sql`v.note_moyenne DESC NULLS LAST`, sql`v.id`];
+    if (prixJour) tri.unshift(sql`abs(t.prix_jour - ${prixJour.proche})`);
+    if (criteres.villeDabord) {
+      tri.unshift(sql`(v.ville_id = ${criteres.villeDabord}::uuid) DESC`);
+    }
+    if (commeLui) {
+      const memeCategorie = sql`v.categorie_id = ${commeLui.categorieId}::uuid`;
+      filtres.push(
+        sql`v.ville_id = ${commeLui.villeId}::uuid`,
+        sql`(${memeCategorie} OR v.nb_places >= ${commeLui.nbPlaces})`,
+      );
+      tri.unshift(sql`(${memeCategorie}) DESC`);
+    }
+    const lignes = await this.prisma.$queryRaw<Ligne[]>`
+      SELECT v.id, NULL::float8 AS distance ${this.source(filtres)}
+      ORDER BY ${Prisma.join(tri)} LIMIT ${montantTotal === undefined ? limite : 200}`;
+    const resultats = await this.presenterResultats(lignes, periode);
+    return resultats
+      .filter((r) => montantTotal === undefined || r.montantTotal === montantTotal)
+      .slice(0, limite);
+  }
+
+  /** Sur la page d'un véhicule qui n'est pas libre : les plus proches, à un prix voisin. */
+  async chercherSimilaires(id: string, periode: Devis): Promise<ReponseResultat[]> {
+    const annonce = await this.trouver(id);
+    const regles = await this.parametres.lire();
+    this.exigerPeriodeValide(periode, new Date(), regles);
+    const { prixJour } = this.presentation.vehicule(annonce);
+    return this.chercherAutres({
+      periode,
+      exclure: id,
+      commeLui: annonce,
+      prixJour: {
+        ...fourchettePrix(prixJour, regles['similaires.ecart_prix_pct']),
+        proche: prixJour,
+      },
+      limite: regles['similaires.nombre_max'],
+    });
   }
 
   /** Sans adresse, ni immatriculation, ni position exacte (arbitrage ÉTAPE 4). */
@@ -333,6 +382,75 @@ export class RechercheService {
       );
     }
     return { annonce, prix: this.calculer(annonce, periode) };
+  }
+
+  /** Annonces visibles, libres et en règle pour toute la période (RG-01 et RG-02). */
+  private filtrerLibres(
+    { debut, fin }: Periode,
+    maintenant: Date,
+    regles: Parametres,
+  ): Prisma.Sql[] {
+    const finBloquee = calculerFinBloquee(fin, regles['reservation.tampon_minutes']);
+    return [
+      sql`v.statut = 'PUBLIEE' AND v.deleted_at IS NULL`,
+      sql`l.statut_kyc = 'VALIDE' AND l.deleted_at IS NULL`,
+      sql`NOT EXISTS (
+        SELECT 1 FROM sanction s
+        WHERE s.utilisateur_id = l.id AND s.type <> 'AVERTISSEMENT' AND s.levee_le IS NULL
+          AND (s.fin_le IS NULL OR s.fin_le > ${maintenant})
+      )`,
+      sql`NOT EXISTS (
+        SELECT 1 FROM reservation r
+        WHERE r.vehicule_id = v.id AND r.deleted_at IS NULL
+          AND r.statut IN (${LISTE_BLOQUANTS})
+          AND NOT (r.statut = 'EN_ATTENTE_PAIEMENT' AND r.expire_le IS NOT NULL
+                   AND r.expire_le <= ${maintenant})
+          AND tstzrange(r.date_debut, r.fin_bloquee) && tstzrange(${debut}, ${finBloquee}))`,
+      sql`NOT EXISTS (
+        SELECT 1 FROM indisponibilite i
+        WHERE i.vehicule_id = v.id AND i.deleted_at IS NULL
+          AND i.date_debut < ${fin} AND i.date_fin > ${debut})`,
+      // Mêmes conditions que finDesPapiers.
+      sql`(
+        SELECT count(DISTINCT d.type) FROM document_kyc d
+        WHERE d.vehicule_id = v.id AND d.deleted_at IS NULL AND d.statut = 'VALIDE'
+          AND d.type IN (${LISTE_PAPIERS}) AND d.date_expiration >= ${jourLocal(fin)}::date
+      ) = ${DOCUMENTS_A_EXPIRATION.length}`,
+    ];
+  }
+
+  private source(filtres: Prisma.Sql[]): Prisma.Sql {
+    return sql`
+      FROM vehicule v
+      JOIN utilisateur l ON l.id = v.loueur_id
+      JOIN tarif t ON t.vehicule_id = v.id AND t.type = 'BASE' AND t.deleted_at IS NULL
+      WHERE ${Prisma.join(filtres, ' AND ')}`;
+  }
+
+  /** Cartes du catalogue, dans l'ordre des lignes. */
+  private async presenterResultats(
+    lignes: readonly Ligne[],
+    periode: Periode,
+  ): Promise<ReponseResultat[]> {
+    const annonces = await this.prisma.vehicule.findMany({
+      where: { id: { in: lignes.map(({ id }) => id) } },
+      include: inclusAnnonce,
+    });
+    const parId = new Map(annonces.map((annonce) => [annonce.id, annonce]));
+    return lignes.flatMap(({ id, distance: metres }): ReponseResultat[] => {
+      const annonce = parId.get(id);
+      if (!annonce) return [];
+      const { nbJours, montantTotal } = this.calculer(annonce, periode);
+      return [
+        {
+          ...this.presentation.vehicule(annonce),
+          miniature: this.presentation.miniature(annonce),
+          distanceKm: metres === null ? null : Math.round(metres / 100) / 10,
+          nbJours,
+          montantTotal,
+        },
+      ];
+    });
   }
 
   /** Aucune location ne se termine après l'expiration d'un papier du véhicule. */

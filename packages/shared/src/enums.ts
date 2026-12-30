@@ -220,7 +220,16 @@ export const EntiteHistorisee = {
   AVIS: 'AVIS',
   REPONSE_AVIS: 'REPONSE_AVIS',
   ABSENCE: 'ABSENCE',
+  REMPLACEMENT: 'REMPLACEMENT',
 } as const;
+
+export const StatutRemplacement = {
+  OUVERT: 'OUVERT',
+  CHOISI: 'CHOISI',
+  REMBOURSE: 'REMBOURSE',
+} as const;
+
+export type StatutRemplacement = (typeof StatutRemplacement)[keyof typeof StatutRemplacement];
 
 export const StatutAbsence = {
   DECLAREE: 'DECLAREE',

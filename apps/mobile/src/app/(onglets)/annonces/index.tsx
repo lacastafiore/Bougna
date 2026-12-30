@@ -65,7 +65,7 @@ export default function MesAnnonces() {
           ) : (
             <Squelette hauteurs={[110, 100]} />
           )}
-          <Sanctions compact />
+          <Sanctions />
           {tableau.data && <AFaire {...tableau.data.aFaire} />}
           {moi && moi.statutKyc !== 'VALIDE' && (
             <>

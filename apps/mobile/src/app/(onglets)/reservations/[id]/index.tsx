@@ -20,6 +20,7 @@ import { CarteEtats } from '@/ecrans/Etat';
 import { BoutonMessages } from '@/ecrans/BoutonMessages';
 import { CarteLitige } from '@/ecrans/Litige';
 import { Politique, Prix } from '@/ecrans/Prix';
+import { CarteRemplacement, LiensRemplacement } from '@/ecrans/Remplacement';
 import { ReservationLoueur } from '@/ecrans/ReservationLoueur';
 import { formaterInstant } from '@/outils/dates';
 import { formaterMontant } from '@/outils/montants';
@@ -78,6 +79,7 @@ function Detail({ reservation: r }: { reservation: ReponseReservation }) {
       principale={
         <>
           <Suivi reservation={r} />
+          <CarteRemplacement reservation={r} />
           <CarteAvis reservation={r} />
           <Carte titre={`${vehicule.marque} ${vehicule.modele} ${vehicule.annee}`}>
             <Photo
@@ -210,6 +212,7 @@ function Suivi({ reservation: r }: { reservation: ReponseReservation }) {
           })}
         </Bandeau>
       )}
+      <LiensRemplacement reservation={r} />
       <AbsenceClient reservation={r} />
       {r.statut === 'EN_ATTENTE_PAIEMENT' && (
         <Bouton
@@ -241,7 +244,8 @@ function Suivi({ reservation: r }: { reservation: ReponseReservation }) {
           )}
         </Bandeau>
       )}
-      {estSansSuite(r.statut) && (
+      {/* Remboursé ou pas : tant qu'un autre véhicule lui est proposé, tout se passe ici. */}
+      {estSansSuite(r.statut) && (r.remplacement?.statut ?? 'REMBOURSE') === 'REMBOURSE' && (
         <Bouton
           titre={t('reservation.autre')}
           onPress={() => {

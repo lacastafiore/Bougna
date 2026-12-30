@@ -2,21 +2,26 @@ import { Injectable } from '@nestjs/common';
 import {
   type Annulation,
   type CreationReservation,
+  type AnnulationLoueur,
   type EtatReservation,
   type FiltreReservations,
+  type ModeReservation,
+  type Parametres,
   type PeriodeCalendrier,
+  type PolitiqueAnnulation,
   type ReponseDecompte,
   type ReponsePaginee,
   type ReponseReservation,
   type ReponseResumeReservation,
   schemaPolitiqueAnnulation,
   StatutKyc,
+  StatutRemplacement,
   StatutReservation,
   TypeDocument,
 } from '@bougna/shared';
 import { versJour } from '../commun/dates';
 import { conflit, interdit, invalide } from '../commun/erreurs';
-import { formaterMontant } from '../commun/format';
+import { formaterInstant, formaterMontant } from '../commun/format';
 import { LimiteurService } from '../commun/limiteur';
 import type { UtilisateurConnecte } from '../commun/requete';
 import {
@@ -36,7 +41,8 @@ import {
 import { repartir, tauxApplicable } from '../domaine/commission';
 import { calculerFinBloquee, estPaiementEchu } from '../domaine/disponibilite';
 import { controlerConducteur } from '../domaine/eligibilite';
-import { ajouterMinutes, jourLocal } from '../domaine/temps';
+import type { Prix } from '../domaine/prix';
+import { ajouterMinutes, jourLocal, type Periode } from '../domaine/temps';
 import {
   TRANSITIONS_KYC,
   TRANSITIONS_RESERVATION,
@@ -48,8 +54,11 @@ import { type Message, NotificationsService } from '../notifications/notificatio
 import { RemboursementsService } from '../paiements/remboursements.service';
 import { ParametresService } from '../parametres/parametres.service';
 import { estChevauchement, PrismaService } from '../prisma/prisma.service';
+import type { Annonce } from '../vehicules/annonce';
 import { RechercheService } from '../vehicules/recherche.service';
+import { AutresVehiculesService } from './autres-vehicules.service';
 import { PresentationReservationService } from './presentation-reservation.service';
+import { type Ouverture, ouvrirRemplacement } from './remplacement';
 import {
   accesLoueur,
   accesPartie,
@@ -88,6 +97,26 @@ const ONGLETS_LOUEUR: typeof ONGLETS_CLIENT = {
   a_venir: [S.CONFIRMEE],
 };
 
+const A_REMPLACER = {
+  remplacement: { is: { statut: StatutRemplacement.OUVERT } },
+} satisfies Prisma.ReservationWhereInput;
+
+/** Ce que fixe la création : le prix vient du véhicule, ou de la réservation remplacée. */
+interface NouvelleReservation {
+  clientId: string;
+  annonce: Annonce;
+  periode: Periode;
+  prix: Pick<Prix, 'nbJours' | 'montantLocation' | 'montantOptions' | 'montantTotal'>;
+  lieuPrise: string;
+  lieuRetour: string;
+  conditions: { politiqueAnnulation: PolitiqueAnnulation; plafondRetenue: number | null };
+  modeReservation: ModeReservation;
+  regles: Parametres;
+}
+
+/** Fin demandée par le loueur, avec le véhicule qu'il propose à la place. */
+type FinParLoueur = Pick<AnnulationLoueur, 'motif' | 'vehiculeProposeId'>;
+
 /** Ce qui reste à faire une fois la transaction validée. */
 interface Suites {
   remboursementId?: string;
@@ -101,6 +130,7 @@ export class ReservationsService {
     private readonly prisma: PrismaService,
     private readonly parametres: ParametresService,
     private readonly recherche: RechercheService,
+    private readonly autres: AutresVehiculesService,
     private readonly presentation: PresentationReservationService,
     private readonly remboursements: RemboursementsService,
     private readonly notifications: NotificationsService,
@@ -126,50 +156,21 @@ export class ReservationsService {
           maintenant,
           regles,
         );
-        const { loueurId } = annonce;
-        if (loueurId === clientId) {
-          throw interdit('PROPRE_VEHICULE', 'Vous ne pouvez pas louer votre propre véhicule.');
-        }
-        // Le compte ne peut pas être supprimé pendant la création.
-        await verrouillerUtilisateur(tx, clientId);
-        await exigerNonSanctionne(tx, clientId);
-        await this.exigerConducteur(tx, clientId, debut, {
-          ageMin: annonce.ageMin ?? regles['conducteur.age_min'],
-          anciennetePermisAns: regles['conducteur.anciennete_permis_ans'],
-        });
-
-        const profil = await tx.loueurProfil.findUnique({ where: { utilisateurId: loueurId } });
-        const tauxCommission = tauxApplicable(
-          regles['commission.taux'],
-          profil?.tauxCommissionSpecifique?.toNumber(),
-        );
-        const { nbJours, montantLocation, montantOptions, montantTotal } = prix;
-        const reservation = await tx.reservation.create({
-          data: {
-            reference: await this.nouvelleReference(tx, maintenant),
-            vehiculeId,
-            clientId,
-            loueurId,
-            dateDebut: debut,
-            dateFin: fin,
-            finBloquee: calculerFinBloquee(fin, regles['reservation.tampon_minutes']),
-            lieuPrise,
-            lieuRetour,
-            nbJours,
-            montantLocation,
-            montantOptions,
-            montantTotal,
-            tauxCommission,
-            ...repartir(montantTotal, tauxCommission),
-            caution: annonce.caution,
-            modeReservation: annonce.modeReservation,
-            expireLe: ajouterMinutes(maintenant, regles['reservation.delai_paiement_minutes']),
+        await this.controlerClient(tx, clientId, annonce, debut, regles);
+        return this.enregistrer(tx, {
+          clientId,
+          annonce,
+          periode,
+          prix,
+          lieuPrise,
+          lieuRetour,
+          conditions: {
             politiqueAnnulation: regles['annulation.politique'],
             plafondRetenue: plafonnerRetenue(prix, regles),
-            historique: { create: { nouveauStatut: S.EN_ATTENTE_PAIEMENT, auteurId: clientId } },
           },
+          modeReservation: annonce.modeReservation,
+          regles,
         });
-        return reservation.id;
       });
       return await this.lire(clientId, id);
     } catch (erreur) {
@@ -181,18 +182,86 @@ export class ReservationsService {
     }
   }
 
+  /** Le client peut-il louer ce véhicule ? Son compte est verrouillé jusqu'à la fin. */
+  async controlerClient(
+    tx: Prisma.TransactionClient,
+    clientId: string,
+    annonce: Pick<Annonce, 'loueurId' | 'ageMin'>,
+    debut: Date,
+    regles: Parametres,
+  ): Promise<void> {
+    if (annonce.loueurId === clientId) {
+      throw interdit('PROPRE_VEHICULE', 'Vous ne pouvez pas louer votre propre véhicule.');
+    }
+    // Le compte ne peut pas être supprimé pendant la création.
+    await verrouillerUtilisateur(tx, clientId);
+    await exigerNonSanctionne(tx, clientId);
+    await this.exigerConducteur(tx, clientId, debut, {
+      ageMin: annonce.ageMin ?? regles['conducteur.age_min'],
+      anciennetePermisAns: regles['conducteur.anciennete_permis_ans'],
+    });
+  }
+
+  /** Écrit la réservation, à payer. Tout y est figé : prix, commission et conditions. */
+  async enregistrer(tx: Prisma.TransactionClient, nouvelle: NouvelleReservation): Promise<string> {
+    const { clientId, annonce, periode, prix, regles } = nouvelle;
+    const { loueurId } = annonce;
+    const maintenant = new Date();
+    const profil = await tx.loueurProfil.findUnique({ where: { utilisateurId: loueurId } });
+    const tauxCommission = tauxApplicable(
+      regles['commission.taux'],
+      profil?.tauxCommissionSpecifique?.toNumber(),
+    );
+    const { nbJours, montantLocation, montantOptions, montantTotal } = prix;
+    const { id } = await tx.reservation.create({
+      data: {
+        reference: await this.nouvelleReference(tx, maintenant),
+        vehiculeId: annonce.id,
+        clientId,
+        loueurId,
+        dateDebut: periode.debut,
+        dateFin: periode.fin,
+        finBloquee: calculerFinBloquee(periode.fin, regles['reservation.tampon_minutes']),
+        lieuPrise: nouvelle.lieuPrise,
+        lieuRetour: nouvelle.lieuRetour,
+        nbJours,
+        montantLocation,
+        montantOptions,
+        montantTotal,
+        tauxCommission,
+        ...repartir(montantTotal, tauxCommission),
+        caution: annonce.caution,
+        modeReservation: nouvelle.modeReservation,
+        expireLe: ajouterMinutes(maintenant, regles['reservation.delai_paiement_minutes']),
+        ...nouvelle.conditions,
+        historique: { create: { nouveauStatut: S.EN_ATTENTE_PAIEMENT, auteurId: clientId } },
+      },
+    });
+    return id;
+  }
+
   async lister(
     utilisateurId: string,
     vue: 'client' | 'loueur',
     { etat, page, limit }: FiltreReservations,
   ): Promise<ReponsePaginee<ReponseResumeReservation>> {
     const statuts = etat && (vue === 'client' ? ONGLETS_CLIENT : ONGLETS_LOUEUR)[etat];
-    const where: Prisma.ReservationWhereInput = {
+    let where: Prisma.ReservationWhereInput = {
       AND: [
         vue === 'client' ? { clientId: utilisateurId } : accesLoueur(utilisateurId),
         { deletedAt: null, ...(statuts ? { statut: { in: statuts } } : {}) },
       ],
     };
+    // Le client a encore un autre véhicule à choisir : ce n'est pas une affaire classée.
+    if (vue === 'client' && etat === 'a_traiter') {
+      where = {
+        clientId: utilisateurId,
+        deletedAt: null,
+        OR: [{ statut: { in: statuts } }, A_REMPLACER],
+      };
+    } else if (vue === 'client' && etat === 'annulees') {
+      where = { AND: [where, { NOT: A_REMPLACER }] };
+    }
     const prochaines = etat === 'a_traiter' || etat === 'a_venir' || etat === 'en_cours';
     const [reservations, total] = await this.prisma.$transaction([
       this.prisma.reservation.findMany({
@@ -282,19 +351,30 @@ export class ReservationsService {
   }
 
   /** Remboursement intégral, et pénalité : avertissement, puis suspension (10.4). */
-  async annulerParLoueur(loueurId: string, id: string, motif: string): Promise<void> {
+  async annulerParLoueur(
+    loueurId: string,
+    id: string,
+    { motif, vehiculeProposeId }: FinParLoueur,
+  ): Promise<void> {
     const seuil = (await this.parametres.lire())['loueur.annulations_avant_suspension'];
-    await this.agir(id, accesLoueur(loueurId), async (tx, reservation) => {
+    const acces = accesLoueur(loueurId);
+    const ouverture = await this.autres.preparer(id, acces, S.ANNULEE_LOUEUR, vehiculeProposeId);
+    await this.agir(id, acces, async (tx, reservation) => {
       const decompte = remboursementIntegral(reservation.montantTotal);
       const suites = await this.clore(tx, reservation, S.ANNULEE_LOUEUR, decompte, {
         auteurId: loueurId,
         motif,
+        ouverture,
       });
       const variables = { ...this.variablesRemboursement(reservation, decompte), motif };
       return {
         ...suites,
         messages: [
-          [reservation.clientId, 'ANNULATION_PAR_LOUEUR', variables],
+          this.messageRemplacement(reservation, ouverture, motif) ?? [
+            reservation.clientId,
+            'ANNULATION_PAR_LOUEUR',
+            variables,
+          ],
           await this.penaliser(tx, loueurId, seuil, variables),
         ],
       };
@@ -314,20 +394,38 @@ export class ReservationsService {
     });
   }
 
-  async refuser(loueurId: string, id: string, motif: string): Promise<void> {
-    await this.agir(id, accesLoueur(loueurId), async (tx, reservation) => {
+  async refuser(
+    loueurId: string,
+    id: string,
+    { motif, vehiculeProposeId }: FinParLoueur,
+  ): Promise<void> {
+    const acces = accesLoueur(loueurId);
+    const ouverture = await this.autres.preparer(id, acces, S.REFUSEE, vehiculeProposeId);
+    await this.agir(id, acces, async (tx, reservation) => {
       const decompte = remboursementIntegral(reservation.montantTotal);
       const suites = await this.clore(tx, reservation, S.REFUSEE, decompte, {
         auteurId: loueurId,
         motif,
+        ouverture,
       });
       const variables = { ...this.variablesRemboursement(reservation, decompte), motif };
-      return { ...suites, messages: [[reservation.clientId, 'RESERVATION_REFUSEE', variables]] };
+      return {
+        ...suites,
+        messages: [
+          this.messageRemplacement(reservation, ouverture, motif) ?? [
+            reservation.clientId,
+            'RESERVATION_REFUSEE',
+            variables,
+          ],
+        ],
+      };
     });
   }
 
   /** Demande restée sans réponse (US-SYS-02). Sans effet si le loueur a répondu entre-temps. */
   async expirerDemande(id: string): Promise<void> {
+    const motif = 'Demande restée sans réponse';
+    const ouverture = await this.autres.preparer(id, {}, S.EXPIREE);
     await this.agir(id, {}, async (tx, reservation) => {
       const { statut, reponseLoueurAvant, montantTotal, clientId, loueurId } = reservation;
       if (
@@ -339,13 +437,18 @@ export class ReservationsService {
       }
       const decompte = remboursementIntegral(montantTotal);
       const suites = await this.clore(tx, reservation, S.EXPIREE, decompte, {
-        motif: 'Demande restée sans réponse',
+        motif,
+        ouverture,
       });
       const variables = this.variablesRemboursement(reservation, decompte);
       return {
         ...suites,
         messages: [
-          [clientId, 'DEMANDE_EXPIREE', variables],
+          this.messageRemplacement(reservation, ouverture, 'le loueur n’a pas répondu') ?? [
+            clientId,
+            'DEMANDE_EXPIREE',
+            variables,
+          ],
           [loueurId, 'DEMANDE_EXPIREE_LOUEUR', variables],
         ],
       };
@@ -378,14 +481,30 @@ export class ReservationsService {
     for (const message of messages) await this.notifications.transmettre(message);
   }
 
-  /** Met fin à une réservation payée : décompte figé et remboursement demandé. */
+  /**
+   * Met fin à une réservation payée : décompte figé et remboursement demandé. Avec
+   * une `ouverture`, l'argent attend d'abord que le client choisisse un autre véhicule.
+   */
   async clore(
     tx: Prisma.TransactionClient,
     reservation: Reservation,
     statut: StatutReservation,
     { montantRembourse, montantLoueur }: Decompte,
-    { auteurId, motif }: { auteurId?: string; motif?: string },
+    {
+      auteurId,
+      motif,
+      ouverture,
+    }: { auteurId?: string; motif?: string; ouverture?: Ouverture | null },
   ): Promise<{ remboursementId?: string }> {
+    if (ouverture) {
+      await changerStatutReservation(tx, reservation, statut, {
+        auteurId,
+        commentaire: motif,
+        champs: { motifAnnulation: motif },
+      });
+      await ouvrirRemplacement(tx, reservation.id, ouverture, auteurId);
+      return {};
+    }
     await changerStatutReservation(tx, reservation, statut, {
       auteurId,
       commentaire: motif,
@@ -402,6 +521,22 @@ export class ReservationsService {
       motif ?? 'Annulation par le client',
     );
     return { remboursementId };
+  }
+
+  /** Remplace le message de remboursement quand le client peut choisir un autre véhicule. */
+  messageRemplacement(
+    reservation: Reservation,
+    ouverture: Ouverture | null,
+    motif: string,
+  ): Message | null {
+    if (!ouverture) return null;
+    const variables = {
+      ...variablesReservation(reservation),
+      motif,
+      montant: formaterMontant(reservation.montantTotal),
+      echeance: formaterInstant(ouverture.expireLe),
+    };
+    return [reservation.clientId, 'REMPLACEMENT_PROPOSE', variables];
   }
 
   variablesRemboursement(reservation: Reservation, { montantRembourse }: Decompte) {
@@ -433,7 +568,7 @@ export class ReservationsService {
   }
 
   /** Arbitrage ÉTAPE 2 : la contrainte d'exclusion ne connaît pas expire_le. */
-  private async libererEchues(
+  async libererEchues(
     tx: Prisma.TransactionClient,
     vehiculeId: string,
     maintenant: Date,

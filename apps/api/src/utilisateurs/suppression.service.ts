@@ -7,6 +7,7 @@ import {
   StatutAnnonce,
   StatutLitige,
   StatutRemboursement,
+  StatutRemplacement,
   type SuppressionCompte,
 } from '@bougna/shared';
 import { JetonsService } from '../auth/jetons.service';
@@ -107,7 +108,11 @@ export class SuppressionService {
         paiement: { reservation: { clientId: id } },
       },
     });
-    if (remboursements > 0) motifs.push('REMBOURSEMENT_EN_COURS');
+    // Argent gardé pour un autre véhicule : au plus quelques heures, puis il est rendu.
+    const remplacements = await tx.remplacement.count({
+      where: { statut: StatutRemplacement.OUVERT, reservation: { clientId: id } },
+    });
+    if (remboursements + remplacements > 0) motifs.push('REMBOURSEMENT_EN_COURS');
     if (await attendVersement(tx, id)) motifs.push('VERSEMENT_EN_COURS');
     const litiges = await tx.litige.count({
       where: {
